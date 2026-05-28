@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Lit les parametres HTTP et met a jour le brouillon conserve en session.
@@ -57,23 +58,23 @@ public class FormBindingService {
 
         bindString(request, result, messageSpec::setSendingEntityIn,
                 "messageSpec.sendingEntityIn", "sendingEntityIn");
-        bindString(request, result, messageSpec::setTransmittingCountry,
+        bindString(request, result, messageSpec::setTransmittingCountry, FormValueParser::cleanCode,
                 "messageSpec.transmittingCountry", "transmittingCountry");
-        bindString(request, result, messageSpec::setReceivingCountry,
+        bindString(request, result, messageSpec::setReceivingCountry, FormValueParser::cleanCode,
                 "messageSpec.receivingCountry", "receivingCountry");
-        bindString(request, result, messageSpec::setMessageType,
+        bindString(request, result, messageSpec::setMessageType, FormValueParser::cleanUpper,
                 "messageSpec.messageType", "messageType");
-        bindString(request, result, messageSpec::setMessageRefId,
+        bindString(request, result, messageSpec::setMessageRefId, FormValueParser::clean,
                 "messageSpec.messageRefId", "messageRefId");
-        bindString(request, result, messageSpec::setMessageTypeIndic,
+        bindString(request, result, messageSpec::setMessageTypeIndic, FormValueParser::cleanCode,
                 "messageSpec.messageTypeIndic", "messageTypeIndic");
         bindLocalDate(request, result, messageSpec::setReportingPeriod,
                 "messageSpec.reportingPeriod", "reportingPeriod");
         bindLocalDateTime(request, result, messageSpec::setTimestamp,
                 "messageSpec.timestamp", "timestamp");
-        bindString(request, result, messageSpec::setContact,
+        bindString(request, result, messageSpec::setContact, FormValueParser::clean,
                 "messageSpec.contact", "contact");
-        bindString(request, result, messageSpec::setWarning,
+        bindString(request, result, messageSpec::setWarning, FormValueParser::clean,
                 "messageSpec.warning", "warning");
 
         return result;
@@ -254,10 +255,19 @@ public class FormBindingService {
             BindingResult result,
             Consumer<String> setter,
             String... parameterNames) {
+        bindString(request, result, setter, FormValueParser::clean, parameterNames);
+    }
+
+    private void bindString(
+            HttpServletRequest request,
+            BindingResult result,
+            Consumer<String> setter,
+            Function<String, String> cleaner,
+            String... parameterNames) {
         if (!hasParameter(request, parameterNames)) {
             return;
         }
-        setter.accept(FormValueParser.clean(getParameter(request, parameterNames)));
+        setter.accept(cleaner.apply(getParameter(request, parameterNames)));
         result.markChanged();
     }
 

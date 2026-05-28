@@ -24,12 +24,16 @@ import fr.openglobexml.model.Upe;
 import fr.openglobexml.model.UtprAttributionLine;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Valide les principaux champs du brouillon sans validation XSD complete.
  */
 public class GlobeReturnValidationService {
+
+    private static final int MESSAGE_REF_ID_MAX_LENGTH = 170;
 
     public ValidationResult validateDraft(GlobeReturn draft) {
         ValidationResult result = new ValidationResult();
@@ -101,8 +105,8 @@ public class GlobeReturnValidationService {
                     "L'horodatage du message est obligatoire.");
         }
 
-        checkCountryCode(result, "messageSpec.transmittingCountry", messageSpec.getTransmittingCountry());
-        checkCountryCode(result, "messageSpec.receivingCountry", messageSpec.getReceivingCountry());
+        checkMessageSpecCountryCode(result, "messageSpec.transmittingCountry", messageSpec.getTransmittingCountry());
+        checkMessageSpecCountryCode(result, "messageSpec.receivingCountry", messageSpec.getReceivingCountry());
         if (hasText(messageSpec.getMessageType()) && !"GIR".equals(messageSpec.getMessageType())) {
             result.addError("messageSpec.messageType", "messageSpec.messageType.invalid",
                     "Le type de message doit valoir GIR.");
@@ -112,8 +116,9 @@ public class GlobeReturnValidationService {
             result.addError("messageSpec.messageTypeIndic", "messageSpec.messageTypeIndic.invalid",
                     "L'indicateur de type de message doit etre GIR101, GIR102 ou GIR103.");
         }
-        addFranceFilingHint(result, "messageSpec.transmittingCountry", messageSpec.getTransmittingCountry());
-        addFranceFilingHint(result, "messageSpec.receivingCountry", messageSpec.getReceivingCountry());
+        checkMessageRefIdLength(result, messageSpec.getMessageRefId());
+        checkMessageSpecReportingPeriod(result, messageSpec.getReportingPeriod());
+        addFranceFilingHints(result, messageSpec);
 
         return result;
     }
@@ -565,6 +570,56 @@ public class GlobeReturnValidationService {
         }
     }
 
+    private void checkMessageSpecCountryCode(ValidationResult result, String fieldPath, String value) {
+        if (!hasText(value)) {
+            return;
+        }
+        String cleanValue = value.trim();
+        if (cleanValue.length() != 2) {
+            result.addError(fieldPath, "countryCode.invalidLength",
+                    "Le code pays doit contenir deux caracteres lorsqu'il est renseigne.");
+            return;
+        }
+        if (!cleanValue.equals(cleanValue.toUpperCase(Locale.ROOT))) {
+            result.addError(fieldPath, "countryCode.invalidCase",
+                    "Le code pays doit etre saisi en majuscules.");
+        }
+    }
+
+    private void checkMessageRefIdLength(ValidationResult result, String messageRefId) {
+        if (hasText(messageRefId) && messageRefId.trim().length() > MESSAGE_REF_ID_MAX_LENGTH) {
+            result.addError("messageSpec.messageRefId", "messageSpec.messageRefId.tooLong",
+                    "La reference du message ne doit pas depasser 170 caracteres.");
+        }
+    }
+
+    private void checkMessageSpecReportingPeriod(ValidationResult result, LocalDate reportingPeriod) {
+        if (reportingPeriod != null && reportingPeriod.getYear() > LocalDate.now().getYear() + 1) {
+            result.addWarning("messageSpec.reportingPeriod", "messageSpec.reportingPeriod.future",
+                    "La periode de reporting semble tres future pour un depot courant ; verifier l'exercice declare.");
+        }
+    }
+
+    private void addFranceFilingHints(ValidationResult result, MessageSpec messageSpec) {
+        boolean transmittingFrance = isFrance(messageSpec.getTransmittingCountry());
+        boolean receivingFrance = isFrance(messageSpec.getReceivingCountry());
+        boolean frenchFiling = transmittingFrance || receivingFrance;
+
+        if (transmittingFrance && hasText(messageSpec.getReceivingCountry()) && !receivingFrance) {
+            result.addWarning("messageSpec.receivingCountry", "franceFiling.receivingCountry.check",
+                    "Pour un depot France, le pays destinataire est generalement FR.");
+        }
+        if (receivingFrance && hasText(messageSpec.getTransmittingCountry()) && !transmittingFrance) {
+            result.addWarning("messageSpec.transmittingCountry", "franceFiling.transmittingCountry.check",
+                    "Pour un depot France, le pays emetteur est generalement FR.");
+        }
+        if (frenchFiling && hasText(messageSpec.getMessageRefId())
+                && !messageSpec.getMessageRefId().trim().toUpperCase(Locale.ROOT).startsWith("FR")) {
+            result.addWarning("messageSpec.messageRefId", "franceFiling.messageRefId.prefix",
+                    "Pour un depot France, la reference MessageRefId devrait commencer par FR.");
+        }
+    }
+
     private void checkCurrencyCode(ValidationResult result, String fieldPath, String value) {
         if (hasText(value) && value.trim().length() != 3) {
             result.addError(fieldPath, "currencyCode.invalidLength",
@@ -590,11 +645,8 @@ public class GlobeReturnValidationService {
         }
     }
 
-    private void addFranceFilingHint(ValidationResult result, String fieldPath, String value) {
-        if (hasText(value) && !"FR".equalsIgnoreCase(value.trim())) {
-            result.addWarning(fieldPath, "franceFiling.country.check",
-                    "Pour un depot France, verifier que ce pays doit bien etre different de FR.");
-        }
+    private boolean isFrance(String value) {
+        return hasText(value) && "FR".equalsIgnoreCase(value.trim());
     }
 
     private boolean hasUtprAttributionData(UTPRAttribution attribution) {

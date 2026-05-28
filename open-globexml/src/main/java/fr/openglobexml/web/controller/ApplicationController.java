@@ -1,10 +1,12 @@
 package fr.openglobexml.web.controller;
 
 import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.service.GlobeApplicationService;
 import fr.openglobexml.service.draft.GlobeReturnDraftService;
 import fr.openglobexml.service.form.BindingResult;
 import fr.openglobexml.service.form.FormBindingService;
+import fr.openglobexml.service.message.MessageSpecDefaultsService;
 import fr.openglobexml.service.validation.GlobeReturnValidationService;
 import fr.openglobexml.service.validation.ValidationResult;
 import fr.openglobexml.service.workflow.GlobeWorkflowService;
@@ -38,6 +40,7 @@ public class ApplicationController extends HttpServlet {
     private final GlobeWorkflowService workflowService;
     private final GlobeReturnValidationService validationService;
     private final FormBindingService formBindingService;
+    private final MessageSpecDefaultsService messageSpecDefaultsService;
     private final DraftSessionManager sessionManager;
 
     public ApplicationController() {
@@ -46,6 +49,7 @@ public class ApplicationController extends HttpServlet {
         this.workflowService = new GlobeWorkflowService(draftService);
         this.validationService = new GlobeReturnValidationService();
         this.formBindingService = new FormBindingService();
+        this.messageSpecDefaultsService = new MessageSpecDefaultsService();
         this.sessionManager = new DraftSessionManager();
     }
 
@@ -56,6 +60,9 @@ public class ApplicationController extends HttpServlet {
         GlobeWorkflowStep currentStep = resolveRequestedStep(request, draft);
 
         Map<String, Object> model = applicationService.buildFormModel(draft, currentStep);
+        if (currentStep == GlobeWorkflowStep.MESSAGE_SPEC) {
+            sessionManager.setDraft(request, draft);
+        }
         applyFlashValidationResult(request, model);
         applyFlashMessage(request, model);
         setRequestAttributes(request, model);
@@ -88,6 +95,17 @@ public class ApplicationController extends HttpServlet {
             ValidationResult validationResult = validationService.validateDraft(draft);
             request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
             targetStep = ensureAccessibleStep(draft, currentStep);
+        } else if (RequestParamUtils.isAction(request, "apply-message-ref-suggestion")) {
+            MessageSpec messageSpec = ensureMessageSpec(draft);
+            String suggestion = messageSpecDefaultsService.buildSuggestedFrenchMessageRefId(
+                    messageSpec,
+                    draft != null ? draft.getFilingInfo() : null);
+            if (suggestion != null) {
+                messageSpec.setMessageRefId(suggestion);
+                sessionManager.setDraft(request, draft);
+                setFlashMessage(request, "La r\u00E9f\u00E9rence MessageRefId sugg\u00E9r\u00E9e a \u00E9t\u00E9 appliqu\u00E9e.");
+            }
+            targetStep = GlobeWorkflowStep.MESSAGE_SPEC;
         } else if (RequestParamUtils.isAction(request, "save-step")) {
             BindingResult bindingResult = formBindingService.bindStep(request, draft, currentStep);
             sessionManager.setDraft(request, draft);
@@ -162,6 +180,13 @@ public class ApplicationController extends HttpServlet {
             case REVIEW, EXPORT -> validationService.validateDraft(draft);
             default -> validationService.validateDraft(draft);
         };
+    }
+
+    private MessageSpec ensureMessageSpec(GlobeReturn draft) {
+        if (draft.getMessageSpec() == null) {
+            draft.setMessageSpec(new MessageSpec());
+        }
+        return draft.getMessageSpec();
     }
 
     private void addBindingMessages(ValidationResult validationResult, BindingResult bindingResult) {

@@ -24,6 +24,16 @@ public final class FormValueParser {
         return trimmedValue.isEmpty() ? null : trimmedValue;
     }
 
+    public static String cleanUpper(String value) {
+        String cleanValue = clean(value);
+        return cleanValue != null ? cleanValue.toUpperCase(Locale.ROOT) : null;
+    }
+
+    public static String cleanCode(String value) {
+        String cleanValue = clean(value);
+        return cleanValue != null ? cleanValue.replace(" ", "").replace("\u00A0", "").toUpperCase(Locale.ROOT) : null;
+    }
+
     public static LocalDate parseLocalDate(String value) {
         String cleanValue = clean(value);
         if (cleanValue == null) {

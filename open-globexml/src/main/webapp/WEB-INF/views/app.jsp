@@ -7,6 +7,7 @@
 <%@ page import="fr.openglobexml.model.GlobeReturn" %>
 <%@ page import="fr.openglobexml.model.MessageSpec" %>
 <%@ page import="fr.openglobexml.model.ReportingPeriod" %>
+<%@ page import="fr.openglobexml.service.reference.ReferenceOption" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationMessage" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationResult" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationSeverity" %>
@@ -65,6 +66,40 @@
         return builder.toString();
     }
 
+    private String displayValue(Object value) {
+        if (value == null || String.valueOf(value).isBlank()) {
+            return "Non renseigne";
+        }
+        return String.valueOf(value);
+    }
+
+    private String selected(String currentValue, String optionValue) {
+        if (currentValue == null || optionValue == null) {
+            return "";
+        }
+        return currentValue.equals(optionValue) ? "selected" : "";
+    }
+
+    private String helpText(Map<String, String> help, String key) {
+        if (help == null || key == null) {
+            return "";
+        }
+        String text = help.get(key);
+        return text == null ? "" : text;
+    }
+
+    private boolean containsOption(List<ReferenceOption> options, String value) {
+        if (options == null || value == null) {
+            return false;
+        }
+        for (ReferenceOption option : options) {
+            if (option != null && value.equals(option.getCode())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private String validationClass(ValidationSeverity severity) {
         if (severity == ValidationSeverity.BLOCKING) {
             return "blocking";
@@ -108,6 +143,19 @@
     String flashMessage = flashMessageObject instanceof String ? (String) flashMessageObject : null;
 
     MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
+    List<ReferenceOption> messageTypeIndicOptions =
+            (List<ReferenceOption>) request.getAttribute("messageTypeIndicOptions");
+    if (messageTypeIndicOptions == null) {
+        messageTypeIndicOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> commonCountryCodes =
+            (List<ReferenceOption>) request.getAttribute("commonCountryCodes");
+    if (commonCountryCodes == null) {
+        commonCountryCodes = Collections.emptyList();
+    }
+    String suggestedMessageRefId = (String) request.getAttribute("suggestedMessageRefId");
+    boolean isFrenchFiling = Boolean.TRUE.equals(request.getAttribute("isFrenchFiling"));
+    Map<String, String> messageSpecHelp = (Map<String, String>) request.getAttribute("messageSpecHelp");
     FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
     FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
     AccountingInfo accountingInfo = filingInfo != null ? filingInfo.getAccountingInfo() : null;
@@ -495,6 +543,96 @@
             min-height: 86px;
         }
 
+        .form-field input[readonly] {
+            color: var(--color-primary-dark);
+            background: #f3f7ff;
+            font-weight: 800;
+        }
+
+        .required-marker {
+            color: var(--color-danger);
+        }
+
+        .field-help,
+        .suggestion-text {
+            color: var(--color-muted);
+            font-size: 0.82rem;
+            line-height: 1.4;
+        }
+
+        .form-section-title {
+            grid-column: 1 / -1;
+            margin-top: 6px;
+            padding-top: 12px;
+            border-top: 1px solid var(--color-line);
+            color: var(--color-primary-dark);
+            font-size: 0.9rem;
+            font-weight: 800;
+        }
+
+        .form-section-title:first-child {
+            margin-top: 0;
+            padding-top: 0;
+            border-top: 0;
+        }
+
+        .suggestion-box,
+        .diagnostic-panel {
+            border: 1px solid var(--color-line);
+            border-radius: 8px;
+            background: #fbfcff;
+        }
+
+        .suggestion-box {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 12px;
+        }
+
+        .suggestion-value {
+            display: block;
+            margin-top: 4px;
+            color: var(--color-primary-dark);
+            font-weight: 800;
+            overflow-wrap: anywhere;
+        }
+
+        .diagnostic-panel {
+            margin-top: 18px;
+            padding: 15px;
+        }
+
+        .diagnostic-panel h3 {
+            margin: 0 0 12px;
+        }
+
+        .diagnostic-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .diagnostic-item {
+            display: grid;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .diagnostic-label {
+            color: var(--color-muted);
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .diagnostic-value {
+            overflow-wrap: anywhere;
+            font-weight: 700;
+        }
+
         .form-actions {
             margin-top: 16px;
         }
@@ -626,6 +764,7 @@
 
             .field-grid,
             .form-grid,
+            .diagnostic-grid,
             .draft-stats {
                 grid-template-columns: 1fr;
             }
@@ -719,58 +858,130 @@
                         </form>
                     </div>
                 <% } else if (currentStep == GlobeWorkflowStep.MESSAGE_SPEC) { %>
+                    <%
+                        String transmittingCountry = messageSpec != null ? messageSpec.getTransmittingCountry() : null;
+                        String receivingCountry = messageSpec != null ? messageSpec.getReceivingCountry() : null;
+                        String messageType = messageSpec != null ? messageSpec.getMessageType() : null;
+                        String messageTypeIndic = messageSpec != null ? messageSpec.getMessageTypeIndic() : null;
+                    %>
                     <div class="field-grid">
-                        <div class="field-item"><strong>Identifiant du message</strong><span>Reference GIR, type de message et indicateur de correction.</span></div>
-                        <div class="field-item"><strong>Pays techniques</strong><span>Pays emetteur, pays destinataire et informations de transmission.</span></div>
-                        <div class="field-item"><strong>Periode et horodatage</strong><span>Periode de reporting et horodatage du message.</span></div>
-                        <div class="field-item"><strong>Automatisation prevue</strong><span>Ce bloc sera largement alimente par l'application lors des futurs exports.</span></div>
+                        <div class="field-item"><strong>Parametres France</strong><span>Pays emetteur, pays destinataire et type GIR attendus pour le depot.</span></div>
+                        <div class="field-item"><strong>Identification</strong><span>Reference unique du message et indicateur de creation, correction ou absence de donnees.</span></div>
+                        <div class="field-item"><strong>Periode et horodatage</strong><span>Dernier jour de l'exercice declare et date de constitution du message.</span></div>
+                        <div class="field-item"><strong>Aide a la saisie</strong><span>Les valeurs par defaut sont proposees sans ecraser les champs deja renseignes.</span></div>
                     </div>
+                    <% if (suggestedMessageRefId != null && !suggestedMessageRefId.isBlank()) { %>
+                        <form id="message-ref-suggestion-form" action="<%= html(appAction) %>" method="post">
+                            <input type="hidden" name="action" value="apply-message-ref-suggestion">
+                            <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        </form>
+                    <% } %>
                     <form class="block-form" action="<%= html(appAction) %>" method="post">
                         <input type="hidden" name="action" value="save-step">
                         <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
                         <h3>Saisie du bloc MessageSpec</h3>
                         <div class="form-grid">
+                            <div class="form-section-title">Parametres France / technique</div>
                             <div class="form-field">
-                                <label for="message-transmitting-country">TransmittingCountry</label>
-                                <input id="message-transmitting-country" name="messageSpec.transmittingCountry" type="text" maxlength="2" value="<%= html(messageSpec != null ? messageSpec.getTransmittingCountry() : null) %>">
+                                <label for="message-transmitting-country">TransmittingCountry <span class="required-marker">*</span></label>
+                                <select id="message-transmitting-country" name="messageSpec.transmittingCountry" required>
+                                    <option value="" <%= transmittingCountry == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (transmittingCountry != null && !containsOption(commonCountryCodes, transmittingCountry)) { %>
+                                        <option value="<%= html(transmittingCountry) %>" selected><%= html(transmittingCountry) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : commonCountryCodes) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(transmittingCountry, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "TransmittingCountry")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="message-receiving-country">ReceivingCountry</label>
-                                <input id="message-receiving-country" name="messageSpec.receivingCountry" type="text" maxlength="2" value="<%= html(messageSpec != null ? messageSpec.getReceivingCountry() : null) %>">
+                                <label for="message-receiving-country">ReceivingCountry <span class="required-marker">*</span></label>
+                                <select id="message-receiving-country" name="messageSpec.receivingCountry" required>
+                                    <option value="" <%= receivingCountry == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (receivingCountry != null && !containsOption(commonCountryCodes, receivingCountry)) { %>
+                                        <option value="<%= html(receivingCountry) %>" selected><%= html(receivingCountry) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : commonCountryCodes) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(receivingCountry, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "ReceivingCountry")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="message-type">MessageType</label>
-                                <input id="message-type" name="messageSpec.messageType" type="text" value="<%= html(messageSpec != null ? messageSpec.getMessageType() : null) %>">
+                                <label for="message-type">MessageType <span class="required-marker">*</span></label>
+                                <input id="message-type" name="messageSpec.messageType" type="text" value="<%= html(messageType) %>" readonly required>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "MessageType")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="message-type-indic">MessageTypeIndic</label>
-                                <input id="message-type-indic" name="messageSpec.messageTypeIndic" type="text" value="<%= html(messageSpec != null ? messageSpec.getMessageTypeIndic() : null) %>">
+                                <label for="message-type-indic">MessageTypeIndic <span class="required-marker">*</span></label>
+                                <select id="message-type-indic" name="messageSpec.messageTypeIndic" required>
+                                    <option value="" <%= messageTypeIndic == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (messageTypeIndic != null && !containsOption(messageTypeIndicOptions, messageTypeIndic)) { %>
+                                        <option value="<%= html(messageTypeIndic) %>" selected><%= html(messageTypeIndic) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : messageTypeIndicOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(messageTypeIndic, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "MessageTypeIndic")) %></span>
                             </div>
+                            <div class="form-section-title">Identification du message</div>
                             <div class="form-field form-field-full">
-                                <label for="message-ref-id">MessageRefId</label>
-                                <input id="message-ref-id" name="messageSpec.messageRefId" type="text" value="<%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %>">
+                                <label for="message-ref-id">MessageRefId <span class="required-marker">*</span></label>
+                                <input id="message-ref-id" name="messageSpec.messageRefId" type="text" maxlength="170" value="<%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %>" required>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "MessageRefId")) %></span>
+                                <% if (suggestedMessageRefId != null && !suggestedMessageRefId.isBlank()) { %>
+                                    <div class="suggestion-box">
+                                        <span class="suggestion-text">Suggestion France<span class="suggestion-value"><%= html(suggestedMessageRefId) %></span></span>
+                                        <button class="button button-secondary" type="submit" form="message-ref-suggestion-form">Utiliser la suggestion</button>
+                                    </div>
+                                <% } %>
+                            </div>
+                            <div class="form-section-title">Periode et horodatage</div>
+                            <div class="form-field">
+                                <label for="message-reporting-period">ReportingPeriod <span class="required-marker">*</span></label>
+                                <input id="message-reporting-period" name="messageSpec.reportingPeriod" type="date" value="<%= html(dateValue(messageSpec != null ? messageSpec.getReportingPeriod() : null)) %>" required>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "ReportingPeriod")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="message-reporting-period">ReportingPeriod</label>
-                                <input id="message-reporting-period" name="messageSpec.reportingPeriod" type="date" value="<%= html(dateValue(messageSpec != null ? messageSpec.getReportingPeriod() : null)) %>">
+                                <label for="message-timestamp">Timestamp <span class="required-marker">*</span></label>
+                                <input id="message-timestamp" name="messageSpec.timestamp" type="datetime-local" value="<%= html(dateTimeLocalValue(messageSpec != null ? messageSpec.getTimestamp() : null)) %>" required>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "Timestamp")) %></span>
                             </div>
+                            <div class="form-section-title">Informations optionnelles</div>
                             <div class="form-field">
-                                <label for="message-timestamp">Timestamp</label>
-                                <input id="message-timestamp" name="messageSpec.timestamp" type="datetime-local" value="<%= html(dateTimeLocalValue(messageSpec != null ? messageSpec.getTimestamp() : null)) %>">
+                                <label for="message-sending-entity-in">SendingEntityIN</label>
+                                <input id="message-sending-entity-in" name="messageSpec.sendingEntityIn" type="text" value="<%= html(messageSpec != null ? messageSpec.getSendingEntityIn() : null) %>">
+                                <span class="field-help">Identifiant technique de l'entite emettrice lorsque disponible.</span>
                             </div>
                             <div class="form-field form-field-full">
                                 <label for="message-contact">Contact</label>
                                 <input id="message-contact" name="messageSpec.contact" type="text" value="<%= html(messageSpec != null ? messageSpec.getContact() : null) %>">
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "Contact")) %></span>
                             </div>
                             <div class="form-field form-field-full">
                                 <label for="message-warning">Warning</label>
                                 <textarea id="message-warning" name="messageSpec.warning"><%= html(messageSpec != null ? messageSpec.getWarning() : null) %></textarea>
+                                <span class="field-help"><%= html(helpText(messageSpecHelp, "Warning")) %></span>
                             </div>
                         </div>
                         <div class="form-actions">
                             <button class="button button-primary" type="submit">Enregistrer ce bloc</button>
                         </div>
                     </form>
+                    <aside class="diagnostic-panel" aria-labelledby="message-spec-diagnostic-title">
+                        <h3 id="message-spec-diagnostic-title">&Eacute;tat du bloc</h3>
+                        <div class="diagnostic-grid">
+                            <div class="diagnostic-item"><span class="diagnostic-label">Complet</span><span class="diagnostic-value"><%= messageSpec != null && messageSpec.isComplete() ? "oui" : "non" %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Type de message</span><span class="diagnostic-value"><%= html(displayValue(messageType)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Pays emetteur</span><span class="diagnostic-value"><%= html(displayValue(transmittingCountry)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Pays destinataire</span><span class="diagnostic-value"><%= html(displayValue(receivingCountry)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Reporting period</span><span class="diagnostic-value"><%= html(displayValue(dateValue(messageSpec != null ? messageSpec.getReportingPeriod() : null))) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Timestamp</span><span class="diagnostic-value"><%= html(displayValue(dateTimeLocalValue(messageSpec != null ? messageSpec.getTimestamp() : null))) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Reference message</span><span class="diagnostic-value"><%= html(displayValue(messageSpec != null ? messageSpec.getMessageRefId() : null)) %></span></div>
+                        </div>
+                    </aside>
                 <% } else if (currentStep == GlobeWorkflowStep.FILING_INFO) { %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Entite declarante</strong><span>Nom, TIN, pays de residence et references documentaires.</span></div>

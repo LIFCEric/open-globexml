@@ -258,8 +258,8 @@
                 <!-- Les liens seront raccordés aux futurs contrôleurs ou servlets. -->
                 <div class="actions" aria-label="Actions principales">
                     <a class="button button-primary" href="<%= request.getContextPath() %>/app">Ouvrir l'application</a>
-                    <a class="button button-primary" href="#">Commencer une déclaration</a>
-                    <a class="button button-secondary" href="#">Importer un XML existant</a>
+                    <!-- <a class="button button-primary" href="#">Commencer une déclaration</a> -->
+                    <!-- <a class="button button-secondary" href="#">Importer un XML existant</a> -->
                 </div>
             </div>
 

@@ -2,8 +2,10 @@ package fr.openglobexml.service.form;
 
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.JurisdictionSection;
+import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.UTPRAttribution;
+import fr.openglobexml.service.message.MessageSpecDefaultsService;
 import fr.openglobexml.service.reference.ReferenceDataService;
 import fr.openglobexml.service.validation.GlobeReturnValidationService;
 import fr.openglobexml.service.validation.ValidationResult;
@@ -21,18 +23,29 @@ public class FormModelService {
     private final GlobeWorkflowService workflowService;
     private final GlobeReturnValidationService validationService;
     private final ReferenceDataService referenceDataService;
+    private final MessageSpecDefaultsService messageSpecDefaultsService;
 
     public FormModelService() {
-        this(new GlobeWorkflowService(), new GlobeReturnValidationService(), new ReferenceDataService());
+        this(new GlobeWorkflowService(), new GlobeReturnValidationService(), new ReferenceDataService(),
+                new MessageSpecDefaultsService());
     }
 
     public FormModelService(
             GlobeWorkflowService workflowService,
             GlobeReturnValidationService validationService,
             ReferenceDataService referenceDataService) {
+        this(workflowService, validationService, referenceDataService, new MessageSpecDefaultsService());
+    }
+
+    public FormModelService(
+            GlobeWorkflowService workflowService,
+            GlobeReturnValidationService validationService,
+            ReferenceDataService referenceDataService,
+            MessageSpecDefaultsService messageSpecDefaultsService) {
         this.workflowService = workflowService;
         this.validationService = validationService;
         this.referenceDataService = referenceDataService;
+        this.messageSpecDefaultsService = messageSpecDefaultsService;
     }
 
     public Map<String, Object> buildWelcomeModel(GlobeReturn draft) {
@@ -46,13 +59,19 @@ public class FormModelService {
     }
 
     public Map<String, Object> buildMessageSpecModel(GlobeReturn draft) {
+        MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
         Map<String, Object> model = buildBaseModel(
                 draft,
                 GlobeWorkflowStep.MESSAGE_SPEC,
-                validationService.validateMessageSpec(draft != null ? draft.getMessageSpec() : null));
-        model.put("messageSpec", draft != null ? draft.getMessageSpec() : null);
+                validationService.validateMessageSpec(messageSpec));
+        model.put("messageSpec", messageSpec);
         model.put("messageTypeIndicOptions", referenceDataService.getMessageTypeIndicOptions());
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
+        model.put("suggestedMessageRefId", messageSpecDefaultsService.buildSuggestedFrenchMessageRefId(
+                messageSpec,
+                draft != null ? draft.getFilingInfo() : null));
+        model.put("isFrenchFiling", messageSpecDefaultsService.isFrenchFiling(messageSpec));
+        model.put("messageSpecHelp", buildMessageSpecHelp());
         return model;
     }
 
@@ -152,6 +171,21 @@ public class FormModelService {
         model.put("validationResult", validationResult);
         model.put("currentJspPath", currentStep.getJspPath());
         return model;
+    }
+
+    private Map<String, String> buildMessageSpecHelp() {
+        Map<String, String> help = new LinkedHashMap<>();
+        help.put("TransmittingCountry", "Pour un depot en France, la valeur attendue est FR.");
+        help.put("ReceivingCountry", "Pour un depot en France, la valeur attendue est FR.");
+        help.put("MessageType", "La seule valeur attendue pour une declaration GIR est GIR.");
+        help.put("MessageTypeIndic",
+                "GIR101 pour de nouvelles donnees, GIR102 pour correction/suppression, GIR103 pour absence de donnees.");
+        help.put("MessageRefId", "Identifiant unique du message. Pour la France : FRYYYYFRSIRENX.");
+        help.put("ReportingPeriod", "Dernier jour de l'exercice declare.");
+        help.put("Timestamp", "Date et heure de constitution du message.");
+        help.put("Contact", "Contact utile pour l'administration ou le suivi du depot.");
+        help.put("Warning", "Instructions ou precautions particulieres.");
+        return help;
     }
 
     private ValidationResult validateSummaries(GlobeReturn draft) {
