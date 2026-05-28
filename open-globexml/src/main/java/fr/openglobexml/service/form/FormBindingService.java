@@ -64,7 +64,8 @@ public class FormBindingService {
                 "messageSpec.receivingCountry", "receivingCountry");
         bindString(request, result, messageSpec::setMessageType, FormValueParser::cleanUpper,
                 "messageSpec.messageType", "messageType");
-        bindString(request, result, messageSpec::setMessageRefId, FormValueParser::clean,
+        // Les tirets et underscores restent visibles pour que la validation pedagogique les signale.
+        bindString(request, result, messageSpec::setMessageRefId, FormValueParser::cleanIdentifier,
                 "messageSpec.messageRefId", "messageRefId");
         bindString(request, result, messageSpec::setMessageTypeIndic, FormValueParser::cleanCode,
                 "messageSpec.messageTypeIndic", "messageTypeIndic");

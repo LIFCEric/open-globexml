@@ -34,6 +34,18 @@ public final class FormValueParser {
         return cleanValue != null ? cleanValue.replace(" ", "").replace("\u00A0", "").toUpperCase(Locale.ROOT) : null;
     }
 
+    public static String cleanIdentifier(String value) {
+        String cleanValue = clean(value);
+        if (cleanValue == null) {
+            return null;
+        }
+        String normalizedValue = cleanValue
+                .replace(" ", "")
+                .replace("\u00A0", "")
+                .toUpperCase(Locale.ROOT);
+        return normalizedValue.isEmpty() ? null : normalizedValue;
+    }
+
     public static LocalDate parseLocalDate(String value) {
         String cleanValue = clean(value);
         if (cleanValue == null) {

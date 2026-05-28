@@ -97,13 +97,18 @@ public class ApplicationController extends HttpServlet {
             targetStep = ensureAccessibleStep(draft, currentStep);
         } else if (RequestParamUtils.isAction(request, "apply-message-ref-suggestion")) {
             MessageSpec messageSpec = ensureMessageSpec(draft);
-            String suggestion = messageSpecDefaultsService.buildSuggestedFrenchMessageRefId(
+            boolean canSuggest = messageSpecDefaultsService.canSuggestFrenchMessageRefId(
                     messageSpec,
                     draft != null ? draft.getFilingInfo() : null);
-            if (suggestion != null) {
-                messageSpec.setMessageRefId(suggestion);
+            if (canSuggest) {
+                messageSpecDefaultsService.applySuggestedFrenchMessageRefId(
+                        messageSpec,
+                        draft != null ? draft.getFilingInfo() : null);
                 sessionManager.setDraft(request, draft);
                 setFlashMessage(request, "La r\u00E9f\u00E9rence MessageRefId sugg\u00E9r\u00E9e a \u00E9t\u00E9 appliqu\u00E9e.");
+            } else {
+                setFlashMessage(request,
+                        "Impossible de g\u00E9n\u00E9rer MessageRefId : renseignez d\u2019abord ReportingPeriod et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.");
             }
             targetStep = GlobeWorkflowStep.MESSAGE_SPEC;
         } else if (RequestParamUtils.isAction(request, "save-step")) {

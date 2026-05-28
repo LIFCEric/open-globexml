@@ -154,6 +154,10 @@
         commonCountryCodes = Collections.emptyList();
     }
     String suggestedMessageRefId = (String) request.getAttribute("suggestedMessageRefId");
+    boolean canSuggestMessageRefId = Boolean.TRUE.equals(request.getAttribute("canSuggestMessageRefId"));
+    String messageRefIdExplanation = (String) request.getAttribute("messageRefIdExplanation");
+    String messageRefIdFormat = (String) request.getAttribute("messageRefIdFormat");
+    String messageRefIdExample = (String) request.getAttribute("messageRefIdExample");
     boolean isFrenchFiling = Boolean.TRUE.equals(request.getAttribute("isFrenchFiling"));
     Map<String, String> messageSpecHelp = (Map<String, String>) request.getAttribute("messageSpecHelp");
     FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
@@ -576,11 +580,28 @@
             border-top: 0;
         }
 
+        .message-ref-guidance,
         .suggestion-box,
         .diagnostic-panel {
             border: 1px solid var(--color-line);
             border-radius: 8px;
             background: #fbfcff;
+        }
+
+        .message-ref-guidance {
+            display: grid;
+            gap: 7px;
+            padding: 12px;
+        }
+
+        .message-ref-guidance p {
+            margin: 0;
+            color: var(--color-muted);
+            line-height: 1.45;
+        }
+
+        .message-ref-guidance strong {
+            color: var(--color-ink);
         }
 
         .suggestion-box {
@@ -870,12 +891,10 @@
                         <div class="field-item"><strong>Periode et horodatage</strong><span>Dernier jour de l'exercice declare et date de constitution du message.</span></div>
                         <div class="field-item"><strong>Aide a la saisie</strong><span>Les valeurs par defaut sont proposees sans ecraser les champs deja renseignes.</span></div>
                     </div>
-                    <% if (suggestedMessageRefId != null && !suggestedMessageRefId.isBlank()) { %>
-                        <form id="message-ref-suggestion-form" action="<%= html(appAction) %>" method="post">
-                            <input type="hidden" name="action" value="apply-message-ref-suggestion">
-                            <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
-                        </form>
-                    <% } %>
+                    <form id="message-ref-suggestion-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="apply-message-ref-suggestion">
+                        <input type="hidden" name="step" value="message-spec">
+                    </form>
                     <form class="block-form" action="<%= html(appAction) %>" method="post">
                         <input type="hidden" name="action" value="save-step">
                         <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
@@ -929,14 +948,23 @@
                             <div class="form-section-title">Identification du message</div>
                             <div class="form-field form-field-full">
                                 <label for="message-ref-id">MessageRefId <span class="required-marker">*</span></label>
-                                <input id="message-ref-id" name="messageSpec.messageRefId" type="text" maxlength="170" value="<%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %>" required>
-                                <span class="field-help"><%= html(helpText(messageSpecHelp, "MessageRefId")) %></span>
-                                <% if (suggestedMessageRefId != null && !suggestedMessageRefId.isBlank()) { %>
-                                    <div class="suggestion-box">
-                                        <span class="suggestion-text">Suggestion France<span class="suggestion-value"><%= html(suggestedMessageRefId) %></span></span>
-                                        <button class="button button-secondary" type="submit" form="message-ref-suggestion-form">Utiliser la suggestion</button>
-                                    </div>
-                                <% } %>
+                                <input id="message-ref-id" name="messageSpec.messageRefId" type="text" maxlength="200" value="<%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %>" required>
+                                <div class="message-ref-guidance">
+                                    <p><strong>Format attendu pour un d&eacute;p&ocirc;t France :</strong> <%= html(messageRefIdFormat) %>.</p>
+                                    <p><%= html(messageRefIdExplanation) %></p>
+                                    <% if (suggestedMessageRefId != null && !suggestedMessageRefId.isBlank()) { %>
+                                        <p><strong>Suggestion :</strong> <span class="suggestion-value"><%= html(suggestedMessageRefId) %></span></p>
+                                    <% } else { %>
+                                        <p><strong>Exemple :</strong> <%= html(messageRefIdExample) %></p>
+                                    <% } %>
+                                    <p>Pour un d&eacute;p&ocirc;t en France, le MessageRefId doit &ecirc;tre concat&eacute;n&eacute; sans espace, sans tiret et sans underscore. Il doit rester unique dans le temps.</p>
+                                </div>
+                                <div class="suggestion-box">
+                                    <span class="suggestion-text">
+                                        <%= canSuggestMessageRefId ? "La reference suggeree peut etre appliquee ou modifiee manuellement." : html(messageRefIdExplanation) %>
+                                    </span>
+                                    <button class="button button-secondary" type="submit" form="message-ref-suggestion-form" <%= canSuggestMessageRefId ? "" : "disabled" %>>Utiliser la r&eacute;f&eacute;rence sugg&eacute;r&eacute;e</button>
+                                </div>
                             </div>
                             <div class="form-section-title">Periode et horodatage</div>
                             <div class="form-field">

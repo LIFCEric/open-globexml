@@ -50,9 +50,9 @@ La suggestion est construite par `MessageSpecDefaultsService.buildSuggestedFrenc
 FR + YYYY + FR + SIREN + suffixe
 ```
 
-`YYYY` vient de `messageSpec.reportingPeriod`. Le SIREN vient de `filingInfo.filingEntity.tin`. Le suffixe actuel est `DRAFT`.
+`YYYY` vient de `messageSpec.reportingPeriod`. Le SIREN vient de `filingInfo.filingEntity.tin`. Le suffixe actuel est genere au format `DyyyyMMddHHmmss`, par exemple `D20260529143015`.
 
-Si la periode de reporting ou le TIN de l'entite declarante manque, aucune suggestion n'est proposee. L'action ne modifie le brouillon que lorsque l'utilisateur clique explicitement sur le bouton `Utiliser la suggestion`.
+Si la periode de reporting ou le TIN de l'entite declarante manque, aucune suggestion n'est proposee. L'action ne modifie le brouillon que lorsque l'utilisateur clique explicitement sur le bouton `Utiliser la reference suggeree`.
 
 ## Actions POST
 
@@ -84,7 +84,7 @@ Elle recalcule la suggestion, renseigne `messageSpec.messageRefId` si possible, 
 | `ReceivingCountry` | Oui | `FR` si bloc vide | Pour un depot en France, la valeur attendue est FR. | 2 caracteres, majuscules pour `MessageSpec`; warning France si incoherent avec `TransmittingCountry`. |
 | `MessageType` | Oui | `GIR` si bloc vide | La seule valeur attendue pour une declaration GIR est GIR. | Doit valoir exactement `GIR`. |
 | `MessageTypeIndic` | Oui | `GIR101` si bloc vide | GIR101 pour nouvelles donnees, GIR102 pour correction/suppression, GIR103 pour absence de donnees. | Doit etre `GIR101`, `GIR102` ou `GIR103`. |
-| `MessageRefId` | Oui | Aucune | Identifiant unique du message. Pour la France : FRYYYYFRSIRENX. | Obligatoire, maximum 170 caracteres, warning France si ne commence pas par `FR`. |
+| `MessageRefId` | Oui | Aucune | Identifiant unique du message. Pour la France : FRYYYYFRSIRENX. | Obligatoire, warnings si plus de 200 caracteres, caracteres non alphanumeriques, tiret, underscore, espace ou prefixe France incoherent. |
 | `ReportingPeriod` | Oui | Aucune | Dernier jour de l'exercice declare. | Obligatoire, warning si l'annee est manifestement trop future. |
 | `Timestamp` | Oui | Maintenant si bloc vide | Date et heure de constitution du message. | Obligatoire. |
 | `SendingEntityIN` | Non | Aucune | Identifiant technique de l'entite emettrice lorsque disponible. | Nettoyage simple. |
@@ -98,13 +98,13 @@ Elle recalcule la suggestion, renseigne `messageSpec.messageRefId` si possible, 
 - pays techniques en majuscules ;
 - `MessageType` en majuscules ;
 - `MessageTypeIndic` en majuscules ;
-- `MessageRefId` trimme sans toucher aux espaces internes ;
+- `MessageRefId` trimme, sans espaces internes, en majuscules ; les tirets et underscores restent visibles pour la validation ;
 - `Contact` et `Warning` trimmes.
 
 ## Limites actuelles
 
 - La validation reste pedagogique et ne remplace pas un controle DGFiP complet.
-- La suggestion `MessageRefId` utilise un suffixe simple `DRAFT`.
+- La suggestion `MessageRefId` utilise un suffixe horodate `DyyyyMMddHHmmss`.
 - Le formulaire ne genere pas encore de XML.
 - Le SIREN est derive du TIN disponible sans verification administrative complete.
 - Les autres blocs du workflow ne sont pas enrichis dans cette etape.

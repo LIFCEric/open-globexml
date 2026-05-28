@@ -20,6 +20,9 @@ import java.util.Map;
  */
 public class FormModelService {
 
+    private static final String MESSAGE_REF_ID_FORMAT = "FRYYYYFRSIRENX";
+    private static final String MESSAGE_REF_ID_EXAMPLE = "FR2024FR123456789D20260529143015";
+
     private final GlobeWorkflowService workflowService;
     private final GlobeReturnValidationService validationService;
     private final ReferenceDataService referenceDataService;
@@ -70,6 +73,14 @@ public class FormModelService {
         model.put("suggestedMessageRefId", messageSpecDefaultsService.buildSuggestedFrenchMessageRefId(
                 messageSpec,
                 draft != null ? draft.getFilingInfo() : null));
+        model.put("canSuggestMessageRefId", messageSpecDefaultsService.canSuggestFrenchMessageRefId(
+                messageSpec,
+                draft != null ? draft.getFilingInfo() : null));
+        model.put("messageRefIdExplanation", messageSpecDefaultsService.explainFrenchMessageRefId(
+                messageSpec,
+                draft != null ? draft.getFilingInfo() : null));
+        model.put("messageRefIdFormat", MESSAGE_REF_ID_FORMAT);
+        model.put("messageRefIdExample", MESSAGE_REF_ID_EXAMPLE);
         model.put("isFrenchFiling", messageSpecDefaultsService.isFrenchFiling(messageSpec));
         model.put("messageSpecHelp", buildMessageSpecHelp());
         return model;

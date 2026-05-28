@@ -33,7 +33,7 @@ import java.util.Locale;
  */
 public class GlobeReturnValidationService {
 
-    private static final int MESSAGE_REF_ID_MAX_LENGTH = 170;
+    private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
 
     public ValidationResult validateDraft(GlobeReturn draft) {
         ValidationResult result = new ValidationResult();
@@ -116,7 +116,7 @@ public class GlobeReturnValidationService {
             result.addError("messageSpec.messageTypeIndic", "messageSpec.messageTypeIndic.invalid",
                     "L'indicateur de type de message doit etre GIR101, GIR102 ou GIR103.");
         }
-        checkMessageRefIdLength(result, messageSpec.getMessageRefId());
+        validateMessageRefIdFormat(result, messageSpec);
         checkMessageSpecReportingPeriod(result, messageSpec.getReportingPeriod());
         addFranceFilingHints(result, messageSpec);
 
@@ -586,13 +586,6 @@ public class GlobeReturnValidationService {
         }
     }
 
-    private void checkMessageRefIdLength(ValidationResult result, String messageRefId) {
-        if (hasText(messageRefId) && messageRefId.trim().length() > MESSAGE_REF_ID_MAX_LENGTH) {
-            result.addError("messageSpec.messageRefId", "messageSpec.messageRefId.tooLong",
-                    "La reference du message ne doit pas depasser 170 caracteres.");
-        }
-    }
-
     private void checkMessageSpecReportingPeriod(ValidationResult result, LocalDate reportingPeriod) {
         if (reportingPeriod != null && reportingPeriod.getYear() > LocalDate.now().getYear() + 1) {
             result.addWarning("messageSpec.reportingPeriod", "messageSpec.reportingPeriod.future",
@@ -617,6 +610,43 @@ public class GlobeReturnValidationService {
                 && !messageSpec.getMessageRefId().trim().toUpperCase(Locale.ROOT).startsWith("FR")) {
             result.addWarning("messageSpec.messageRefId", "franceFiling.messageRefId.prefix",
                     "Pour un depot France, la reference MessageRefId devrait commencer par FR.");
+        }
+        if (frenchFiling && hasText(messageSpec.getMessageRefId()) && messageSpec.getReportingPeriod() != null) {
+            String expectedPrefix = "FR" + messageSpec.getReportingPeriod().getYear() + "FR";
+            if (!messageSpec.getMessageRefId().trim().toUpperCase(Locale.ROOT).startsWith(expectedPrefix)) {
+                result.addWarning("messageSpec.messageRefId", "franceFiling.messageRefId.expectedPrefix",
+                        "Pour un depot France, la reference MessageRefId devrait commencer par "
+                                + expectedPrefix + ".");
+            }
+        }
+    }
+
+    private void validateMessageRefIdFormat(ValidationResult result, MessageSpec messageSpec) {
+        String messageRefId = messageSpec.getMessageRefId();
+        if (!hasText(messageRefId)) {
+            return;
+        }
+
+        String cleanValue = messageRefId.trim();
+        if (cleanValue.length() > MESSAGE_REF_ID_MAX_LENGTH) {
+            result.addWarning("messageSpec.messageRefId", "messageSpec.messageRefId.tooLong",
+                    "La reference du message ne devrait pas depasser 200 caracteres.");
+        }
+        if (containsWhitespace(cleanValue)) {
+            result.addWarning("messageSpec.messageRefId", "messageSpec.messageRefId.space",
+                    "La reference MessageRefId doit etre concatenee sans espace.");
+        }
+        if (cleanValue.contains("_")) {
+            result.addWarning("messageSpec.messageRefId", "messageSpec.messageRefId.underscore",
+                    "La reference MessageRefId ne devrait pas contenir de underscore.");
+        }
+        if (cleanValue.contains("-")) {
+            result.addWarning("messageSpec.messageRefId", "messageSpec.messageRefId.hyphen",
+                    "La reference MessageRefId ne devrait pas contenir de tiret.");
+        }
+        if (!cleanValue.matches("[A-Za-z0-9]+")) {
+            result.addWarning("messageSpec.messageRefId", "messageSpec.messageRefId.nonAlphanumeric",
+                    "La reference MessageRefId devrait contenir uniquement des caracteres alphanumeriques.");
         }
     }
 
@@ -647,6 +677,18 @@ public class GlobeReturnValidationService {
 
     private boolean isFrance(String value) {
         return hasText(value) && "FR".equalsIgnoreCase(value.trim());
+    }
+
+    private boolean containsWhitespace(String value) {
+        if (value == null) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isWhitespace(value.charAt(i)) || value.charAt(i) == '\u00A0') {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasUtprAttributionData(UTPRAttribution attribution) {
