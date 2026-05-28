@@ -3,6 +3,8 @@ package fr.openglobexml.web.controller;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.service.GlobeApplicationService;
 import fr.openglobexml.service.draft.GlobeReturnDraftService;
+import fr.openglobexml.service.form.BindingResult;
+import fr.openglobexml.service.form.FormBindingService;
 import fr.openglobexml.service.validation.GlobeReturnValidationService;
 import fr.openglobexml.service.validation.ValidationResult;
 import fr.openglobexml.service.workflow.GlobeWorkflowService;
@@ -29,11 +31,13 @@ public class ApplicationController extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
     private static final String VALIDATION_RESULT_SESSION_KEY = "currentGlobeValidationResult";
+    private static final String FLASH_MESSAGE_SESSION_KEY = "currentGlobeFlashMessage";
 
     private final GlobeApplicationService applicationService;
     private final GlobeReturnDraftService draftService;
     private final GlobeWorkflowService workflowService;
     private final GlobeReturnValidationService validationService;
+    private final FormBindingService formBindingService;
     private final DraftSessionManager sessionManager;
 
     public ApplicationController() {
@@ -41,6 +45,7 @@ public class ApplicationController extends HttpServlet {
         this.draftService = new GlobeReturnDraftService();
         this.workflowService = new GlobeWorkflowService(draftService);
         this.validationService = new GlobeReturnValidationService();
+        this.formBindingService = new FormBindingService();
         this.sessionManager = new DraftSessionManager();
     }
 
@@ -52,6 +57,7 @@ public class ApplicationController extends HttpServlet {
 
         Map<String, Object> model = applicationService.buildFormModel(draft, currentStep);
         applyFlashValidationResult(request, model);
+        applyFlashMessage(request, model);
         setRequestAttributes(request, model);
         addNavigationAttributes(request, draft, currentStep);
 
@@ -66,6 +72,7 @@ public class ApplicationController extends HttpServlet {
         GlobeWorkflowStep targetStep = currentStep;
         String action = RequestParamUtils.getAction(request);
         clearFlashValidationResult(request);
+        clearFlashMessage(request);
 
         if (RequestParamUtils.isAction(request, "new-draft")) {
             draft = applicationService.createNewDraft();
@@ -80,6 +87,16 @@ public class ApplicationController extends HttpServlet {
         } else if (RequestParamUtils.isAction(request, "validate")) {
             ValidationResult validationResult = validationService.validateDraft(draft);
             request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            targetStep = ensureAccessibleStep(draft, currentStep);
+        } else if (RequestParamUtils.isAction(request, "save-step")) {
+            BindingResult bindingResult = formBindingService.bindStep(request, draft, currentStep);
+            sessionManager.setDraft(request, draft);
+
+            ValidationResult validationResult = validateCurrentStep(draft, currentStep);
+            addBindingMessages(validationResult, bindingResult);
+            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            setFlashMessage(request, "Les donn\u00E9es du bloc ont \u00E9t\u00E9 enregistr\u00E9es dans le brouillon.");
+
             targetStep = ensureAccessibleStep(draft, currentStep);
         } else if (RequestParamUtils.isAction(request, "next")) {
             GlobeWorkflowStep nextStep = workflowService.getNextStep(currentStep);
@@ -132,6 +149,30 @@ public class ApplicationController extends HttpServlet {
         return workflowService.getFirstStep();
     }
 
+    private ValidationResult validateCurrentStep(GlobeReturn draft, GlobeWorkflowStep step) {
+        if (step == null) {
+            return validationService.validateDraft(draft);
+        }
+
+        return switch (step) {
+            case MESSAGE_SPEC -> validationService.validateMessageSpec(draft != null ? draft.getMessageSpec() : null);
+            case FILING_INFO -> validationService.validateFilingInfo(draft != null ? draft.getFilingInfo() : null);
+            case GENERAL_SECTION -> validationService.validateGeneralSection(
+                    draft != null ? draft.getGeneralSection() : null);
+            case REVIEW, EXPORT -> validationService.validateDraft(draft);
+            default -> validationService.validateDraft(draft);
+        };
+    }
+
+    private void addBindingMessages(ValidationResult validationResult, BindingResult bindingResult) {
+        if (validationResult == null || bindingResult == null || !bindingResult.hasMessages()) {
+            return;
+        }
+        for (String message : bindingResult.getMessages()) {
+            validationResult.addInfo("binding", "binding.message", message);
+        }
+    }
+
     private void applyFlashValidationResult(HttpServletRequest request, Map<String, Object> model) {
         HttpSession session = request.getSession(false);
         if (session == null) {
@@ -144,10 +185,35 @@ public class ApplicationController extends HttpServlet {
         }
     }
 
+    private void applyFlashMessage(HttpServletRequest request, Map<String, Object> model) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return;
+        }
+        Object flashMessage = session.getAttribute(FLASH_MESSAGE_SESSION_KEY);
+        if (flashMessage instanceof String message && !message.isBlank()) {
+            model.put("flashMessage", message);
+        }
+        session.removeAttribute(FLASH_MESSAGE_SESSION_KEY);
+    }
+
+    private void setFlashMessage(HttpServletRequest request, String message) {
+        if (message != null && !message.isBlank()) {
+            request.getSession(true).setAttribute(FLASH_MESSAGE_SESSION_KEY, message);
+        }
+    }
+
     private void clearFlashValidationResult(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.removeAttribute(VALIDATION_RESULT_SESSION_KEY);
+        }
+    }
+
+    private void clearFlashMessage(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.removeAttribute(FLASH_MESSAGE_SESSION_KEY);
         }
     }
 

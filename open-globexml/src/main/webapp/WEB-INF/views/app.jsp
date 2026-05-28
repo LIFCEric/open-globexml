@@ -1,13 +1,30 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="fr.openglobexml.model.AccountingInfo" %>
+<%@ page import="fr.openglobexml.model.DocSpec" %>
+<%@ page import="fr.openglobexml.model.FilingEntity" %>
+<%@ page import="fr.openglobexml.model.FilingInfo" %>
+<%@ page import="fr.openglobexml.model.GeneralSection" %>
 <%@ page import="fr.openglobexml.model.GlobeReturn" %>
+<%@ page import="fr.openglobexml.model.MessageSpec" %>
+<%@ page import="fr.openglobexml.model.ReportingPeriod" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationMessage" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationResult" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationSeverity" %>
 <%@ page import="fr.openglobexml.service.workflow.GlobeWorkflowStep" %>
+<%@ page import="java.time.LocalDate" %>
+<%@ page import="java.time.LocalDateTime" %>
+<%@ page import="java.time.format.DateTimeFormatter" %>
 <%@ page import="java.util.Collections" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.Map" %>
 <%!
+    private static final DateTimeFormatter DATE_TIME_LOCAL_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+
+    private String value(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
     private String html(Object value) {
         if (value == null) {
             return "";
@@ -18,6 +35,34 @@
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
                 .replace("'", "&#39;");
+    }
+
+    private String dateValue(LocalDate value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private String dateTimeLocalValue(LocalDateTime value) {
+        if (value == null) {
+            return "";
+        }
+        return value.withSecond(0).withNano(0).format(DATE_TIME_LOCAL_FORMATTER);
+    }
+
+    private String commaSeparated(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        for (String item : values) {
+            if (item == null || item.isBlank()) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(',');
+            }
+            builder.append(item.trim());
+        }
+        return builder.toString();
     }
 
     private String validationClass(ValidationSeverity severity) {
@@ -59,6 +104,17 @@
     boolean canGoNext = Boolean.TRUE.equals(request.getAttribute("canGoNext"));
     String contextPath = request.getContextPath();
     String appAction = contextPath + "/app";
+    Object flashMessageObject = request.getAttribute("flashMessage");
+    String flashMessage = flashMessageObject instanceof String ? (String) flashMessageObject : null;
+
+    MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
+    FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
+    FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
+    AccountingInfo accountingInfo = filingInfo != null ? filingInfo.getAccountingInfo() : null;
+    ReportingPeriod filingPeriod = filingInfo != null ? filingInfo.getPeriod() : null;
+    DocSpec filingDocSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
+    GeneralSection generalSection = draft != null ? draft.getGeneralSection() : null;
+    DocSpec generalDocSpec = generalSection != null ? generalSection.getDocSpec() : null;
 
     int summaryCount = draft != null && draft.getSummaries() != null ? draft.getSummaries().size() : 0;
     int jurisdictionCount = draft != null && draft.getJurisdictionSections() != null
@@ -104,8 +160,14 @@
         }
 
         button,
-        input {
+        input,
+        select,
+        textarea {
             font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
         }
 
         .page {
@@ -151,6 +213,18 @@
             display: flex;
             flex-wrap: wrap;
             gap: 10px;
+        }
+
+        .flash-message {
+            margin: 0 0 18px;
+            padding: 13px 15px;
+            border: 1px solid #cfe5dc;
+            border-left: 4px solid var(--color-accent);
+            border-radius: 8px;
+            color: #17644f;
+            background: #f2fbf7;
+            font-weight: 700;
+            line-height: 1.45;
         }
 
         .button {
@@ -373,6 +447,58 @@
             line-height: 1.45;
         }
 
+        .block-form {
+            margin-top: 22px;
+            padding-top: 20px;
+            border-top: 1px solid var(--color-line);
+        }
+
+        .block-form h3 {
+            margin: 0 0 14px;
+            font-size: 1rem;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .form-field {
+            display: grid;
+            gap: 6px;
+        }
+
+        .form-field-full {
+            grid-column: 1 / -1;
+        }
+
+        .form-field label {
+            color: var(--color-ink);
+            font-size: 0.9rem;
+            font-weight: 800;
+        }
+
+        .form-field input,
+        .form-field select,
+        .form-field textarea {
+            width: 100%;
+            min-height: 42px;
+            padding: 9px 11px;
+            border: 1px solid var(--color-line);
+            border-radius: 6px;
+            color: var(--color-ink);
+            background: #ffffff;
+        }
+
+        .form-field textarea {
+            min-height: 86px;
+        }
+
+        .form-actions {
+            margin-top: 16px;
+        }
+
         .draft-stats {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -499,8 +625,13 @@
             }
 
             .field-grid,
+            .form-grid,
             .draft-stats {
                 grid-template-columns: 1fr;
+            }
+
+            .form-field-full {
+                grid-column: auto;
             }
         }
     </style>
@@ -527,6 +658,10 @@
             <a class="button button-secondary" href="<%= html(contextPath) %>/">Retour accueil</a>
         </div>
     </header>
+
+    <% if (flashMessage != null && !flashMessage.isBlank()) { %>
+        <div class="flash-message"><%= html(flashMessage) %></div>
+    <% } %>
 
     <div class="layout">
         <aside class="sidebar" aria-label="Workflow">
@@ -590,6 +725,52 @@
                         <div class="field-item"><strong>Periode et horodatage</strong><span>Periode de reporting et horodatage du message.</span></div>
                         <div class="field-item"><strong>Automatisation prevue</strong><span>Ce bloc sera largement alimente par l'application lors des futurs exports.</span></div>
                     </div>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="save-step">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <h3>Saisie du bloc MessageSpec</h3>
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="message-transmitting-country">TransmittingCountry</label>
+                                <input id="message-transmitting-country" name="messageSpec.transmittingCountry" type="text" maxlength="2" value="<%= html(messageSpec != null ? messageSpec.getTransmittingCountry() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="message-receiving-country">ReceivingCountry</label>
+                                <input id="message-receiving-country" name="messageSpec.receivingCountry" type="text" maxlength="2" value="<%= html(messageSpec != null ? messageSpec.getReceivingCountry() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="message-type">MessageType</label>
+                                <input id="message-type" name="messageSpec.messageType" type="text" value="<%= html(messageSpec != null ? messageSpec.getMessageType() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="message-type-indic">MessageTypeIndic</label>
+                                <input id="message-type-indic" name="messageSpec.messageTypeIndic" type="text" value="<%= html(messageSpec != null ? messageSpec.getMessageTypeIndic() : null) %>">
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="message-ref-id">MessageRefId</label>
+                                <input id="message-ref-id" name="messageSpec.messageRefId" type="text" value="<%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="message-reporting-period">ReportingPeriod</label>
+                                <input id="message-reporting-period" name="messageSpec.reportingPeriod" type="date" value="<%= html(dateValue(messageSpec != null ? messageSpec.getReportingPeriod() : null)) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="message-timestamp">Timestamp</label>
+                                <input id="message-timestamp" name="messageSpec.timestamp" type="datetime-local" value="<%= html(dateTimeLocalValue(messageSpec != null ? messageSpec.getTimestamp() : null)) %>">
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="message-contact">Contact</label>
+                                <input id="message-contact" name="messageSpec.contact" type="text" value="<%= html(messageSpec != null ? messageSpec.getContact() : null) %>">
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="message-warning">Warning</label>
+                                <textarea id="message-warning" name="messageSpec.warning"><%= html(messageSpec != null ? messageSpec.getWarning() : null) %></textarea>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button class="button button-primary" type="submit">Enregistrer ce bloc</button>
+                        </div>
+                    </form>
                 <% } else if (currentStep == GlobeWorkflowStep.FILING_INFO) { %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Entite declarante</strong><span>Nom, TIN, pays de residence et references documentaires.</span></div>
@@ -599,6 +780,80 @@
                         <div class="field-item"><strong>Norme comptable</strong><span>Referentiel et type d'etats financiers consolides.</span></div>
                         <div class="field-item"><strong>Devise</strong><span>Monnaie de presentation attendue pour les montants.</span></div>
                     </div>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="save-step">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <h3>Saisie du bloc FilingInfo</h3>
+                        <div class="form-grid">
+                            <div class="form-field form-field-full">
+                                <label for="filing-entity-name">Nom de l'entit&eacute; d&eacute;clarante</label>
+                                <input id="filing-entity-name" name="filingInfo.filingEntity.name" type="text" value="<%= html(filingEntity != null ? filingEntity.getName() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-entity-tin">TIN</label>
+                                <input id="filing-entity-tin" name="filingInfo.filingEntity.tin" type="text" value="<%= html(filingEntity != null ? filingEntity.getTin() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-entity-tin-issued-by">TIN issuedBy</label>
+                                <input id="filing-entity-tin-issued-by" name="filingInfo.filingEntity.tinIssuedBy" type="text" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getTinIssuedBy() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-entity-tin-type">TIN Type</label>
+                                <input id="filing-entity-tin-type" name="filingInfo.filingEntity.tinType" type="text" value="<%= html(filingEntity != null ? filingEntity.getTinType() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-entity-residence-country">Pays de r&eacute;sidence</label>
+                                <input id="filing-entity-residence-country" name="filingInfo.filingEntity.residenceCountryCode" type="text" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getResidenceCountryCode() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-entity-role">R&ocirc;le</label>
+                                <input id="filing-entity-role" name="filingInfo.filingEntity.role" type="text" value="<%= html(filingEntity != null ? filingEntity.getRole() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-mne-group-name">Nom du groupe</label>
+                                <input id="filing-mne-group-name" name="filingInfo.mneGroupName" type="text" value="<%= html(filingInfo != null ? filingInfo.getMneGroupName() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-period-start">D&eacute;but p&eacute;riode</label>
+                                <input id="filing-period-start" name="filingInfo.period.startDate" type="date" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getStartDate() : null)) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-period-end">Fin p&eacute;riode</label>
+                                <input id="filing-period-end" name="filingInfo.period.endDate" type="date" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getEndDate() : null)) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-cfs-type">Type d'&eacute;tats financiers consolid&eacute;s</label>
+                                <input id="filing-cfs-type" name="filingInfo.accountingInfo.consolidatedFinancialStatementType" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getConsolidatedFinancialStatementType() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-accounting-standard">Norme comptable</label>
+                                <input id="filing-accounting-standard" name="filingInfo.accountingInfo.financialAccountingStandard" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-currency">Devise</label>
+                                <input id="filing-currency" name="filingInfo.accountingInfo.currencyCode" type="text" maxlength="3" value="<%= html(accountingInfo != null ? accountingInfo.getCurrencyCode() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-doc-type-indic">DocTypeIndic</label>
+                                <input id="filing-doc-type-indic" name="filingInfo.docSpec.docTypeIndic" type="text" value="<%= html(filingDocSpec != null ? filingDocSpec.getDocTypeIndic() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-doc-ref-id">DocRefId</label>
+                                <input id="filing-doc-ref-id" name="filingInfo.docSpec.docRefId" type="text" value="<%= html(filingDocSpec != null ? filingDocSpec.getDocRefId() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-corr-doc-ref-id">CorrDocRefId</label>
+                                <input id="filing-corr-doc-ref-id" name="filingInfo.docSpec.corrDocRefId" type="text" value="<%= html(filingDocSpec != null ? filingDocSpec.getCorrDocRefId() : null) %>">
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="filing-additional-info">AdditionalInfo</label>
+                                <textarea id="filing-additional-info" name="filingInfo.additionalInfo"><%= html(filingInfo != null ? filingInfo.getAdditionalInfo() : null) %></textarea>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button class="button button-primary" type="submit">Enregistrer ce bloc</button>
+                        </div>
+                    </form>
                 <% } else if (currentStep == GlobeWorkflowStep.GENERAL_SECTION) { %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Entite mere ultime</strong><span>Identification de l'UPE et statuts GloBE applicables.</span></div>
@@ -606,6 +861,44 @@
                         <div class="field-item"><strong>Entites exclues</strong><span>Entites hors perimetre et motifs d'exclusion.</span></div>
                         <div class="field-item"><strong>Changements de structure</strong><span>Evenements de detention ou de structure depuis l'exercice precedent.</span></div>
                     </div>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="save-step">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <h3>Saisie minimale du bloc GeneralSection</h3>
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="general-doc-type-indic">DocTypeIndic</label>
+                                <input id="general-doc-type-indic" name="generalSection.docSpec.docTypeIndic" type="text" value="<%= html(generalDocSpec != null ? generalDocSpec.getDocTypeIndic() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="general-doc-ref-id">DocRefId</label>
+                                <input id="general-doc-ref-id" name="generalSection.docSpec.docRefId" type="text" value="<%= html(generalDocSpec != null ? generalDocSpec.getDocRefId() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="general-corr-doc-ref-id">CorrDocRefId</label>
+                                <input id="general-corr-doc-ref-id" name="generalSection.docSpec.corrDocRefId" type="text" value="<%= html(generalDocSpec != null ? generalDocSpec.getCorrDocRefId() : null) %>">
+                            </div>
+                            <div class="form-field">
+                                <label for="general-recipient-jurisdictions">RecJurCode</label>
+                                <input id="general-recipient-jurisdictions" name="recipientJurisdictionCodes" type="text" value="<%= html(commaSeparated(generalSection != null ? generalSection.getRecipientJurisdictionCodes() : null)) %>">
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="general-unreported-changes">UnreportedChangesInCorporateStructure</label>
+                                <select id="general-unreported-changes" name="generalSection.unreportedChangesInCorporateStructure">
+                                    <option value="" <%= generalSection == null || generalSection.getUnreportedChangesInCorporateStructure() == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <option value="true" <%= generalSection != null && Boolean.TRUE.equals(generalSection.getUnreportedChangesInCorporateStructure()) ? "selected" : "" %>>Oui</option>
+                                    <option value="false" <%= generalSection != null && Boolean.FALSE.equals(generalSection.getUnreportedChangesInCorporateStructure()) ? "selected" : "" %>>Non</option>
+                                </select>
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="general-additional-info">AdditionalInfo</label>
+                                <textarea id="general-additional-info" name="generalSection.additionalInfo"><%= html(generalSection != null ? generalSection.getAdditionalInfo() : null) %></textarea>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button class="button button-primary" type="submit">Enregistrer ce bloc</button>
+                        </div>
+                    </form>
                 <% } else if (currentStep == GlobeWorkflowStep.SUMMARY) { %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Synthese par juridiction</strong><span>Donnees agregees par pays ou sous-groupe.</span></div>
