@@ -1,0 +1,632 @@
+package fr.openglobexml.service.validation;
+
+import fr.openglobexml.model.AccountingInfo;
+import fr.openglobexml.model.AdditionalDataPoint;
+import fr.openglobexml.model.ConstituentEntity;
+import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.EntityIdentification;
+import fr.openglobexml.model.EtrComputation;
+import fr.openglobexml.model.ExcludedEntity;
+import fr.openglobexml.model.FilingEntity;
+import fr.openglobexml.model.FilingInfo;
+import fr.openglobexml.model.GeneralSection;
+import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.JurisdictionSection;
+import fr.openglobexml.model.MessageSpec;
+import fr.openglobexml.model.Ownership;
+import fr.openglobexml.model.OwnershipChange;
+import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.Summary;
+import fr.openglobexml.model.Tin;
+import fr.openglobexml.model.TopUpTaxComputation;
+import fr.openglobexml.model.UTPRAttribution;
+import fr.openglobexml.model.Upe;
+import fr.openglobexml.model.UtprAttributionLine;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * Valide les principaux champs du brouillon sans validation XSD complete.
+ */
+public class GlobeReturnValidationService {
+
+    public ValidationResult validateDraft(GlobeReturn draft) {
+        ValidationResult result = new ValidationResult();
+        if (draft == null) {
+            result.addBlocking("draft", "draft.missing", "Aucun brouillon de declaration n'est disponible.");
+            return result;
+        }
+
+        result.addAll(validateMessageSpec(draft.getMessageSpec()));
+        result.addAll(validateFilingInfo(draft.getFilingInfo()));
+        result.addAll(validateGeneralSection(draft.getGeneralSection()));
+
+        if (draft.getSummaries() == null || draft.getSummaries().isEmpty()) {
+            result.addWarning("summaries", "summary.missing", "Aucune synthese n'est encore renseignee.");
+        } else {
+            for (int i = 0; i < draft.getSummaries().size(); i++) {
+                result.addAll(validateSummary(draft.getSummaries().get(i), "summaries[" + i + "]"));
+            }
+        }
+
+        if (draft.getJurisdictionSections() == null || draft.getJurisdictionSections().isEmpty()) {
+            result.addWarning(
+                    "jurisdictionSections",
+                    "jurisdictionSection.missing",
+                    "Aucune section juridiction n'est encore renseignee.");
+        } else {
+            for (int i = 0; i < draft.getJurisdictionSections().size(); i++) {
+                result.addAll(validateJurisdictionSection(
+                        draft.getJurisdictionSections().get(i),
+                        "jurisdictionSections[" + i + "]"));
+            }
+        }
+
+        if (draft.getUtprAttributions() != null) {
+            for (int i = 0; i < draft.getUtprAttributions().size(); i++) {
+                UTPRAttribution attribution = draft.getUtprAttributions().get(i);
+                if (hasUtprAttributionData(attribution)) {
+                    result.addAll(validateUtprAttribution(attribution, "utprAttributions[" + i + "]"));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    public ValidationResult validateMessageSpec(MessageSpec messageSpec) {
+        ValidationResult result = new ValidationResult();
+        if (messageSpec == null) {
+            result.addBlocking("messageSpec", "messageSpec.missing", "Le bloc MessageSpec est absent.");
+            return result;
+        }
+
+        requireText(result, "messageSpec.transmittingCountry", messageSpec.getTransmittingCountry(),
+                "messageSpec.transmittingCountry.required", "Le pays emetteur est obligatoire.");
+        requireText(result, "messageSpec.receivingCountry", messageSpec.getReceivingCountry(),
+                "messageSpec.receivingCountry.required", "Le pays destinataire est obligatoire.");
+        requireText(result, "messageSpec.messageType", messageSpec.getMessageType(),
+                "messageSpec.messageType.required", "Le type de message est obligatoire.");
+        requireText(result, "messageSpec.messageRefId", messageSpec.getMessageRefId(),
+                "messageSpec.messageRefId.required", "La reference du message est obligatoire.");
+        requireText(result, "messageSpec.messageTypeIndic", messageSpec.getMessageTypeIndic(),
+                "messageSpec.messageTypeIndic.required", "L'indicateur de type de message est obligatoire.");
+        if (messageSpec.getReportingPeriod() == null) {
+            result.addError("messageSpec.reportingPeriod", "messageSpec.reportingPeriod.required",
+                    "La periode de reporting est obligatoire.");
+        }
+        if (messageSpec.getTimestamp() == null) {
+            result.addError("messageSpec.timestamp", "messageSpec.timestamp.required",
+                    "L'horodatage du message est obligatoire.");
+        }
+
+        checkCountryCode(result, "messageSpec.transmittingCountry", messageSpec.getTransmittingCountry());
+        checkCountryCode(result, "messageSpec.receivingCountry", messageSpec.getReceivingCountry());
+        if (hasText(messageSpec.getMessageType()) && !"GIR".equals(messageSpec.getMessageType())) {
+            result.addError("messageSpec.messageType", "messageSpec.messageType.invalid",
+                    "Le type de message doit valoir GIR.");
+        }
+        if (hasText(messageSpec.getMessageTypeIndic()) && !isOneOf(
+                messageSpec.getMessageTypeIndic(), "GIR101", "GIR102", "GIR103")) {
+            result.addError("messageSpec.messageTypeIndic", "messageSpec.messageTypeIndic.invalid",
+                    "L'indicateur de type de message doit etre GIR101, GIR102 ou GIR103.");
+        }
+        addFranceFilingHint(result, "messageSpec.transmittingCountry", messageSpec.getTransmittingCountry());
+        addFranceFilingHint(result, "messageSpec.receivingCountry", messageSpec.getReceivingCountry());
+
+        return result;
+    }
+
+    public ValidationResult validateFilingInfo(FilingInfo filingInfo) {
+        ValidationResult result = new ValidationResult();
+        if (filingInfo == null) {
+            result.addBlocking("filingInfo", "filingInfo.missing", "Le bloc FilingInfo est absent.");
+            return result;
+        }
+
+        validateDocSpec(result, "filingInfo.docSpec", filingInfo.getDocSpec());
+        validateFilingEntity(result, "filingInfo.filingEntity", filingInfo.getFilingEntity());
+        validateAccountingInfo(result, "filingInfo.accountingInfo", filingInfo.getAccountingInfo());
+        validateReportingPeriod(result, "filingInfo.period", filingInfo.getPeriod());
+        requireText(result, "filingInfo.mneGroupName", filingInfo.getMneGroupName(),
+                "filingInfo.mneGroupName.required", "Le nom du groupe MNE est obligatoire.");
+
+        return result;
+    }
+
+    public ValidationResult validateGeneralSection(GeneralSection generalSection) {
+        ValidationResult result = new ValidationResult();
+        if (generalSection == null) {
+            result.addBlocking("generalSection", "generalSection.missing", "Le bloc GeneralSection est absent.");
+            return result;
+        }
+
+        validateDocSpec(result, "generalSection.docSpec", generalSection.getDocSpec());
+        requireCountryCodeList(result, "generalSection.recipientJurisdictionCodes",
+                generalSection.getRecipientJurisdictionCodes(),
+                "generalSection.recipientJurisdictionCodes.required",
+                "Au moins une juridiction destinataire est attendue.");
+
+        if (!hasValues(generalSection.getUltimateParentEntities())
+                && !hasValues(generalSection.getConstituentEntities())
+                && !hasValues(generalSection.getExcludedEntities())) {
+            result.addWarning("generalSection.corporateStructure", "generalSection.entities.missing",
+                    "Aucune entite du groupe n'est encore identifiee.");
+        }
+
+        validateUpeList(result, "generalSection.ultimateParentEntities", generalSection.getUltimateParentEntities());
+        validateConstituentEntityList(result, "generalSection.constituentEntities",
+                generalSection.getConstituentEntities());
+        validateExcludedEntityList(result, "generalSection.excludedEntities", generalSection.getExcludedEntities());
+        validateOwnershipChanges(result, "generalSection.ownershipChanges", generalSection.getOwnershipChanges());
+        validateAdditionalDataPoints(result, "generalSection.additionalDataPoints",
+                generalSection.getAdditionalDataPoints());
+
+        return result;
+    }
+
+    public ValidationResult validateSummary(Summary summary) {
+        return validateSummary(summary, "summary");
+    }
+
+    public ValidationResult validateJurisdictionSection(JurisdictionSection jurisdictionSection) {
+        return validateJurisdictionSection(jurisdictionSection, "jurisdictionSection");
+    }
+
+    public ValidationResult validateUtprAttribution(UTPRAttribution utprAttribution) {
+        return validateUtprAttribution(utprAttribution, "utprAttribution");
+    }
+
+    private ValidationResult validateSummary(Summary summary, String path) {
+        ValidationResult result = new ValidationResult();
+        if (summary == null) {
+            result.addBlocking(path, "summary.missing", "La synthese est absente.");
+            return result;
+        }
+
+        validateDocSpec(result, path + ".docSpec", summary.getDocSpec());
+        requireCountryCodeList(result, path + ".recipientJurisdictionCodes", summary.getRecipientJurisdictionCodes(),
+                "summary.recipientJurisdictionCodes.required",
+                "Au moins une juridiction destinataire est attendue.");
+        checkCountryCode(result, path + ".jurisdictionCode", summary.getJurisdictionCode());
+        checkCountryCodeList(result, path + ".jurisdictionsWithTaxingRights",
+                summary.getJurisdictionsWithTaxingRights());
+        if (!hasText(summary.getJurisdictionCode())) {
+            result.addWarning(path + ".jurisdictionCode", "summary.jurisdictionCode.missing",
+                    "La juridiction de synthese n'est pas encore renseignee.");
+        }
+        validateAdditionalDataPoints(result, path + ".additionalDataPoints", summary.getAdditionalDataPoints());
+
+        return result;
+    }
+
+    private ValidationResult validateJurisdictionSection(JurisdictionSection jurisdictionSection, String path) {
+        ValidationResult result = new ValidationResult();
+        if (jurisdictionSection == null) {
+            result.addBlocking(path, "jurisdictionSection.missing", "La section juridiction est absente.");
+            return result;
+        }
+
+        validateDocSpec(result, path + ".docSpec", jurisdictionSection.getDocSpec());
+        requireCountryCodeList(result, path + ".recipientJurisdictionCodes",
+                jurisdictionSection.getRecipientJurisdictionCodes(),
+                "jurisdictionSection.recipientJurisdictionCodes.required",
+                "Au moins une juridiction destinataire est attendue.");
+        requireText(result, path + ".jurisdictionCode", jurisdictionSection.getJurisdictionCode(),
+                "jurisdictionSection.jurisdictionCode.required", "La juridiction est obligatoire.");
+        checkCountryCode(result, path + ".jurisdictionCode", jurisdictionSection.getJurisdictionCode());
+        checkCurrencyCode(result, path + ".localCurrencyCode", jurisdictionSection.getLocalCurrencyCode());
+        validateEtrComputation(result, path + ".etrComputation", jurisdictionSection.getEtrComputation());
+        validateTopUpTaxComputation(result, path + ".topUpTaxComputation",
+                jurisdictionSection.getTopUpTaxComputation());
+        validateAdditionalDataPoints(result, path + ".additionalDataPoints",
+                jurisdictionSection.getAdditionalDataPoints());
+
+        return result;
+    }
+
+    private ValidationResult validateUtprAttribution(UTPRAttribution utprAttribution, String path) {
+        ValidationResult result = new ValidationResult();
+        if (utprAttribution == null) {
+            result.addBlocking(path, "utprAttribution.missing", "Le bloc UTPRAttribution est absent.");
+            return result;
+        }
+
+        validateDocSpec(result, path + ".docSpec", utprAttribution.getDocSpec());
+        requireCountryCodeList(result, path + ".recipientJurisdictionCodes",
+                utprAttribution.getRecipientJurisdictionCodes(),
+                "utprAttribution.recipientJurisdictionCodes.required",
+                "Au moins une juridiction destinataire est attendue.");
+        if (!hasValues(utprAttribution.getAttributionLines())) {
+            result.addError(path + ".attributionLines", "utprAttribution.attributionLines.required",
+                    "Au moins une ligne d'attribution UTPR est attendue.");
+        } else {
+            for (int i = 0; i < utprAttribution.getAttributionLines().size(); i++) {
+                validateUtprAttributionLine(result, path + ".attributionLines[" + i + "]",
+                        utprAttribution.getAttributionLines().get(i));
+            }
+        }
+        validateAdditionalDataPoints(result, path + ".additionalDataPoints",
+                utprAttribution.getAdditionalDataPoints());
+
+        return result;
+    }
+
+    private void validateDocSpec(ValidationResult result, String path, DocSpec docSpec) {
+        if (docSpec == null) {
+            result.addError(path, "docSpec.required", "Les references techniques du document sont obligatoires.");
+            return;
+        }
+        requireText(result, path + ".docTypeIndic", docSpec.getDocTypeIndic(),
+                "docSpec.docTypeIndic.required", "Le type de document est obligatoire.");
+        requireText(result, path + ".docRefId", docSpec.getDocRefId(),
+                "docSpec.docRefId.required", "La reference du document est obligatoire.");
+    }
+
+    private void validateFilingEntity(ValidationResult result, String path, FilingEntity entity) {
+        if (entity == null) {
+            result.addError(path, "filingEntity.required", "L'entite declarante est obligatoire.");
+            return;
+        }
+        requireText(result, path + ".name", entity.getName(),
+                "filingEntity.name.required", "Le nom de l'entite declarante est obligatoire.");
+        requireText(result, path + ".tin", entity.getTin(),
+                "filingEntity.tin.required", "Le TIN de l'entite declarante est obligatoire.");
+        requireText(result, path + ".residenceCountryCode", entity.getResidenceCountryCode(),
+                "filingEntity.residenceCountryCode.required",
+                "Le pays de residence de l'entite declarante est obligatoire.");
+        requireText(result, path + ".role", entity.getRole(),
+                "filingEntity.role.required", "Le role de l'entite declarante est obligatoire.");
+        checkCountryCode(result, path + ".residenceCountryCode", entity.getResidenceCountryCode());
+        checkCountryCode(result, path + ".tinIssuedBy", entity.getTinIssuedBy());
+    }
+
+    private void validateAccountingInfo(ValidationResult result, String path, AccountingInfo accountingInfo) {
+        if (accountingInfo == null) {
+            result.addError(path, "accountingInfo.required", "Les informations comptables sont obligatoires.");
+            return;
+        }
+        requireText(result, path + ".consolidatedFinancialStatementType",
+                accountingInfo.getConsolidatedFinancialStatementType(),
+                "accountingInfo.consolidatedFinancialStatementType.required",
+                "Le type d'etats financiers consolides est obligatoire.");
+        requireText(result, path + ".financialAccountingStandard", accountingInfo.getFinancialAccountingStandard(),
+                "accountingInfo.financialAccountingStandard.required",
+                "Le referentiel comptable est obligatoire.");
+        requireText(result, path + ".currencyCode", accountingInfo.getCurrencyCode(),
+                "accountingInfo.currencyCode.required", "La monnaie de presentation est obligatoire.");
+        checkCurrencyCode(result, path + ".currencyCode", accountingInfo.getCurrencyCode());
+    }
+
+    private void validateReportingPeriod(ValidationResult result, String path, ReportingPeriod period) {
+        if (period == null) {
+            result.addError(path, "period.required", "La periode fiscale est obligatoire.");
+            return;
+        }
+        if (period.getStartDate() == null) {
+            result.addError(path + ".startDate", "period.startDate.required",
+                    "La date de debut de periode est obligatoire.");
+        }
+        if (period.getEndDate() == null) {
+            result.addError(path + ".endDate", "period.endDate.required",
+                    "La date de fin de periode est obligatoire.");
+        }
+        if (!period.isChronologicallyValid()) {
+            result.addError(path, "period.invalidRange",
+                    "La date de debut de periode doit etre anterieure ou egale a la date de fin.");
+        }
+    }
+
+    private void validateUpeList(ValidationResult result, String path, List<Upe> entities) {
+        if (entities == null) {
+            return;
+        }
+        for (int i = 0; i < entities.size(); i++) {
+            Upe entity = entities.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (entity == null) {
+                result.addError(itemPath, "upe.required", "L'entite UPE ne doit pas etre vide.");
+                continue;
+            }
+            validateEntityIdentification(result, itemPath + ".identification", entity.getIdentification());
+            checkCountryCode(result, itemPath + ".article1035JurisdictionCode",
+                    entity.getArticle1035JurisdictionCode());
+            if (Boolean.TRUE.equals(entity.getExcludedEntity()) && !hasText(entity.getExcludedUpeStatus())) {
+                result.addError(itemPath + ".excludedUpeStatus", "upe.excludedUpeStatus.required",
+                        "Le statut d'exclusion de l'UPE est obligatoire lorsque l'UPE est exclue.");
+            }
+        }
+    }
+
+    private void validateConstituentEntityList(
+            ValidationResult result,
+            String path,
+            List<ConstituentEntity> entities) {
+        if (entities == null) {
+            return;
+        }
+        for (int i = 0; i < entities.size(); i++) {
+            ConstituentEntity entity = entities.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (entity == null) {
+                result.addError(itemPath, "constituentEntity.required",
+                        "L'entite constitutive ne doit pas etre vide.");
+                continue;
+            }
+            validateEntityIdentification(result, itemPath + ".identification", entity.getIdentification());
+            if (!hasValues(entity.getOwnerships())) {
+                result.addWarning(itemPath + ".ownerships", "constituentEntity.ownerships.missing",
+                        "Aucune detention n'est encore renseignee pour cette entite.");
+            } else {
+                for (int j = 0; j < entity.getOwnerships().size(); j++) {
+                    validateOwnership(result, itemPath + ".ownerships[" + j + "]", entity.getOwnerships().get(j));
+                }
+            }
+        }
+    }
+
+    private void validateExcludedEntityList(ValidationResult result, String path, List<ExcludedEntity> entities) {
+        if (entities == null) {
+            return;
+        }
+        for (int i = 0; i < entities.size(); i++) {
+            ExcludedEntity entity = entities.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (entity == null) {
+                result.addError(itemPath, "excludedEntity.required", "L'entite exclue ne doit pas etre vide.");
+                continue;
+            }
+            requireText(result, itemPath + ".name", entity.getName(),
+                    "excludedEntity.name.required", "Le nom de l'entite exclue est obligatoire.");
+            requireText(result, itemPath + ".type", entity.getType(),
+                    "excludedEntity.type.required", "Le type de l'entite exclue est obligatoire.");
+            if (entity.getChangedSincePreviousYear() == null) {
+                result.addError(itemPath + ".changedSincePreviousYear", "excludedEntity.change.required",
+                        "L'indicateur de changement depuis l'exercice precedent est obligatoire.");
+            }
+        }
+    }
+
+    private void validateEntityIdentification(ValidationResult result, String path, EntityIdentification identification) {
+        if (identification == null) {
+            result.addError(path, "entityIdentification.required", "L'identification de l'entite est obligatoire.");
+            return;
+        }
+        requireText(result, path + ".name", identification.getName(),
+                "entityIdentification.name.required", "Le nom de l'entite est obligatoire.");
+        requireCountryCodeList(result, path + ".residenceCountryCodes", identification.getResidenceCountryCodes(),
+                "entityIdentification.residenceCountryCodes.required",
+                "Au moins un pays de residence est obligatoire.");
+        if (!hasValues(identification.getTins())) {
+            result.addError(path + ".tins", "entityIdentification.tins.required",
+                    "Au moins un TIN est obligatoire.");
+        } else {
+            for (int i = 0; i < identification.getTins().size(); i++) {
+                validateTin(result, path + ".tins[" + i + "]", identification.getTins().get(i));
+            }
+        }
+        if (!hasTextValue(identification.getRules())) {
+            result.addError(path + ".rules", "entityIdentification.rules.required",
+                    "Au moins une regle GloBE est obligatoire.");
+        }
+        if (!hasTextValue(identification.getGlobeStatuses())) {
+            result.addError(path + ".globeStatuses", "entityIdentification.globeStatuses.required",
+                    "Au moins un statut GloBE est obligatoire.");
+        }
+    }
+
+    private void validateTin(ValidationResult result, String path, Tin tin) {
+        if (tin == null) {
+            result.addError(path, "tin.required", "Le TIN ne doit pas etre vide.");
+            return;
+        }
+        requireText(result, path + ".value", tin.getValue(), "tin.value.required", "La valeur du TIN est obligatoire.");
+        checkCountryCode(result, path + ".issuedBy", tin.getIssuedBy());
+    }
+
+    private void validateOwnership(ValidationResult result, String path, Ownership ownership) {
+        if (ownership == null) {
+            result.addError(path, "ownership.required", "La detention ne doit pas etre vide.");
+            return;
+        }
+        requireText(result, path + ".ownershipType", ownership.getOwnershipType(),
+                "ownership.ownershipType.required", "Le type de detention est obligatoire.");
+        requireText(result, path + ".ownerTin", ownership.getOwnerTin(),
+                "ownership.ownerTin.required", "Le TIN du detenteur est obligatoire.");
+        if (ownership.getOwnershipPercentage() == null) {
+            result.addError(path + ".ownershipPercentage", "ownership.ownershipPercentage.required",
+                    "Le pourcentage de detention est obligatoire.");
+        }
+        checkNonNegativePercentage(result, path + ".ownershipPercentage", ownership.getOwnershipPercentage());
+    }
+
+    private void validateOwnershipChanges(ValidationResult result, String path, List<OwnershipChange> changes) {
+        if (changes == null) {
+            return;
+        }
+        for (int i = 0; i < changes.size(); i++) {
+            OwnershipChange change = changes.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (change == null) {
+                result.addError(itemPath, "ownershipChange.required",
+                        "Le changement de detention ne doit pas etre vide.");
+                continue;
+            }
+            if (change.getChangeDate() == null) {
+                result.addError(itemPath + ".changeDate", "ownershipChange.changeDate.required",
+                        "La date du changement est obligatoire.");
+            }
+            if (!hasText(change.getEntityName()) && !hasText(change.getEntityTin())) {
+                result.addError(itemPath + ".entity", "ownershipChange.entity.required",
+                        "Le nom ou le TIN de l'entite concernee est obligatoire.");
+            }
+            checkNonNegativePercentage(result, itemPath + ".preOwnershipPercentage",
+                    change.getPreOwnershipPercentage());
+            checkNonNegativePercentage(result, itemPath + ".postOwnershipPercentage",
+                    change.getPostOwnershipPercentage());
+        }
+    }
+
+    private void validateEtrComputation(ValidationResult result, String path, EtrComputation computation) {
+        if (computation == null) {
+            return;
+        }
+        checkNonNegativePercentage(result, path + ".effectiveTaxRate", computation.getEffectiveTaxRate());
+    }
+
+    private void validateTopUpTaxComputation(
+            ValidationResult result,
+            String path,
+            TopUpTaxComputation computation) {
+        if (computation == null) {
+            return;
+        }
+        // Pas de controle fiscal detaille ici. Les montants seront verifies par des regles dediees plus tard.
+    }
+
+    private void validateUtprAttributionLine(ValidationResult result, String path, UtprAttributionLine line) {
+        if (line == null) {
+            result.addError(path, "utprAttributionLine.required", "La ligne d'attribution ne doit pas etre vide.");
+            return;
+        }
+        requireText(result, path + ".jurisdictionCode", line.getJurisdictionCode(),
+                "utprAttributionLine.jurisdictionCode.required", "La juridiction est obligatoire.");
+        checkCountryCode(result, path + ".jurisdictionCode", line.getJurisdictionCode());
+        if (line.getUtprTopUpTaxCarryForward() == null) {
+            result.addError(path + ".utprTopUpTaxCarryForward",
+                    "utprAttributionLine.utprTopUpTaxCarryForward.required",
+                    "Le report d'impot complementaire UTPR entrant est obligatoire.");
+        }
+        if (line.getUtprPercentage() == null) {
+            result.addError(path + ".utprPercentage", "utprAttributionLine.utprPercentage.required",
+                    "Le pourcentage UTPR est obligatoire.");
+        }
+        checkNonNegativePercentage(result, path + ".utprPercentage", line.getUtprPercentage());
+        if (line.getAllocatedTopUpTaxAmount() == null) {
+            result.addError(path + ".allocatedTopUpTaxAmount",
+                    "utprAttributionLine.allocatedTopUpTaxAmount.required",
+                    "Le montant d'impot complementaire attribue est obligatoire.");
+        }
+        if (line.getAdditionalCashTaxExpense() == null) {
+            result.addError(path + ".additionalCashTaxExpense",
+                    "utprAttributionLine.additionalCashTaxExpense.required",
+                    "La charge d'impot additionnelle est obligatoire.");
+        }
+        if (line.getUtprTopUpTaxCarriedForward() == null) {
+            result.addError(path + ".utprTopUpTaxCarriedForward",
+                    "utprAttributionLine.utprTopUpTaxCarriedForward.required",
+                    "Le report d'impot complementaire UTPR sortant est obligatoire.");
+        }
+    }
+
+    private void validateAdditionalDataPoints(ValidationResult result, String path, List<AdditionalDataPoint> points) {
+        if (points == null) {
+            return;
+        }
+        for (int i = 0; i < points.size(); i++) {
+            AdditionalDataPoint point = points.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (point == null) {
+                result.addWarning(itemPath, "additionalDataPoint.empty",
+                        "Un point de donnees additionnelles vide sera ignore.");
+                continue;
+            }
+            checkNonNegativePercentage(result, itemPath + ".percentage", point.getPercentage());
+        }
+    }
+
+    private void requireCountryCodeList(
+            ValidationResult result,
+            String path,
+            List<String> countryCodes,
+            String code,
+            String message) {
+        if (!hasTextValue(countryCodes)) {
+            result.addError(path, code, message);
+            return;
+        }
+        checkCountryCodeList(result, path, countryCodes);
+    }
+
+    private void checkCountryCodeList(ValidationResult result, String path, List<String> countryCodes) {
+        if (countryCodes == null) {
+            return;
+        }
+        for (int i = 0; i < countryCodes.size(); i++) {
+            checkCountryCode(result, path + "[" + i + "]", countryCodes.get(i));
+        }
+    }
+
+    private void checkCountryCode(ValidationResult result, String fieldPath, String value) {
+        if (hasText(value) && value.trim().length() != 2) {
+            result.addError(fieldPath, "countryCode.invalidLength",
+                    "Le code pays doit contenir deux caracteres lorsqu'il est renseigne.");
+        }
+    }
+
+    private void checkCurrencyCode(ValidationResult result, String fieldPath, String value) {
+        if (hasText(value) && value.trim().length() != 3) {
+            result.addError(fieldPath, "currencyCode.invalidLength",
+                    "Le code monnaie doit contenir trois caracteres lorsqu'il est renseigne.");
+        }
+    }
+
+    private void checkNonNegativePercentage(ValidationResult result, String fieldPath, BigDecimal value) {
+        if (value != null && value.signum() < 0) {
+            result.addError(fieldPath, "percentage.negative",
+                    "Le pourcentage ne doit pas etre negatif lorsqu'il est renseigne.");
+        }
+    }
+
+    private void requireText(
+            ValidationResult result,
+            String fieldPath,
+            String value,
+            String code,
+            String message) {
+        if (!hasText(value)) {
+            result.addError(fieldPath, code, message);
+        }
+    }
+
+    private void addFranceFilingHint(ValidationResult result, String fieldPath, String value) {
+        if (hasText(value) && !"FR".equalsIgnoreCase(value.trim())) {
+            result.addWarning(fieldPath, "franceFiling.country.check",
+                    "Pour un depot France, verifier que ce pays doit bien etre different de FR.");
+        }
+    }
+
+    private boolean hasUtprAttributionData(UTPRAttribution attribution) {
+        return attribution != null
+                && (attribution.getDocSpec() != null
+                        || hasTextValue(attribution.getRecipientJurisdictionCodes())
+                        || hasValues(attribution.getAttributionLines())
+                        || hasText(attribution.getAdditionalInfo())
+                        || hasValues(attribution.getAdditionalDataPoints()));
+    }
+
+    private boolean hasTextValue(List<String> values) {
+        if (values == null) {
+            return false;
+        }
+        return values.stream().anyMatch(this::hasText);
+    }
+
+    private boolean hasValues(List<?> values) {
+        return values != null && !values.isEmpty();
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private boolean isOneOf(String value, String... expectedValues) {
+        for (String expectedValue : expectedValues) {
+            if (expectedValue.equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

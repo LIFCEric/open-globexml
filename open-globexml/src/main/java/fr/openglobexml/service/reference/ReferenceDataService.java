@@ -1,0 +1,186 @@
+package fr.openglobexml.service.reference;
+
+import java.util.List;
+
+/**
+ * Fournit les valeurs de referentiel necessaires aux formulaires de saisie.
+ */
+public class ReferenceDataService {
+
+    // Listes codees en dur au demarrage. Elles pourront etre extraites du XSD
+    // ou d'un referentiel dedie lorsque la couche formulaire sera stabilisee.
+    private static final List<ReferenceOption> MESSAGE_TYPE_INDIC_OPTIONS = List.of(
+            option("GIR101", "Nouvelles donnees", "The message contains new information"),
+            option("GIR102", "Corrections / suppressions", "Corrections for previously sent information"),
+            option("GIR103", "Absence de donnees a declarer", "No data to report")
+    );
+
+    private static final List<ReferenceOption> DOC_TYPE_INDIC_OPTIONS = List.of(
+            option("OECD0", "Renvoi de donnees"),
+            option("OECD1", "Nouvelles donnees"),
+            option("OECD2", "Donnees corrigees"),
+            option("OECD3", "Suppression de donnees"),
+            option("OECD10", "Renvoi de donnees de test"),
+            option("OECD11", "Nouvelles donnees de test"),
+            option("OECD12", "Donnees corrigees de test"),
+            option("OECD13", "Suppression de donnees de test")
+    );
+
+    private static final List<ReferenceOption> FILING_ENTITY_ROLE_OPTIONS = List.of(
+            option("GIR401", "Entite mere ultime"),
+            option("GIR402", "Entite declarante designee"),
+            option("GIR403", "Entite locale designee"),
+            option("GIR404", "Entite constitutive"),
+            option("GIR405", "Autre")
+    );
+
+    private static final List<ReferenceOption> TIN_TYPE_OPTIONS = List.of(
+            option("GIR3001", "Numero d'identification fiscale"),
+            option("GIR3002", "Numero fonctionnel equivalent"),
+            option("GIR3003", "Numero designe GIR"),
+            option("GIR3004", "Non requis / NOTIN")
+    );
+
+    private static final List<ReferenceOption> GLOBE_STATUS_OPTIONS = List.of(
+            option("GIR301", "Entite constitutive"),
+            option("GIR305", "Etablissement stable"),
+            option("GIR313", "JV"),
+            option("GIR314", "Filiale de JV"),
+            option("GIR316", "Entite exclue"),
+            option("GIR318", "Non membre du groupe")
+    );
+
+    private static final List<ReferenceOption> RULES_OPTIONS = List.of(
+            option("GIR201", "QIIR autres juridictions"),
+            option("GIR202", "QIIR autres juridictions et juridiction parente"),
+            option("GIR203", "QUTPR"),
+            option("GIR204", "QDMTT"),
+            option("GIR205", "Non applicable")
+    );
+
+    private static final List<ReferenceOption> OWNERSHIP_TYPE_OPTIONS = List.of(
+            option("GIR801", "UPE"),
+            option("GIR802", "Entites constitutives"),
+            option("GIR803", "JV"),
+            option("GIR804", "Filiales de JV"),
+            option("GIR805", "Entites exclues agregees"),
+            option("GIR806", "Non membres du groupe agreges")
+    );
+
+    private static final List<ReferenceOption> SAFE_HARBOUR_OPTIONS = List.of(
+            option("GIR1201", "Exclusion de minimis"),
+            option("GIR1202", "Regime de protection QDMTT"),
+            option("GIR1203", "CbCR transitoire - test de minimis"),
+            option("GIR1204", "CbCR transitoire - test ETR"),
+            option("GIR1205", "CbCR transitoire - test du benefice courant"),
+            option("GIR1206", "Regime de protection UTPR transitoire"),
+            option("GIR1207", "Regime permanent - test de minimis"),
+            option("GIR1208", "Regime permanent - test ETR"),
+            option("GIR1209", "Regime permanent - test du benefice courant")
+    );
+
+    private static final List<ReferenceOption> ETR_RANGE_OPTIONS = List.of(
+            option("GIR1301", "Moins de 2,5%"),
+            option("GIR1302", "2,5% a moins de 5%"),
+            option("GIR1303", "5% a moins de 7,5%"),
+            option("GIR1304", "7,5% a moins de 10%"),
+            option("GIR1305", "10% a moins de 12,5%"),
+            option("GIR1306", "12,5% a moins de 15%"),
+            option("GIR1307", "15% a moins de 17,5%"),
+            option("GIR1308", "17,5% a moins de 20%"),
+            option("GIR1309", "20% a moins de 22,5%"),
+            option("GIR1310", "22,5% a moins de 25%"),
+            option("GIR1311", "25% a moins de 27,5%"),
+            option("GIR1312", "27,5% a moins de 30%"),
+            option("GIR1313", "30% ou plus"),
+            option("GIR1314", "Section 3.2 non completee")
+    );
+
+    private static final List<ReferenceOption> TOP_UP_TAX_RANGE_OPTIONS = List.of(
+            option("GIR1401", "Aucun impot complementaire du"),
+            option("GIR1402", "Moins de 1 million EUR"),
+            option("GIR1403", "1 million a moins de 5 millions EUR"),
+            option("GIR1404", "5 millions a moins de 25 millions EUR"),
+            option("GIR1405", "25 millions a moins de 50 millions EUR"),
+            option("GIR1406", "50 millions a moins de 75 millions EUR"),
+            option("GIR1407", "75 millions a moins de 100 millions EUR"),
+            option("GIR1408", "100 millions a moins de 250 millions EUR"),
+            option("GIR1409", "250 millions EUR ou plus")
+    );
+
+    private static final List<ReferenceOption> COMMON_COUNTRY_CODES = List.of(
+            option("FR", "France"),
+            option("DE", "Allemagne"),
+            option("IT", "Italie"),
+            option("ES", "Espagne"),
+            option("NL", "Pays-Bas"),
+            option("BE", "Belgique"),
+            option("LU", "Luxembourg"),
+            option("IE", "Irlande"),
+            option("GB", "Royaume-Uni"),
+            option("US", "Etats-Unis")
+    );
+
+    private static final List<ReferenceOption> COMMON_CURRENCY_CODES = List.of(
+            option("EUR", "Euro"),
+            option("USD", "Dollar americain"),
+            option("GBP", "Livre sterling"),
+            option("CHF", "Franc suisse")
+    );
+
+    public List<ReferenceOption> getMessageTypeIndicOptions() {
+        return MESSAGE_TYPE_INDIC_OPTIONS;
+    }
+
+    public List<ReferenceOption> getDocTypeIndicOptions() {
+        return DOC_TYPE_INDIC_OPTIONS;
+    }
+
+    public List<ReferenceOption> getFilingEntityRoleOptions() {
+        return FILING_ENTITY_ROLE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getTinTypeOptions() {
+        return TIN_TYPE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getGlobeStatusOptions() {
+        return GLOBE_STATUS_OPTIONS;
+    }
+
+    public List<ReferenceOption> getRulesOptions() {
+        return RULES_OPTIONS;
+    }
+
+    public List<ReferenceOption> getOwnershipTypeOptions() {
+        return OWNERSHIP_TYPE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getSafeHarbourOptions() {
+        return SAFE_HARBOUR_OPTIONS;
+    }
+
+    public List<ReferenceOption> getEtrRangeOptions() {
+        return ETR_RANGE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getTopUpTaxRangeOptions() {
+        return TOP_UP_TAX_RANGE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getCommonCountryCodes() {
+        return COMMON_COUNTRY_CODES;
+    }
+
+    public List<ReferenceOption> getCommonCurrencyCodes() {
+        return COMMON_CURRENCY_CODES;
+    }
+
+    private static ReferenceOption option(String code, String label) {
+        return new ReferenceOption(code, label);
+    }
+
+    private static ReferenceOption option(String code, String label, String description) {
+        return new ReferenceOption(code, label, description);
+    }
+}
