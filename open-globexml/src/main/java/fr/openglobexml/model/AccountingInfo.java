@@ -1,12 +1,25 @@
 package fr.openglobexml.model;
 
+import fr.openglobexml.model.annotation.XsdElementMapping;
+
 /**
  * Informations comptables utilisees pour la declaration.
  */
+@XsdElementMapping(
+        name = "AccountingInfo",
+        namespace = "urn:oecd:ties:globe:v2",
+        path = "/GLOBE_OECD/GLOBEBody/FilingInfo/AccountingInfo",
+        required = true
+)
 public class AccountingInfo {
 
+    @XsdElementMapping(name = "CFSofUPE", namespace = "urn:oecd:ties:globe:v2", required = true)
     private String consolidatedFinancialStatementType;
+
+    @XsdElementMapping(name = "FAS", namespace = "urn:oecd:ties:globe:v2", required = true)
     private String financialAccountingStandard;
+
+    @XsdElementMapping(name = "Currency", namespace = "urn:oecd:ties:globe:v2", required = true)
     private String currencyCode;
 
     public AccountingInfo() {

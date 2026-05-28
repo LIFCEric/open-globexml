@@ -1,40 +1,79 @@
 package fr.openglobexml.model;
 
+import fr.openglobexml.model.annotation.XsdElementMapping;
+import fr.openglobexml.model.annotation.XsdTypeMapping;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Identification commune des entites UPE, CE, JV et JV Subsidiary.
  */
+@XsdTypeMapping(typeName = "ID_Type", schemaFile = "GLOBEXML_v1.0.xsd")
+@XsdElementMapping(name = "ID", namespace = "urn:oecd:ties:globe:v2")
 public class EntityIdentification {
 
+    @XsdElementMapping(name = "Name", namespace = "urn:oecd:ties:globe:v2", required = true)
     private String name;
+
+    @XsdElementMapping(
+            name = "ResCountryCode",
+            namespace = "urn:oecd:ties:globe:v2",
+            required = true,
+            repeatable = true
+    )
     private List<String> residenceCountryCodes;
-    private String tin;
-    private String tinIssuedBy;
-    private String tinType;
+
+    @XsdElementMapping(
+            name = "TIN",
+            namespace = "urn:oecd:ties:globe:v2",
+            required = true,
+            repeatable = true
+    )
+    private List<Tin> tins;
+
+    @XsdElementMapping(
+            name = "Rules",
+            namespace = "urn:oecd:ties:globe:v2",
+            required = true,
+            repeatable = true
+    )
     private List<String> rules;
+
+    @XsdElementMapping(
+            name = "GlobeStatus",
+            namespace = "urn:oecd:ties:globe:v2",
+            required = true,
+            repeatable = true
+    )
     private List<String> globeStatuses;
 
     public EntityIdentification() {
         this.residenceCountryCodes = new ArrayList<>();
+        this.tins = new ArrayList<>();
         this.rules = new ArrayList<>();
         this.globeStatuses = new ArrayList<>();
     }
 
     public boolean isComplete() {
-        return hasText(name) && residenceCountryCodes != null && !residenceCountryCodes.isEmpty();
+        // TODO verify exact XSD mapping for ExcludedUPE_ID_Type, where some ID fields are optional.
+        return hasText(name)
+                && hasValues(residenceCountryCodes)
+                && hasValues(tins)
+                && tins.stream().allMatch(tin -> tin != null && tin.isComplete())
+                && hasValues(rules)
+                && hasValues(globeStatuses);
     }
 
     public String getDisplayName() {
-        if (hasText(name) && hasText(tin)) {
-            return name + " (" + tin + ")";
+        if (hasText(name) && hasText(getTin())) {
+            return name + " (" + getTin() + ")";
         }
         if (hasText(name)) {
             return name;
         }
-        if (hasText(tin)) {
-            return tin;
+        if (hasText(getTin())) {
+            return getTin();
         }
         return "";
     }
@@ -56,27 +95,38 @@ public class EntityIdentification {
     }
 
     public String getTin() {
-        return tin;
+        Tin primaryTin = getPrimaryTin();
+        return primaryTin != null ? primaryTin.getValue() : null;
     }
 
     public void setTin(String tin) {
-        this.tin = tin;
+        ensurePrimaryTin().setValue(tin);
+    }
+
+    public List<Tin> getTins() {
+        return tins;
+    }
+
+    public void setTins(List<Tin> tins) {
+        this.tins = tins != null ? tins : new ArrayList<>();
     }
 
     public String getTinIssuedBy() {
-        return tinIssuedBy;
+        Tin primaryTin = getPrimaryTin();
+        return primaryTin != null ? primaryTin.getIssuedBy() : null;
     }
 
     public void setTinIssuedBy(String tinIssuedBy) {
-        this.tinIssuedBy = tinIssuedBy;
+        ensurePrimaryTin().setIssuedBy(tinIssuedBy);
     }
 
     public String getTinType() {
-        return tinType;
+        Tin primaryTin = getPrimaryTin();
+        return primaryTin != null ? primaryTin.getTypeOfTin() : null;
     }
 
     public void setTinType(String tinType) {
-        this.tinType = tinType;
+        ensurePrimaryTin().setTypeOfTin(tinType);
     }
 
     public List<String> getRules() {
@@ -97,5 +147,23 @@ public class EntityIdentification {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private boolean hasValues(List<?> values) {
+        return values != null && !values.isEmpty();
+    }
+
+    private Tin getPrimaryTin() {
+        return hasValues(tins) ? tins.get(0) : null;
+    }
+
+    private Tin ensurePrimaryTin() {
+        if (tins == null) {
+            tins = new ArrayList<>();
+        }
+        if (tins.isEmpty()) {
+            tins.add(new Tin());
+        }
+        return tins.get(0);
     }
 }

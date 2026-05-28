@@ -1,19 +1,32 @@
 package fr.openglobexml.model;
 
+import fr.openglobexml.model.annotation.XsdElementMapping;
+
 /**
  * Entite exclue du champ de la declaration.
  */
+@XsdElementMapping(
+        name = "ExcludedEntity",
+        namespace = "urn:oecd:ties:globe:v2",
+        path = "/GLOBE_OECD/GLOBEBody/GeneralSection/CorporateStructure/ExcludedEntity",
+        repeatable = true
+)
 public class ExcludedEntity {
 
+    @XsdElementMapping(name = "Name", namespace = "urn:oecd:ties:globe:v2", required = true)
     private String name;
+
+    @XsdElementMapping(name = "Type", namespace = "urn:oecd:ties:globe:v2", required = true)
     private String type;
+
+    @XsdElementMapping(name = "Change", namespace = "urn:oecd:ties:globe:v2", required = true)
     private Boolean changedSincePreviousYear;
 
     public ExcludedEntity() {
     }
 
     public boolean isComplete() {
-        return hasText(name) && hasText(type);
+        return hasText(name) && hasText(type) && changedSincePreviousYear != null;
     }
 
     public String getDisplayName() {

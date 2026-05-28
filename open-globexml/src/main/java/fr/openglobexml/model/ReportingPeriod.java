@@ -1,13 +1,24 @@
 package fr.openglobexml.model;
 
+import fr.openglobexml.model.annotation.XsdElementMapping;
+
 import java.time.LocalDate;
 
 /**
  * Periode fiscale couverte par la declaration.
  */
+@XsdElementMapping(
+        name = "Period",
+        namespace = "urn:oecd:ties:globe:v2",
+        path = "/GLOBE_OECD/GLOBEBody/FilingInfo/Period",
+        required = true
+)
 public class ReportingPeriod {
 
+    @XsdElementMapping(name = "Start", namespace = "urn:oecd:ties:globe:v2", required = true)
     private LocalDate startDate;
+
+    @XsdElementMapping(name = "End", namespace = "urn:oecd:ties:globe:v2", required = true)
     private LocalDate endDate;
 
     public ReportingPeriod() {

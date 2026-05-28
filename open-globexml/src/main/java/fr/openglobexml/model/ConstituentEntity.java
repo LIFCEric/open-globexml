@@ -1,17 +1,34 @@
 package fr.openglobexml.model;
 
+import fr.openglobexml.model.annotation.XsdElementMapping;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Entite constitutive ou membre de JV Group.
  */
+@XsdElementMapping(
+        name = "CE",
+        namespace = "urn:oecd:ties:globe:v2",
+        path = "/GLOBE_OECD/GLOBEBody/GeneralSection/CorporateStructure/CE",
+        repeatable = true
+)
 public class ConstituentEntity {
 
+    @XsdElementMapping(name = "ID", namespace = "urn:oecd:ties:globe:v2", required = true)
     private EntityIdentification identification;
+
+    @XsdElementMapping(name = "Ownership", namespace = "urn:oecd:ties:globe:v2", required = true, repeatable = true)
     private List<Ownership> ownerships;
+
+    // TODO verify exact XSD mapping for QIIR before modelling its nested Exception choice.
     private String qiirStatus;
+
+    // TODO verify exact XSD mapping for QUTPR Art9.3/AggOwnership/UPEOwnership.
     private String qutprStatus;
+
+    // TODO verify exact XSD mapping: CE has no direct AdditionalInfo element.
     private String additionalInfo;
 
     public ConstituentEntity() {
@@ -20,6 +37,7 @@ public class ConstituentEntity {
 
     public boolean isComplete() {
         return identification != null && identification.isComplete()
+                && ownerships != null && !ownerships.isEmpty()
                 && ownerships.stream().allMatch(ownership -> ownership != null && ownership.isComplete());
     }
 
