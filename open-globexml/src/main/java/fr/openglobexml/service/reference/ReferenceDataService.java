@@ -34,6 +34,13 @@ public class ReferenceDataService {
             option("GIR405", "Autre")
     );
 
+    private static final List<ReferenceOption> CFS_OF_UPE_OPTIONS = List.of(
+            option("GIR501", "\u00C9tats financiers consolid\u00E9s \u2014 sous-paragraphe a"),
+            option("GIR502", "\u00C9tats financiers consolid\u00E9s \u2014 sous-paragraphe b"),
+            option("GIR503", "\u00C9tats financiers consolid\u00E9s \u2014 sous-paragraphe c"),
+            option("GIR504", "\u00C9tats financiers consolid\u00E9s \u2014 sous-paragraphe d")
+    );
+
     private static final List<ReferenceOption> TIN_TYPE_OPTIONS = List.of(
             option("GIR3001", "Numero d'identification fiscale"),
             option("GIR3002", "Numero fonctionnel equivalent"),
@@ -138,6 +145,10 @@ public class ReferenceDataService {
 
     public List<ReferenceOption> getFilingEntityRoleOptions() {
         return FILING_ENTITY_ROLE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getCfsOfUpeOptions() {
+        return CFS_OF_UPE_OPTIONS;
     }
 
     public List<ReferenceOption> getTinTypeOptions() {

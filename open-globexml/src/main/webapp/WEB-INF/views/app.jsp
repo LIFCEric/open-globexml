@@ -186,6 +186,11 @@
     if (tinTypeOptions == null) {
         tinTypeOptions = Collections.emptyList();
     }
+    List<ReferenceOption> cfsOfUpeOptions =
+            (List<ReferenceOption>) request.getAttribute("cfsOfUpeOptions");
+    if (cfsOfUpeOptions == null) {
+        cfsOfUpeOptions = Collections.emptyList();
+    }
     String suggestedMessageRefId = (String) request.getAttribute("suggestedMessageRefId");
     boolean canSuggestMessageRefId = Boolean.TRUE.equals(request.getAttribute("canSuggestMessageRefId"));
     String messageRefIdExplanation = (String) request.getAttribute("messageRefIdExplanation");
@@ -1070,6 +1075,7 @@
                         String filingTinType = filingEntity != null ? filingEntity.getTinType() : null;
                         String filingResidenceCountry = filingEntity != null ? filingEntity.getResidenceCountryCode() : null;
                         String filingRole = filingEntity != null ? filingEntity.getRole() : null;
+                        String filingCfsType = accountingInfo != null ? accountingInfo.getConsolidatedFinancialStatementType() : null;
                         String filingCurrency = accountingInfo != null ? accountingInfo.getCurrencyCode() : null;
                         String filingDocTypeIndic = filingDocSpec != null ? filingDocSpec.getDocTypeIndic() : null;
                     %>
@@ -1202,13 +1208,21 @@
                             <div class="form-section-title">D. Informations comptables</div>
                             <div class="form-field">
                                 <label for="filing-cfs-type">Type d'&eacute;tats financiers consolid&eacute;s <span class="required-marker">*</span></label>
-                                <input id="filing-cfs-type" name="filingInfo.accountingInfo.consolidatedFinancialStatementType" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getConsolidatedFinancialStatementType() : null) %>">
-                                <span class="field-help">Type d'&eacute;tats financiers consolid&eacute;s utilis&eacute; pour la d&eacute;claration.</span>
+                                <select id="filing-cfs-type" name="filingInfo.accountingInfo.consolidatedFinancialStatementType" required>
+                                    <option value="" <%= filingCfsType == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (filingCfsType != null && !containsOption(cfsOfUpeOptions, filingCfsType)) { %>
+                                        <option value="<%= html(filingCfsType) %>" selected><%= html(filingCfsType) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : cfsOfUpeOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingCfsType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "CFSofUPE")) %></span>
                             </div>
                             <div class="form-field">
                                 <label for="filing-accounting-standard">Norme comptable <span class="required-marker">*</span></label>
-                                <input id="filing-accounting-standard" name="filingInfo.accountingInfo.financialAccountingStandard" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>">
-                                <span class="field-help">R&eacute;f&eacute;rentiel comptable retenu pour les montants.</span>
+                                <input id="filing-accounting-standard" name="filingInfo.accountingInfo.financialAccountingStandard" type="text" maxlength="200" value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>" required>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "FAS")) %></span>
                             </div>
                             <div class="form-field">
                                 <label for="filing-currency">Devise <span class="required-marker">*</span></label>

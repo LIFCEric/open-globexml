@@ -36,6 +36,7 @@ public class GlobeReturnValidationService {
 
     private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
     private static final int DOC_REF_ID_MAX_LENGTH = 200;
+    private static final int FINANCIAL_ACCOUNTING_STANDARD_MAX_LENGTH = 200;
     private static final String FRENCH_TIN_TYPE = "GIR3001";
     private static final String NO_TIN_TYPE = "GIR3004";
     private static final String NOTIN_VALUE = "NOTIN";
@@ -360,6 +361,10 @@ public class GlobeReturnValidationService {
                 "Le referentiel comptable est obligatoire.");
         requireText(result, path + ".currencyCode", accountingInfo.getCurrencyCode(),
                 "accountingInfo.currencyCode.required", "La monnaie de presentation est obligatoire.");
+        checkCfsOfUpe(result, path + ".consolidatedFinancialStatementType",
+                accountingInfo.getConsolidatedFinancialStatementType());
+        checkFinancialAccountingStandardLength(result, path + ".financialAccountingStandard",
+                accountingInfo.getFinancialAccountingStandard());
         checkCurrencyCode(result, path + ".currencyCode", accountingInfo.getCurrencyCode());
     }
 
@@ -778,6 +783,28 @@ public class GlobeReturnValidationService {
         if (hasText(value) && value.trim().length() != 3) {
             result.addError(fieldPath, "currencyCode.invalidLength",
                     "Le code monnaie doit contenir trois caracteres lorsqu'il est renseigne.");
+        }
+    }
+
+    private void checkCfsOfUpe(ValidationResult result, String fieldPath, String value) {
+        if (!hasText(value)) {
+            return;
+        }
+        String cleanValue = removeWhitespace(value).toUpperCase(Locale.ROOT);
+        if (!isOneOf(cleanValue, "GIR501", "GIR502", "GIR503", "GIR504")) {
+            result.addError(fieldPath, "accountingInfo.consolidatedFinancialStatementType.invalid",
+                    "Le type d\u2019\u00E9tats financiers consolid\u00E9s doit \u00EAtre GIR501, GIR502, GIR503 ou GIR504.");
+        }
+    }
+
+    private void checkFinancialAccountingStandardLength(ValidationResult result, String fieldPath, String value) {
+        if (!hasText(value)) {
+            return;
+        }
+        String cleanValue = value.trim();
+        if (cleanValue.length() > FINANCIAL_ACCOUNTING_STANDARD_MAX_LENGTH) {
+            result.addError(fieldPath, "accountingInfo.financialAccountingStandard.tooLong",
+                    "Le r\u00E9f\u00E9rentiel comptable ne doit pas d\u00E9passer 200 caract\u00E8res.");
         }
     }
 

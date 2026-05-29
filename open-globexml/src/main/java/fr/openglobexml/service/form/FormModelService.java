@@ -123,6 +123,7 @@ public class FormModelService {
         model.put("filingDocSpec", filingDocSpec);
         model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
         model.put("filingEntityRoleOptions", referenceDataService.getFilingEntityRoleOptions());
+        model.put("cfsOfUpeOptions", referenceDataService.getCfsOfUpeOptions());
         model.put("tinTypeOptions", referenceDataService.getTinTypeOptions());
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
         model.put("commonCurrencyCodes", referenceDataService.getCommonCurrencyCodes());
@@ -248,6 +249,10 @@ public class FormModelService {
         help.put("ResCountryCode", "Pour une entit\u00E9 d\u00E9clarante fran\u00E7aise, valeur attendue : FR.");
         help.put("Role", "R\u00F4le de l\u2019entit\u00E9 dans la d\u00E9claration GIR.");
         help.put("Period Start/End", "Exercice fiscal couvert par la d\u00E9claration.");
+        help.put("CFSofUPE",
+                "S\u00E9lectionner le cas applicable de la d\u00E9finition des \u00E9tats financiers consolid\u00E9s de l\u2019UPE au sens de l\u2019article 10.1 des r\u00E8gles GloBE.");
+        help.put("FAS",
+                "Indiquer le r\u00E9f\u00E9rentiel comptable utilis\u00E9 pour les \u00E9tats financiers consolid\u00E9s de l\u2019UPE, par exemple IFRS, US GAAP, French GAAP, Local GAAP ou un autre r\u00E9f\u00E9rentiel autoris\u00E9.");
         help.put("Accounting Currency", "Devise de pr\u00E9sentation des montants.");
         help.put("DocRefId", "Identifiant unique du bloc FilingInfo. Pour la France : FRYYYYSIRENX.");
         return help;

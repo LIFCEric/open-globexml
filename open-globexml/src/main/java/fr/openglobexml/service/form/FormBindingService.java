@@ -115,7 +115,7 @@ public class FormBindingService {
         bindString(request, result, filingInfo::setAdditionalInfo,
                 "filingInfo.additionalInfo", "additionalInfo");
 
-        bindString(request, result, accountingInfo::setConsolidatedFinancialStatementType,
+        bindString(request, result, accountingInfo::setConsolidatedFinancialStatementType, FormValueParser::cleanCode,
                 "filingInfo.accountingInfo.consolidatedFinancialStatementType",
                 "consolidatedFinancialStatementType");
         bindString(request, result, accountingInfo::setFinancialAccountingStandard,

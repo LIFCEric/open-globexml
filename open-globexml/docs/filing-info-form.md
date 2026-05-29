@@ -53,6 +53,12 @@ Pour une entite francaise disposant d'un SIREN :
 
 Au binding, les valeurs techniques sont normalisees : suppression des espaces sur les identifiants, conversion en majuscules pour les codes, et conservation des champs libres tels que noms, norme comptable et `AdditionalInfo`.
 
+## Informations comptables
+
+`AccountingInfo.CFSofUPE` est une enumeration obligatoire. Le formulaire propose les valeurs `GIR501`, `GIR502`, `GIR503` et `GIR504`, correspondant aux cas a, b, c et d de la definition des etats financiers consolides de l'UPE.
+
+`AccountingInfo.FAS` reste un texte libre obligatoire, limite a 200 caracteres. Il peut contenir un referentiel comptable tel que IFRS, US GAAP, French GAAP, Local GAAP ou un autre referentiel autorise.
+
 ## Logique DocRefId
 
 La suggestion `DocRefId` est construite au format France :
@@ -113,8 +119,8 @@ Si la suggestion `DocRefId` est impossible, la valeur existante est conservee et
 | Groupe | AdditionalInfo | Non | Informations complementaires utiles. | Trim uniquement. |
 | Periode fiscale | Date de debut | Oui | Exercice fiscal couvert par la declaration. | Erreur si vide ; doit etre avant ou egale a la date de fin. |
 | Periode fiscale | Date de fin | Oui | Exercice fiscal couvert par la declaration. | Erreur si vide ; warnings si periode tres courte ou tres longue. |
-| Informations comptables | Type d'etats financiers consolides | Oui | Type d'etats financiers consolides utilise. | Erreur si vide. |
-| Informations comptables | Norme comptable | Oui | Referentiel comptable retenu. | Erreur si vide. |
+| Informations comptables | Type d'etats financiers consolides | Oui | Selectionner le cas applicable de la definition des etats financiers consolides de l'UPE au sens de l'article 10.1 des regles GloBE. | Erreur si vide ; erreur si la valeur n'est pas GIR501, GIR502, GIR503 ou GIR504. |
+| Informations comptables | Norme comptable | Oui | Indiquer le referentiel comptable utilise pour les etats financiers consolides de l'UPE, par exemple IFRS, US GAAP, French GAAP, Local GAAP ou un autre referentiel autorise. | Erreur si vide ; erreur au-dela de 200 caracteres. |
 | Informations comptables | Devise | Oui | Devise de presentation des montants. | Erreur si vide ; 3 caracteres si renseigne. |
 | References documentaires | DocTypeIndic | Oui | OECD1 correspond aux nouvelles donnees. | Erreur si vide. |
 | References documentaires | DocRefId | Oui | Identifiant unique du bloc FilingInfo. Pour la France : FRYYYYSIRENX. | Erreur si vide ; warnings si espaces, tirets, underscores, caracteres non alphanumeriques, plus de 200 caracteres ou prefixe France incoherent. |
