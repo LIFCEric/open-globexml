@@ -39,10 +39,30 @@ public final class FormValueParser {
         if (cleanValue == null) {
             return null;
         }
-        String normalizedValue = cleanValue
-                .replace(" ", "")
-                .replace("\u00A0", "")
-                .toUpperCase(Locale.ROOT);
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < cleanValue.length(); i++) {
+            char character = cleanValue.charAt(i);
+            if (!Character.isWhitespace(character) && character != '\u00A0') {
+                builder.append(character);
+            }
+        }
+        String normalizedValue = builder.toString().toUpperCase(Locale.ROOT);
+        return normalizedValue.isEmpty() ? null : normalizedValue;
+    }
+
+    public static String cleanAlphanumericIdentifier(String value) {
+        String cleanValue = clean(value);
+        if (cleanValue == null) {
+            return null;
+        }
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < cleanValue.length(); i++) {
+            char character = cleanValue.charAt(i);
+            if (Character.isLetterOrDigit(character)) {
+                builder.append(character);
+            }
+        }
+        String normalizedValue = builder.toString().toUpperCase(Locale.ROOT);
         return normalizedValue.isEmpty() ? null : normalizedValue;
     }
 

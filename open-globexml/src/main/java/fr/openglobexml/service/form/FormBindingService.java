@@ -94,17 +94,20 @@ public class FormBindingService {
         ReportingPeriod period = ensureReportingPeriod(filingInfo);
         DocSpec docSpec = ensureFilingDocSpec(filingInfo);
 
-        bindString(request, result, filingEntity::setName,
+        bindString(request, result, filingEntity::setName, FormValueParser::clean,
                 "filingInfo.filingEntity.name", "filingEntityName");
-        bindString(request, result, filingEntity::setTin,
+        bindString(request, result, filingEntity::setTin, FormValueParser::cleanIdentifier,
                 "filingInfo.filingEntity.tin", "filingEntityTin");
-        bindString(request, result, filingEntity::setTinIssuedBy,
-                "filingInfo.filingEntity.tinIssuedBy", "filingEntityTinIssuedBy");
-        bindString(request, result, filingEntity::setTinType,
+        bindStringWithFreeValue(request, result, filingEntity::setTinIssuedBy, FormValueParser::cleanCode,
+                "filingInfo.filingEntity.tinIssuedBy", "filingInfo.filingEntity.tinIssuedByFree",
+                "filingEntityTinIssuedBy");
+        bindString(request, result, filingEntity::setTinType, FormValueParser::cleanCode,
                 "filingInfo.filingEntity.tinType", "filingEntityTinType");
-        bindString(request, result, filingEntity::setResidenceCountryCode,
-                "filingInfo.filingEntity.residenceCountryCode", "filingEntityResidenceCountryCode");
-        bindString(request, result, filingEntity::setRole,
+        bindStringWithFreeValue(request, result, filingEntity::setResidenceCountryCode, FormValueParser::cleanCode,
+                "filingInfo.filingEntity.residenceCountryCode",
+                "filingInfo.filingEntity.residenceCountryCodeFree",
+                "filingEntityResidenceCountryCode");
+        bindString(request, result, filingEntity::setRole, FormValueParser::cleanCode,
                 "filingInfo.filingEntity.role", "filingEntityRole");
 
         bindString(request, result, filingInfo::setMneGroupName,
@@ -117,19 +120,21 @@ public class FormBindingService {
                 "consolidatedFinancialStatementType");
         bindString(request, result, accountingInfo::setFinancialAccountingStandard,
                 "filingInfo.accountingInfo.financialAccountingStandard", "financialAccountingStandard");
-        bindString(request, result, accountingInfo::setCurrencyCode,
-                "filingInfo.accountingInfo.currencyCode", "currencyCode");
+        bindStringWithFreeValue(request, result, accountingInfo::setCurrencyCode, FormValueParser::cleanCode,
+                "filingInfo.accountingInfo.currencyCode",
+                "filingInfo.accountingInfo.currencyCodeFree",
+                "currencyCode");
 
         bindLocalDate(request, result, period::setStartDate,
                 "filingInfo.period.startDate", "periodStartDate");
         bindLocalDate(request, result, period::setEndDate,
                 "filingInfo.period.endDate", "periodEndDate");
 
-        bindString(request, result, docSpec::setDocTypeIndic,
+        bindString(request, result, docSpec::setDocTypeIndic, FormValueParser::cleanCode,
                 "filingInfo.docSpec.docTypeIndic", "docTypeIndic");
-        bindString(request, result, docSpec::setDocRefId,
+        bindString(request, result, docSpec::setDocRefId, FormValueParser::cleanIdentifier,
                 "filingInfo.docSpec.docRefId", "docRefId");
-        bindString(request, result, docSpec::setCorrDocRefId,
+        bindString(request, result, docSpec::setCorrDocRefId, FormValueParser::cleanIdentifier,
                 "filingInfo.docSpec.corrDocRefId", "corrDocRefId");
 
         return result;
@@ -269,6 +274,32 @@ public class FormBindingService {
             return;
         }
         setter.accept(cleaner.apply(getParameter(request, parameterNames)));
+        result.markChanged();
+    }
+
+    private void bindStringWithFreeValue(
+            HttpServletRequest request,
+            BindingResult result,
+            Consumer<String> setter,
+            Function<String, String> cleaner,
+            String selectedParameterName,
+            String freeParameterName,
+            String... legacyParameterNames) {
+        boolean hasSelectedParameter = hasParameter(request, selectedParameterName);
+        boolean hasFreeParameter = hasParameter(request, freeParameterName);
+        boolean hasLegacyParameter = hasParameter(request, legacyParameterNames);
+        if (!hasSelectedParameter && !hasFreeParameter && !hasLegacyParameter) {
+            return;
+        }
+
+        String freeValue = hasFreeParameter ? FormValueParser.clean(getParameter(request, freeParameterName)) : null;
+        String rawValue = freeValue != null
+                ? getParameter(request, freeParameterName)
+                : getParameter(request, selectedParameterName);
+        if (rawValue == null) {
+            rawValue = getParameter(request, legacyParameterNames);
+        }
+        setter.accept(cleaner.apply(rawValue));
         result.markChanged();
     }
 

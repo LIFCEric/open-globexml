@@ -1,10 +1,16 @@
 package fr.openglobexml.service.form;
 
+import fr.openglobexml.model.AccountingInfo;
+import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.FilingEntity;
+import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.JurisdictionSection;
 import fr.openglobexml.model.MessageSpec;
+import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.UTPRAttribution;
+import fr.openglobexml.service.filing.FilingInfoDefaultsService;
 import fr.openglobexml.service.message.MessageSpecDefaultsService;
 import fr.openglobexml.service.reference.ReferenceDataService;
 import fr.openglobexml.service.validation.GlobeReturnValidationService;
@@ -27,6 +33,7 @@ public class FormModelService {
     private final GlobeReturnValidationService validationService;
     private final ReferenceDataService referenceDataService;
     private final MessageSpecDefaultsService messageSpecDefaultsService;
+    private final FilingInfoDefaultsService filingInfoDefaultsService;
 
     public FormModelService() {
         this(new GlobeWorkflowService(), new GlobeReturnValidationService(), new ReferenceDataService(),
@@ -45,10 +52,21 @@ public class FormModelService {
             GlobeReturnValidationService validationService,
             ReferenceDataService referenceDataService,
             MessageSpecDefaultsService messageSpecDefaultsService) {
+        this(workflowService, validationService, referenceDataService, messageSpecDefaultsService,
+                new FilingInfoDefaultsService());
+    }
+
+    public FormModelService(
+            GlobeWorkflowService workflowService,
+            GlobeReturnValidationService validationService,
+            ReferenceDataService referenceDataService,
+            MessageSpecDefaultsService messageSpecDefaultsService,
+            FilingInfoDefaultsService filingInfoDefaultsService) {
         this.workflowService = workflowService;
         this.validationService = validationService;
         this.referenceDataService = referenceDataService;
         this.messageSpecDefaultsService = messageSpecDefaultsService;
+        this.filingInfoDefaultsService = filingInfoDefaultsService;
     }
 
     public Map<String, Object> buildWelcomeModel(GlobeReturn draft) {
@@ -87,16 +105,37 @@ public class FormModelService {
     }
 
     public Map<String, Object> buildFilingInfoModel(GlobeReturn draft) {
+        FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
+        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
+        AccountingInfo accountingInfo = filingInfo != null ? filingInfo.getAccountingInfo() : null;
+        ReportingPeriod filingPeriod = filingInfo != null ? filingInfo.getPeriod() : null;
+        DocSpec filingDocSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
+        MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
+
         Map<String, Object> model = buildBaseModel(
                 draft,
                 GlobeWorkflowStep.FILING_INFO,
-                validationService.validateFilingInfo(draft != null ? draft.getFilingInfo() : null));
-        model.put("filingInfo", draft != null ? draft.getFilingInfo() : null);
+                validationService.validateFilingInfo(filingInfo, messageSpec));
+        model.put("filingInfo", filingInfo);
+        model.put("filingEntity", filingEntity);
+        model.put("accountingInfo", accountingInfo);
+        model.put("filingPeriod", filingPeriod);
+        model.put("filingDocSpec", filingDocSpec);
         model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
         model.put("filingEntityRoleOptions", referenceDataService.getFilingEntityRoleOptions());
         model.put("tinTypeOptions", referenceDataService.getTinTypeOptions());
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
         model.put("commonCurrencyCodes", referenceDataService.getCommonCurrencyCodes());
+        model.put("suggestedFilingDocRefId", filingInfoDefaultsService.buildSuggestedFilingDocRefId(
+                messageSpec,
+                filingInfo));
+        model.put("canSuggestFilingDocRefId", filingInfoDefaultsService.canSuggestFilingDocRefId(
+                messageSpec,
+                filingInfo));
+        model.put("filingDocRefIdExplanation", filingInfoDefaultsService.explainFilingDocRefIdSuggestion(
+                messageSpec,
+                filingInfo));
+        model.put("filingInfoHelp", buildFilingInfoHelp());
         return model;
     }
 
@@ -196,6 +235,21 @@ public class FormModelService {
         help.put("Timestamp", "Date et heure de constitution du message.");
         help.put("Contact", "Contact utile pour l'administration ou le suivi du depot.");
         help.put("Warning", "Instructions ou precautions particulieres.");
+        return help;
+    }
+
+    private Map<String, String> buildFilingInfoHelp() {
+        Map<String, String> help = new LinkedHashMap<>();
+        help.put("NameMNE", "Nom du groupe d\u2019entreprises multinationales ou du groupe national d\u2019envergure.");
+        help.put("FilingCE Name", "D\u00E9nomination de l\u2019entit\u00E9 d\u00E9clarante.");
+        help.put("TIN", "Pour une entit\u00E9 fran\u00E7aise disposant d\u2019un SIREN, indiquer le SIREN.");
+        help.put("TIN issuedBy", "Pour une entit\u00E9 fran\u00E7aise, valeur attendue : FR.");
+        help.put("TypeOfTIN", "Pour un SIREN ou IDSP fran\u00E7ais, valeur attendue : GIR3001.");
+        help.put("ResCountryCode", "Pour une entit\u00E9 d\u00E9clarante fran\u00E7aise, valeur attendue : FR.");
+        help.put("Role", "R\u00F4le de l\u2019entit\u00E9 dans la d\u00E9claration GIR.");
+        help.put("Period Start/End", "Exercice fiscal couvert par la d\u00E9claration.");
+        help.put("Accounting Currency", "Devise de pr\u00E9sentation des montants.");
+        help.put("DocRefId", "Identifiant unique du bloc FilingInfo. Pour la France : FRYYYYSIRENX.");
         return help;
     }
 

@@ -1,7 +1,13 @@
 package fr.openglobexml.service;
 
+import fr.openglobexml.model.AccountingInfo;
+import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.FilingEntity;
+import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.MessageSpec;
+import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.service.filing.FilingInfoDefaultsService;
 import fr.openglobexml.service.draft.GlobeReturnDraftService;
 import fr.openglobexml.service.form.FormModelService;
 import fr.openglobexml.service.message.MessageSpecDefaultsService;
@@ -23,6 +29,7 @@ public class GlobeApplicationService {
     private final GlobeReturnValidationService validationService;
     private final ReferenceDataService referenceDataService;
     private final MessageSpecDefaultsService messageSpecDefaultsService;
+    private final FilingInfoDefaultsService filingInfoDefaultsService;
     private final FormModelService formModelService;
 
     public GlobeApplicationService() {
@@ -31,11 +38,13 @@ public class GlobeApplicationService {
         this.validationService = new GlobeReturnValidationService();
         this.referenceDataService = new ReferenceDataService();
         this.messageSpecDefaultsService = new MessageSpecDefaultsService();
+        this.filingInfoDefaultsService = new FilingInfoDefaultsService();
         this.formModelService = new FormModelService(
                 workflowService,
                 validationService,
                 referenceDataService,
-                messageSpecDefaultsService);
+                messageSpecDefaultsService,
+                filingInfoDefaultsService);
     }
 
     public GlobeReturn createNewDraft() {
@@ -47,6 +56,9 @@ public class GlobeApplicationService {
         GlobeWorkflowStep currentStep = step != null ? step : workflowService.getFirstStep();
         if (currentStep == GlobeWorkflowStep.MESSAGE_SPEC) {
             initializeMessageSpecDefaults(currentDraft);
+        }
+        if (currentStep == GlobeWorkflowStep.FILING_INFO) {
+            initializeFilingInfoDefaults(currentDraft);
         }
 
         return switch (currentStep) {
@@ -91,5 +103,29 @@ public class GlobeApplicationService {
         if (messageSpecDefaultsService.isEmpty(messageSpec)) {
             messageSpecDefaultsService.applyFrenchFilingDefaults(messageSpec);
         }
+    }
+
+    private void initializeFilingInfoDefaults(GlobeReturn draft) {
+        if (draft == null) {
+            return;
+        }
+        FilingInfo filingInfo = draft.getFilingInfo();
+        if (filingInfo == null) {
+            filingInfo = new FilingInfo();
+            draft.setFilingInfo(filingInfo);
+        }
+        if (filingInfo.getFilingEntity() == null) {
+            filingInfo.setFilingEntity(new FilingEntity());
+        }
+        if (filingInfo.getAccountingInfo() == null) {
+            filingInfo.setAccountingInfo(new AccountingInfo());
+        }
+        if (filingInfo.getPeriod() == null) {
+            filingInfo.setPeriod(new ReportingPeriod());
+        }
+        if (filingInfo.getDocSpec() == null) {
+            filingInfo.setDocSpec(new DocSpec());
+        }
+        filingInfoDefaultsService.applyFrenchFilingDefaults(filingInfo);
     }
 }

@@ -25,6 +25,7 @@ import fr.openglobexml.model.UtprAttributionLine;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 
@@ -34,6 +35,10 @@ import java.util.Locale;
 public class GlobeReturnValidationService {
 
     private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
+    private static final int DOC_REF_ID_MAX_LENGTH = 200;
+    private static final String FRENCH_TIN_TYPE = "GIR3001";
+    private static final String NO_TIN_TYPE = "GIR3004";
+    private static final String NOTIN_VALUE = "NOTIN";
 
     public ValidationResult validateDraft(GlobeReturn draft) {
         ValidationResult result = new ValidationResult();
@@ -43,7 +48,7 @@ public class GlobeReturnValidationService {
         }
 
         result.addAll(validateMessageSpec(draft.getMessageSpec()));
-        result.addAll(validateFilingInfo(draft.getFilingInfo()));
+        result.addAll(validateFilingInfo(draft.getFilingInfo(), draft.getMessageSpec()));
         result.addAll(validateGeneralSection(draft.getGeneralSection()));
 
         if (draft.getSummaries() == null || draft.getSummaries().isEmpty()) {
@@ -124,13 +129,17 @@ public class GlobeReturnValidationService {
     }
 
     public ValidationResult validateFilingInfo(FilingInfo filingInfo) {
+        return validateFilingInfo(filingInfo, null);
+    }
+
+    public ValidationResult validateFilingInfo(FilingInfo filingInfo, MessageSpec messageSpec) {
         ValidationResult result = new ValidationResult();
         if (filingInfo == null) {
             result.addBlocking("filingInfo", "filingInfo.missing", "Le bloc FilingInfo est absent.");
             return result;
         }
 
-        validateDocSpec(result, "filingInfo.docSpec", filingInfo.getDocSpec());
+        validateFilingDocSpec(result, "filingInfo.docSpec", filingInfo, messageSpec);
         validateFilingEntity(result, "filingInfo.filingEntity", filingInfo.getFilingEntity());
         validateAccountingInfo(result, "filingInfo.accountingInfo", filingInfo.getAccountingInfo());
         validateReportingPeriod(result, "filingInfo.period", filingInfo.getPeriod());
@@ -269,6 +278,21 @@ public class GlobeReturnValidationService {
                 "docSpec.docRefId.required", "La reference du document est obligatoire.");
     }
 
+    private void validateFilingDocSpec(
+            ValidationResult result,
+            String path,
+            FilingInfo filingInfo,
+            MessageSpec messageSpec) {
+        DocSpec docSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
+        validateDocSpec(result, path, docSpec);
+        if (docSpec == null) {
+            return;
+        }
+
+        validateDocRefIdFormat(result, path + ".docRefId", docSpec.getDocRefId());
+        addFilingDocRefFranceHints(result, path + ".docRefId", filingInfo, messageSpec, docSpec);
+    }
+
     private void validateFilingEntity(ValidationResult result, String path, FilingEntity entity) {
         if (entity == null) {
             result.addError(path, "filingEntity.required", "L'entite declarante est obligatoire.");
@@ -285,6 +309,41 @@ public class GlobeReturnValidationService {
                 "filingEntity.role.required", "Le role de l'entite declarante est obligatoire.");
         checkCountryCode(result, path + ".residenceCountryCode", entity.getResidenceCountryCode());
         checkCountryCode(result, path + ".tinIssuedBy", entity.getTinIssuedBy());
+
+        if (!hasText(entity.getTinIssuedBy())) {
+            result.addWarning(path + ".tinIssuedBy", "filingEntity.tinIssuedBy.recommended",
+                    "Le pays emetteur du TIN est recommande pour faciliter le controle.");
+        }
+        if (!hasText(entity.getTinType())) {
+            result.addWarning(path + ".tinType", "filingEntity.tinType.recommended",
+                    "Le TypeOfTIN est recommande pour qualifier l'identifiant fiscal.");
+        }
+
+        if (isFrance(entity.getResidenceCountryCode())) {
+            if (hasText(entity.getTinIssuedBy()) && !isFrance(entity.getTinIssuedBy())) {
+                result.addWarning(path + ".tinIssuedBy", "filingEntity.france.tinIssuedBy",
+                        "Pour une entite declarante francaise, TIN issuedBy vaut generalement FR.");
+            }
+            if (hasText(entity.getTinType()) && !FRENCH_TIN_TYPE.equalsIgnoreCase(entity.getTinType().trim())) {
+                result.addWarning(path + ".tinType", "filingEntity.france.tinType",
+                        "Pour un SIREN ou IDSP francais, TypeOfTIN vaut generalement GIR3001.");
+            }
+            if (hasText(entity.getTin()) && !looksLikeFrenchSirenOrIdsp(entity.getTin())) {
+                result.addWarning(path + ".tin", "filingEntity.france.tinFormat",
+                        "Le TIN d'une entite francaise devrait ressembler a un SIREN ou a un IDSP.");
+            }
+        }
+
+        if (hasText(entity.getTinType()) && NO_TIN_TYPE.equalsIgnoreCase(entity.getTinType().trim())) {
+            if (hasText(entity.getTin()) && !NOTIN_VALUE.equalsIgnoreCase(removeWhitespace(entity.getTin()))) {
+                result.addWarning(path + ".tin", "filingEntity.notin.value",
+                        "Lorsque TypeOfTIN vaut GIR3004, le TIN attendu est NOTIN.");
+            }
+            if (hasText(entity.getTinIssuedBy())) {
+                result.addWarning(path + ".tinIssuedBy", "filingEntity.notin.issuedBy",
+                        "Lorsque TypeOfTIN vaut GIR3004, TIN issuedBy ne devrait pas etre renseigne.");
+            }
+        }
     }
 
     private void validateAccountingInfo(ValidationResult result, String path, AccountingInfo accountingInfo) {
@@ -320,6 +379,19 @@ public class GlobeReturnValidationService {
         if (!period.isChronologicallyValid()) {
             result.addError(path, "period.invalidRange",
                     "La date de debut de periode doit etre anterieure ou egale a la date de fin.");
+        }
+        if (period.getStartDate() != null
+                && period.getEndDate() != null
+                && !period.getStartDate().isAfter(period.getEndDate())) {
+            long inclusiveDays = ChronoUnit.DAYS.between(period.getStartDate(), period.getEndDate()) + 1;
+            if (inclusiveDays < 28) {
+                result.addWarning(path, "period.unusuallyShort",
+                        "La periode fiscale semble tres courte ; verifier l'exercice declare.");
+            }
+            if (inclusiveDays > 371) {
+                result.addWarning(path, "period.unusuallyLong",
+                        "La periode fiscale semble superieure a un exercice standard ; verifier l'exercice declare.");
+            }
         }
     }
 
@@ -650,6 +722,58 @@ public class GlobeReturnValidationService {
         }
     }
 
+    private void validateDocRefIdFormat(ValidationResult result, String fieldPath, String docRefId) {
+        if (!hasText(docRefId)) {
+            return;
+        }
+
+        String cleanValue = docRefId.trim();
+        if (cleanValue.length() > DOC_REF_ID_MAX_LENGTH) {
+            result.addWarning(fieldPath, "docSpec.docRefId.tooLong",
+                    "La reference DocRefId ne devrait pas depasser 200 caracteres.");
+        }
+        if (containsWhitespace(cleanValue)) {
+            result.addWarning(fieldPath, "docSpec.docRefId.space",
+                    "La reference DocRefId doit etre concatenee sans espace.");
+        }
+        if (cleanValue.contains("_")) {
+            result.addWarning(fieldPath, "docSpec.docRefId.underscore",
+                    "La reference DocRefId ne devrait pas contenir de underscore.");
+        }
+        if (cleanValue.contains("-")) {
+            result.addWarning(fieldPath, "docSpec.docRefId.hyphen",
+                    "La reference DocRefId ne devrait pas contenir de tiret.");
+        }
+        if (!cleanValue.matches("[A-Za-z0-9]+")) {
+            result.addWarning(fieldPath, "docSpec.docRefId.nonAlphanumeric",
+                    "La reference DocRefId devrait contenir uniquement des caracteres alphanumeriques.");
+        }
+    }
+
+    private void addFilingDocRefFranceHints(
+            ValidationResult result,
+            String fieldPath,
+            FilingInfo filingInfo,
+            MessageSpec messageSpec,
+            DocSpec docSpec) {
+        if (!isFrenchFiling(filingInfo, messageSpec) || docSpec == null || !hasText(docSpec.getDocRefId())) {
+            return;
+        }
+
+        Integer reportingYear = resolveFilingReportingYear(filingInfo, messageSpec);
+        String siren = resolveFilingSiren(filingInfo);
+        if (reportingYear == null || !hasText(siren)) {
+            return;
+        }
+
+        String expectedPrefix = "FR" + reportingYear + siren;
+        String cleanDocRefId = removeWhitespace(docSpec.getDocRefId()).toUpperCase(Locale.ROOT);
+        if (!cleanDocRefId.startsWith(expectedPrefix)) {
+            result.addWarning(fieldPath, "docSpec.docRefId.francePrefix",
+                    "Pour un depot France, DocRefId devrait commencer par " + expectedPrefix + ".");
+        }
+    }
+
     private void checkCurrencyCode(ValidationResult result, String fieldPath, String value) {
         if (hasText(value) && value.trim().length() != 3) {
             result.addError(fieldPath, "currencyCode.invalidLength",
@@ -677,6 +801,65 @@ public class GlobeReturnValidationService {
 
     private boolean isFrance(String value) {
         return hasText(value) && "FR".equalsIgnoreCase(value.trim());
+    }
+
+    private boolean isFrenchFiling(FilingInfo filingInfo, MessageSpec messageSpec) {
+        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
+        return isFrance(messageSpec != null ? messageSpec.getTransmittingCountry() : null)
+                || isFrance(messageSpec != null ? messageSpec.getReceivingCountry() : null)
+                || isFrance(filingEntity != null ? filingEntity.getResidenceCountryCode() : null)
+                || isFrance(filingEntity != null ? filingEntity.getTinIssuedBy() : null);
+    }
+
+    private Integer resolveFilingReportingYear(FilingInfo filingInfo, MessageSpec messageSpec) {
+        if (messageSpec != null && messageSpec.getReportingPeriod() != null) {
+            return messageSpec.getReportingPeriod().getYear();
+        }
+        ReportingPeriod period = filingInfo != null ? filingInfo.getPeriod() : null;
+        return period != null && period.getEndDate() != null ? period.getEndDate().getYear() : null;
+    }
+
+    private String resolveFilingSiren(FilingInfo filingInfo) {
+        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
+        return normalizeAlphanumeric(filingEntity != null ? filingEntity.getTin() : null);
+    }
+
+    private boolean looksLikeFrenchSirenOrIdsp(String value) {
+        String normalizedValue = normalizeAlphanumeric(value);
+        if (!hasText(normalizedValue)) {
+            return false;
+        }
+        return normalizedValue.matches("[0-9]{9}") || normalizedValue.matches("IDSP[A-Z0-9]+");
+    }
+
+    private String normalizeAlphanumeric(String value) {
+        if (value == null) {
+            return null;
+        }
+        StringBuilder builder = new StringBuilder();
+        String trimmedValue = value.trim();
+        for (int i = 0; i < trimmedValue.length(); i++) {
+            char character = trimmedValue.charAt(i);
+            if (Character.isLetterOrDigit(character)) {
+                builder.append(character);
+            }
+        }
+        String normalizedValue = builder.toString().toUpperCase(Locale.ROOT);
+        return normalizedValue.isBlank() ? null : normalizedValue;
+    }
+
+    private String removeWhitespace(String value) {
+        if (value == null) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (!Character.isWhitespace(character) && character != '\u00A0') {
+                builder.append(character);
+            }
+        }
+        return builder.toString();
     }
 
     private boolean containsWhitespace(String value) {

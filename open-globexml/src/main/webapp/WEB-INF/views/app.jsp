@@ -49,6 +49,19 @@
         return value.withSecond(0).withNano(0).format(DATE_TIME_LOCAL_FORMATTER);
     }
 
+    private String periodDisplay(ReportingPeriod period) {
+        if (period == null || (period.getStartDate() == null && period.getEndDate() == null)) {
+            return "";
+        }
+        if (period.getStartDate() != null && period.getEndDate() != null) {
+            return period.getStartDate() + " au " + period.getEndDate();
+        }
+        if (period.getStartDate() != null) {
+            return "A partir du " + period.getStartDate();
+        }
+        return "Jusqu'au " + period.getEndDate();
+    }
+
     private String commaSeparated(List<String> values) {
         if (values == null || values.isEmpty()) {
             return "";
@@ -153,6 +166,26 @@
     if (commonCountryCodes == null) {
         commonCountryCodes = Collections.emptyList();
     }
+    List<ReferenceOption> commonCurrencyCodes =
+            (List<ReferenceOption>) request.getAttribute("commonCurrencyCodes");
+    if (commonCurrencyCodes == null) {
+        commonCurrencyCodes = Collections.emptyList();
+    }
+    List<ReferenceOption> docTypeIndicOptions =
+            (List<ReferenceOption>) request.getAttribute("docTypeIndicOptions");
+    if (docTypeIndicOptions == null) {
+        docTypeIndicOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> filingEntityRoleOptions =
+            (List<ReferenceOption>) request.getAttribute("filingEntityRoleOptions");
+    if (filingEntityRoleOptions == null) {
+        filingEntityRoleOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> tinTypeOptions =
+            (List<ReferenceOption>) request.getAttribute("tinTypeOptions");
+    if (tinTypeOptions == null) {
+        tinTypeOptions = Collections.emptyList();
+    }
     String suggestedMessageRefId = (String) request.getAttribute("suggestedMessageRefId");
     boolean canSuggestMessageRefId = Boolean.TRUE.equals(request.getAttribute("canSuggestMessageRefId"));
     String messageRefIdExplanation = (String) request.getAttribute("messageRefIdExplanation");
@@ -160,11 +193,30 @@
     String messageRefIdExample = (String) request.getAttribute("messageRefIdExample");
     boolean isFrenchFiling = Boolean.TRUE.equals(request.getAttribute("isFrenchFiling"));
     Map<String, String> messageSpecHelp = (Map<String, String>) request.getAttribute("messageSpecHelp");
-    FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
-    FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
-    AccountingInfo accountingInfo = filingInfo != null ? filingInfo.getAccountingInfo() : null;
-    ReportingPeriod filingPeriod = filingInfo != null ? filingInfo.getPeriod() : null;
-    DocSpec filingDocSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
+    FilingInfo filingInfo = (FilingInfo) request.getAttribute("filingInfo");
+    if (filingInfo == null && draft != null) {
+        filingInfo = draft.getFilingInfo();
+    }
+    FilingEntity filingEntity = (FilingEntity) request.getAttribute("filingEntity");
+    if (filingEntity == null && filingInfo != null) {
+        filingEntity = filingInfo.getFilingEntity();
+    }
+    AccountingInfo accountingInfo = (AccountingInfo) request.getAttribute("accountingInfo");
+    if (accountingInfo == null && filingInfo != null) {
+        accountingInfo = filingInfo.getAccountingInfo();
+    }
+    ReportingPeriod filingPeriod = (ReportingPeriod) request.getAttribute("filingPeriod");
+    if (filingPeriod == null && filingInfo != null) {
+        filingPeriod = filingInfo.getPeriod();
+    }
+    DocSpec filingDocSpec = (DocSpec) request.getAttribute("filingDocSpec");
+    if (filingDocSpec == null && filingInfo != null) {
+        filingDocSpec = filingInfo.getDocSpec();
+    }
+    String suggestedFilingDocRefId = (String) request.getAttribute("suggestedFilingDocRefId");
+    boolean canSuggestFilingDocRefId = Boolean.TRUE.equals(request.getAttribute("canSuggestFilingDocRefId"));
+    String filingDocRefIdExplanation = (String) request.getAttribute("filingDocRefIdExplanation");
+    Map<String, String> filingInfoHelp = (Map<String, String>) request.getAttribute("filingInfoHelp");
     GeneralSection generalSection = draft != null ? draft.getGeneralSection() : null;
     DocSpec generalDocSpec = generalSection != null ? generalSection.getDocSpec() : null;
 
@@ -1011,6 +1063,16 @@
                         </div>
                     </aside>
                 <% } else if (currentStep == GlobeWorkflowStep.FILING_INFO) { %>
+                    <%
+                        String filingEntityName = filingEntity != null ? filingEntity.getName() : null;
+                        String filingEntityTin = filingEntity != null ? filingEntity.getTin() : null;
+                        String filingTinIssuedBy = filingEntity != null ? filingEntity.getTinIssuedBy() : null;
+                        String filingTinType = filingEntity != null ? filingEntity.getTinType() : null;
+                        String filingResidenceCountry = filingEntity != null ? filingEntity.getResidenceCountryCode() : null;
+                        String filingRole = filingEntity != null ? filingEntity.getRole() : null;
+                        String filingCurrency = accountingInfo != null ? accountingInfo.getCurrencyCode() : null;
+                        String filingDocTypeIndic = filingDocSpec != null ? filingDocSpec.getDocTypeIndic() : null;
+                    %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Entite declarante</strong><span>Nom, TIN, pays de residence et references documentaires.</span></div>
                         <div class="field-item"><strong>Role</strong><span>Statut de l'entite dans le depot de la declaration.</span></div>
@@ -1019,80 +1081,210 @@
                         <div class="field-item"><strong>Norme comptable</strong><span>Referentiel et type d'etats financiers consolides.</span></div>
                         <div class="field-item"><strong>Devise</strong><span>Monnaie de presentation attendue pour les montants.</span></div>
                     </div>
+                    <form id="filing-france-defaults-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="apply-filing-france-defaults">
+                        <input type="hidden" name="step" value="filing-info">
+                    </form>
+                    <form id="filing-doc-ref-suggestion-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="apply-filing-doc-ref-suggestion">
+                        <input type="hidden" name="step" value="filing-info">
+                    </form>
                     <form class="block-form" action="<%= html(appAction) %>" method="post">
                         <input type="hidden" name="action" value="save-step">
                         <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
                         <h3>Saisie du bloc FilingInfo</h3>
                         <div class="form-grid">
+                            <div class="form-section-title">A. Entit&eacute; d&eacute;clarante</div>
                             <div class="form-field form-field-full">
-                                <label for="filing-entity-name">Nom de l'entit&eacute; d&eacute;clarante</label>
-                                <input id="filing-entity-name" name="filingInfo.filingEntity.name" type="text" value="<%= html(filingEntity != null ? filingEntity.getName() : null) %>">
+                                <label for="filing-entity-name">Nom de l'entit&eacute; d&eacute;clarante <span class="required-marker">*</span></label>
+                                <input id="filing-entity-name" name="filingInfo.filingEntity.name" type="text" value="<%= html(filingEntityName) %>">
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "FilingCE Name")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="filing-entity-tin">TIN</label>
-                                <input id="filing-entity-tin" name="filingInfo.filingEntity.tin" type="text" value="<%= html(filingEntity != null ? filingEntity.getTin() : null) %>">
+                                <label for="filing-entity-tin">TIN / SIREN <span class="required-marker">*</span></label>
+                                <input id="filing-entity-tin" name="filingInfo.filingEntity.tin" type="text" value="<%= html(filingEntityTin) %>">
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "TIN")) %></span>
                             </div>
                             <div class="form-field">
                                 <label for="filing-entity-tin-issued-by">TIN issuedBy</label>
-                                <input id="filing-entity-tin-issued-by" name="filingInfo.filingEntity.tinIssuedBy" type="text" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getTinIssuedBy() : null) %>">
+                                <select id="filing-entity-tin-issued-by" name="filingInfo.filingEntity.tinIssuedBy">
+                                    <option value="" <%= filingTinIssuedBy == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (filingTinIssuedBy != null && !containsOption(commonCountryCodes, filingTinIssuedBy)) { %>
+                                        <option value="<%= html(filingTinIssuedBy) %>" selected><%= html(filingTinIssuedBy) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : commonCountryCodes) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingTinIssuedBy, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "TIN issuedBy")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="filing-entity-tin-type">TIN Type</label>
-                                <input id="filing-entity-tin-type" name="filingInfo.filingEntity.tinType" type="text" value="<%= html(filingEntity != null ? filingEntity.getTinType() : null) %>">
+                                <label for="filing-entity-tin-issued-by-free">TIN issuedBy libre</label>
+                                <input id="filing-entity-tin-issued-by-free" name="filingInfo.filingEntity.tinIssuedByFree" type="text" maxlength="2" value="">
+                                <span class="field-help">A utiliser si le pays attendu n'apparait pas dans la liste.</span>
                             </div>
                             <div class="form-field">
-                                <label for="filing-entity-residence-country">Pays de r&eacute;sidence</label>
-                                <input id="filing-entity-residence-country" name="filingInfo.filingEntity.residenceCountryCode" type="text" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getResidenceCountryCode() : null) %>">
+                                <label for="filing-entity-tin-type">TypeOfTIN</label>
+                                <select id="filing-entity-tin-type" name="filingInfo.filingEntity.tinType">
+                                    <option value="" <%= filingTinType == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (filingTinType != null && !containsOption(tinTypeOptions, filingTinType)) { %>
+                                        <option value="<%= html(filingTinType) %>" selected><%= html(filingTinType) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : tinTypeOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingTinType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "TypeOfTIN")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="filing-entity-role">R&ocirc;le</label>
-                                <input id="filing-entity-role" name="filingInfo.filingEntity.role" type="text" value="<%= html(filingEntity != null ? filingEntity.getRole() : null) %>">
+                                <label for="filing-entity-residence-country">Pays de r&eacute;sidence <span class="required-marker">*</span></label>
+                                <select id="filing-entity-residence-country" name="filingInfo.filingEntity.residenceCountryCode">
+                                    <option value="" <%= filingResidenceCountry == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (filingResidenceCountry != null && !containsOption(commonCountryCodes, filingResidenceCountry)) { %>
+                                        <option value="<%= html(filingResidenceCountry) %>" selected><%= html(filingResidenceCountry) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : commonCountryCodes) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingResidenceCountry, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "ResCountryCode")) %></span>
                             </div>
                             <div class="form-field">
-                                <label for="filing-mne-group-name">Nom du groupe</label>
+                                <label for="filing-entity-residence-country-free">Pays de r&eacute;sidence libre</label>
+                                <input id="filing-entity-residence-country-free" name="filingInfo.filingEntity.residenceCountryCodeFree" type="text" maxlength="2" value="">
+                                <span class="field-help">A utiliser si le pays attendu n'apparait pas dans la liste.</span>
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-entity-role">R&ocirc;le <span class="required-marker">*</span></label>
+                                <select id="filing-entity-role" name="filingInfo.filingEntity.role">
+                                    <option value="" <%= filingRole == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (filingRole != null && !containsOption(filingEntityRoleOptions, filingRole)) { %>
+                                        <option value="<%= html(filingRole) %>" selected><%= html(filingRole) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : filingEntityRoleOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingRole, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "Role")) %></span>
+                            </div>
+                            <div class="message-ref-guidance form-field-full">
+                                <p><strong>Aide SIREN / TIN fran&ccedil;ais</strong></p>
+                                <p>Pour une entit&eacute; fran&ccedil;aise disposant d'un SIREN, le TIN doit contenir ce SIREN, <code>TIN issuedBy</code> doit valoir <code>FR</code> et <code>TypeOfTIN</code> doit valoir <code>GIR3001</code>.</p>
+                                <div class="inline-actions">
+                                    <button class="button button-secondary" type="submit" form="filing-france-defaults-form">Appliquer les valeurs France</button>
+                                </div>
+                            </div>
+                            <div class="form-section-title">B. Groupe</div>
+                            <div class="form-field form-field-full">
+                                <label for="filing-mne-group-name">Nom du groupe MNE <span class="required-marker">*</span></label>
                                 <input id="filing-mne-group-name" name="filingInfo.mneGroupName" type="text" value="<%= html(filingInfo != null ? filingInfo.getMneGroupName() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-period-start">D&eacute;but p&eacute;riode</label>
-                                <input id="filing-period-start" name="filingInfo.period.startDate" type="date" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getStartDate() : null)) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-period-end">Fin p&eacute;riode</label>
-                                <input id="filing-period-end" name="filingInfo.period.endDate" type="date" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getEndDate() : null)) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-cfs-type">Type d'&eacute;tats financiers consolid&eacute;s</label>
-                                <input id="filing-cfs-type" name="filingInfo.accountingInfo.consolidatedFinancialStatementType" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getConsolidatedFinancialStatementType() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-accounting-standard">Norme comptable</label>
-                                <input id="filing-accounting-standard" name="filingInfo.accountingInfo.financialAccountingStandard" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-currency">Devise</label>
-                                <input id="filing-currency" name="filingInfo.accountingInfo.currencyCode" type="text" maxlength="3" value="<%= html(accountingInfo != null ? accountingInfo.getCurrencyCode() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-doc-type-indic">DocTypeIndic</label>
-                                <input id="filing-doc-type-indic" name="filingInfo.docSpec.docTypeIndic" type="text" value="<%= html(filingDocSpec != null ? filingDocSpec.getDocTypeIndic() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-doc-ref-id">DocRefId</label>
-                                <input id="filing-doc-ref-id" name="filingInfo.docSpec.docRefId" type="text" value="<%= html(filingDocSpec != null ? filingDocSpec.getDocRefId() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="filing-corr-doc-ref-id">CorrDocRefId</label>
-                                <input id="filing-corr-doc-ref-id" name="filingInfo.docSpec.corrDocRefId" type="text" value="<%= html(filingDocSpec != null ? filingDocSpec.getCorrDocRefId() : null) %>">
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "NameMNE")) %></span>
                             </div>
                             <div class="form-field form-field-full">
                                 <label for="filing-additional-info">AdditionalInfo</label>
                                 <textarea id="filing-additional-info" name="filingInfo.additionalInfo"><%= html(filingInfo != null ? filingInfo.getAdditionalInfo() : null) %></textarea>
+                                <span class="field-help">Informations complementaires utiles a la comprehension du bloc FilingInfo.</span>
+                            </div>
+                            <div class="form-section-title">C. P&eacute;riode fiscale</div>
+                            <div class="form-field">
+                                <label for="filing-period-start">Date de d&eacute;but <span class="required-marker">*</span></label>
+                                <input id="filing-period-start" name="filingInfo.period.startDate" type="date" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getStartDate() : null)) %>">
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "Period Start/End")) %></span>
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-period-end">Date de fin <span class="required-marker">*</span></label>
+                                <input id="filing-period-end" name="filingInfo.period.endDate" type="date" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getEndDate() : null)) %>">
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "Period Start/End")) %></span>
+                            </div>
+                            <div class="message-ref-guidance form-field-full">
+                                <p>Le ReportingPeriod du MessageSpec doit correspondre &agrave; la p&eacute;riode d&eacute;clarative. Pensez &agrave; v&eacute;rifier l'&eacute;tape MessageSpec apr&egrave;s avoir renseign&eacute; la date de fin d'exercice.</p>
+                            </div>
+                            <div class="form-section-title">D. Informations comptables</div>
+                            <div class="form-field">
+                                <label for="filing-cfs-type">Type d'&eacute;tats financiers consolid&eacute;s <span class="required-marker">*</span></label>
+                                <input id="filing-cfs-type" name="filingInfo.accountingInfo.consolidatedFinancialStatementType" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getConsolidatedFinancialStatementType() : null) %>">
+                                <span class="field-help">Type d'&eacute;tats financiers consolid&eacute;s utilis&eacute; pour la d&eacute;claration.</span>
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-accounting-standard">Norme comptable <span class="required-marker">*</span></label>
+                                <input id="filing-accounting-standard" name="filingInfo.accountingInfo.financialAccountingStandard" type="text" value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>">
+                                <span class="field-help">R&eacute;f&eacute;rentiel comptable retenu pour les montants.</span>
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-currency">Devise <span class="required-marker">*</span></label>
+                                <select id="filing-currency" name="filingInfo.accountingInfo.currencyCode">
+                                    <option value="" <%= filingCurrency == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (filingCurrency != null && !containsOption(commonCurrencyCodes, filingCurrency)) { %>
+                                        <option value="<%= html(filingCurrency) %>" selected><%= html(filingCurrency) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : commonCurrencyCodes) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingCurrency, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "Accounting Currency")) %></span>
+                            </div>
+                            <div class="form-field">
+                                <label for="filing-currency-free">Devise libre</label>
+                                <input id="filing-currency-free" name="filingInfo.accountingInfo.currencyCodeFree" type="text" maxlength="3" value="">
+                                <span class="field-help">A utiliser si la devise attendue n'apparait pas dans la liste.</span>
+                            </div>
+                            <div class="form-section-title">E. R&eacute;f&eacute;rences documentaires FilingInfo</div>
+                            <div class="form-field">
+                                <label for="filing-doc-type-indic">DocTypeIndic <span class="required-marker">*</span></label>
+                                <select id="filing-doc-type-indic" name="filingInfo.docSpec.docTypeIndic">
+                                    <option value="" <%= filingDocTypeIndic == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (filingDocTypeIndic != null && !containsOption(docTypeIndicOptions, filingDocTypeIndic)) { %>
+                                        <option value="<%= html(filingDocTypeIndic) %>" selected><%= html(filingDocTypeIndic) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : docTypeIndicOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingDocTypeIndic, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <span class="field-help">OECD1 correspond aux nouvelles donn&eacute;es.</span>
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="filing-doc-ref-id">DocRefId <span class="required-marker">*</span></label>
+                                <input id="filing-doc-ref-id" name="filingInfo.docSpec.docRefId" type="text" maxlength="200" value="<%= html(filingDocSpec != null ? filingDocSpec.getDocRefId() : null) %>">
+                                <div class="message-ref-guidance">
+                                    <p><strong>Format attendu pour un d&eacute;p&ocirc;t France :</strong> FRYYYYSIRENX.</p>
+                                    <p><%= html(filingDocRefIdExplanation) %></p>
+                                    <% if (suggestedFilingDocRefId != null && !suggestedFilingDocRefId.isBlank()) { %>
+                                        <p><strong>Suggestion :</strong> <span class="suggestion-value"><%= html(suggestedFilingDocRefId) %></span></p>
+                                    <% } %>
+                                    <p>La suggestion utilise ReportingPeriod si disponible, sinon la date de fin de p&eacute;riode du bloc FilingInfo.</p>
+                                </div>
+                                <div class="suggestion-box">
+                                    <span class="suggestion-text">
+                                        <%= canSuggestFilingDocRefId ? "La reference suggeree peut etre appliquee ou modifiee manuellement." : html(filingDocRefIdExplanation) %>
+                                    </span>
+                                    <button class="button button-secondary" type="submit" form="filing-doc-ref-suggestion-form" <%= canSuggestFilingDocRefId ? "" : "disabled" %>>Utiliser DocRefId sugg&eacute;r&eacute;</button>
+                                </div>
+                                <span class="field-help"><%= html(helpText(filingInfoHelp, "DocRefId")) %></span>
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="filing-corr-doc-ref-id">CorrDocRefId</label>
+                                <input id="filing-corr-doc-ref-id" name="filingInfo.docSpec.corrDocRefId" type="text" maxlength="200" value="<%= html(filingDocSpec != null ? filingDocSpec.getCorrDocRefId() : null) %>">
+                                <span class="field-help">A renseigner uniquement en cas de correction ou suppression d'un document deja transmis.</span>
                             </div>
                         </div>
                         <div class="form-actions">
                             <button class="button button-primary" type="submit">Enregistrer ce bloc</button>
                         </div>
                     </form>
+                    <aside class="diagnostic-panel" aria-labelledby="filing-info-diagnostic-title">
+                        <h3 id="filing-info-diagnostic-title">&Eacute;tat du bloc FilingInfo</h3>
+                        <div class="diagnostic-grid">
+                            <div class="diagnostic-item"><span class="diagnostic-label">Complet</span><span class="diagnostic-value"><%= filingInfo != null && filingInfo.isComplete() ? "oui" : "non" %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Entit&eacute; d&eacute;clarante</span><span class="diagnostic-value"><%= html(displayValue(filingEntityName)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">SIREN / TIN</span><span class="diagnostic-value"><%= html(displayValue(filingEntityTin)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Pays de r&eacute;sidence</span><span class="diagnostic-value"><%= html(displayValue(filingResidenceCountry)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">R&ocirc;le</span><span class="diagnostic-value"><%= html(displayValue(filingRole)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Groupe</span><span class="diagnostic-value"><%= html(displayValue(filingInfo != null ? filingInfo.getMneGroupName() : null)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">P&eacute;riode</span><span class="diagnostic-value"><%= html(displayValue(periodDisplay(filingPeriod))) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">Devise</span><span class="diagnostic-value"><%= html(displayValue(filingCurrency)) %></span></div>
+                            <div class="diagnostic-item"><span class="diagnostic-label">DocRefId</span><span class="diagnostic-value"><%= html(displayValue(filingDocSpec != null ? filingDocSpec.getDocRefId() : null)) %></span></div>
+                        </div>
+                    </aside>
                 <% } else if (currentStep == GlobeWorkflowStep.GENERAL_SECTION) { %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Entite mere ultime</strong><span>Identification de l'UPE et statuts GloBE applicables.</span></div>

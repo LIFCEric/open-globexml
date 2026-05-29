@@ -1,9 +1,15 @@
 package fr.openglobexml.web.controller;
 
+import fr.openglobexml.model.AccountingInfo;
+import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.FilingEntity;
+import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.MessageSpec;
+import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.service.GlobeApplicationService;
 import fr.openglobexml.service.draft.GlobeReturnDraftService;
+import fr.openglobexml.service.filing.FilingInfoDefaultsService;
 import fr.openglobexml.service.form.BindingResult;
 import fr.openglobexml.service.form.FormBindingService;
 import fr.openglobexml.service.message.MessageSpecDefaultsService;
@@ -41,6 +47,7 @@ public class ApplicationController extends HttpServlet {
     private final GlobeReturnValidationService validationService;
     private final FormBindingService formBindingService;
     private final MessageSpecDefaultsService messageSpecDefaultsService;
+    private final FilingInfoDefaultsService filingInfoDefaultsService;
     private final DraftSessionManager sessionManager;
 
     public ApplicationController() {
@@ -50,6 +57,7 @@ public class ApplicationController extends HttpServlet {
         this.validationService = new GlobeReturnValidationService();
         this.formBindingService = new FormBindingService();
         this.messageSpecDefaultsService = new MessageSpecDefaultsService();
+        this.filingInfoDefaultsService = new FilingInfoDefaultsService();
         this.sessionManager = new DraftSessionManager();
     }
 
@@ -60,7 +68,7 @@ public class ApplicationController extends HttpServlet {
         GlobeWorkflowStep currentStep = resolveRequestedStep(request, draft);
 
         Map<String, Object> model = applicationService.buildFormModel(draft, currentStep);
-        if (currentStep == GlobeWorkflowStep.MESSAGE_SPEC) {
+        if (currentStep == GlobeWorkflowStep.MESSAGE_SPEC || currentStep == GlobeWorkflowStep.FILING_INFO) {
             sessionManager.setDraft(request, draft);
         }
         applyFlashValidationResult(request, model);
@@ -111,6 +119,26 @@ public class ApplicationController extends HttpServlet {
                         "Impossible de g\u00E9n\u00E9rer MessageRefId : renseignez d\u2019abord ReportingPeriod et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.");
             }
             targetStep = GlobeWorkflowStep.MESSAGE_SPEC;
+        } else if (RequestParamUtils.isAction(request, "apply-filing-france-defaults")) {
+            FilingInfo filingInfo = ensureFilingInfo(draft);
+            filingInfoDefaultsService.applyFrenchFilingDefaults(filingInfo);
+            sessionManager.setDraft(request, draft);
+            setFlashMessage(request, "Les valeurs France du bloc FilingInfo ont \u00E9t\u00E9 appliqu\u00E9es.");
+            targetStep = GlobeWorkflowStep.FILING_INFO;
+        } else if (RequestParamUtils.isAction(request, "apply-filing-doc-ref-suggestion")) {
+            FilingInfo filingInfo = ensureFilingInfo(draft);
+            String suggestion = filingInfoDefaultsService.buildSuggestedFilingDocRefId(
+                    draft != null ? draft.getMessageSpec() : null,
+                    filingInfo);
+            if (suggestion != null) {
+                filingInfo.getDocSpec().setDocRefId(suggestion);
+                sessionManager.setDraft(request, draft);
+                setFlashMessage(request, "La r\u00E9f\u00E9rence DocRefId sugg\u00E9r\u00E9e a \u00E9t\u00E9 appliqu\u00E9e.");
+            } else {
+                setFlashMessage(request,
+                        "Impossible de g\u00E9n\u00E9rer DocRefId : renseignez d\u2019abord la p\u00E9riode et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.");
+            }
+            targetStep = GlobeWorkflowStep.FILING_INFO;
         } else if (RequestParamUtils.isAction(request, "save-step")) {
             BindingResult bindingResult = formBindingService.bindStep(request, draft, currentStep);
             sessionManager.setDraft(request, draft);
@@ -179,7 +207,9 @@ public class ApplicationController extends HttpServlet {
 
         return switch (step) {
             case MESSAGE_SPEC -> validationService.validateMessageSpec(draft != null ? draft.getMessageSpec() : null);
-            case FILING_INFO -> validationService.validateFilingInfo(draft != null ? draft.getFilingInfo() : null);
+            case FILING_INFO -> validationService.validateFilingInfo(
+                    draft != null ? draft.getFilingInfo() : null,
+                    draft != null ? draft.getMessageSpec() : null);
             case GENERAL_SECTION -> validationService.validateGeneralSection(
                     draft != null ? draft.getGeneralSection() : null);
             case REVIEW, EXPORT -> validationService.validateDraft(draft);
@@ -192,6 +222,26 @@ public class ApplicationController extends HttpServlet {
             draft.setMessageSpec(new MessageSpec());
         }
         return draft.getMessageSpec();
+    }
+
+    private FilingInfo ensureFilingInfo(GlobeReturn draft) {
+        if (draft.getFilingInfo() == null) {
+            draft.setFilingInfo(new FilingInfo());
+        }
+        FilingInfo filingInfo = draft.getFilingInfo();
+        if (filingInfo.getFilingEntity() == null) {
+            filingInfo.setFilingEntity(new FilingEntity());
+        }
+        if (filingInfo.getAccountingInfo() == null) {
+            filingInfo.setAccountingInfo(new AccountingInfo());
+        }
+        if (filingInfo.getPeriod() == null) {
+            filingInfo.setPeriod(new ReportingPeriod());
+        }
+        if (filingInfo.getDocSpec() == null) {
+            filingInfo.setDocSpec(new DocSpec());
+        }
+        return filingInfo;
     }
 
     private void addBindingMessages(ValidationResult validationResult, BindingResult bindingResult) {
