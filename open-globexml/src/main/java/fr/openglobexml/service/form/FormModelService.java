@@ -150,6 +150,10 @@ public class FormModelService {
         model.put("rulesOptions", referenceDataService.getRulesOptions());
         model.put("globeStatusOptions", referenceDataService.getGlobeStatusOptions());
         model.put("ownershipTypeOptions", referenceDataService.getOwnershipTypeOptions());
+        model.put("excludedUpeStatusOptions", referenceDataService.getExcludedUpeStatusOptions());
+        model.put("excludedEntityTypeOptions", referenceDataService.getExcludedEntityTypeOptions());
+        model.put("popeIpeOptions", referenceDataService.getPopeIpeOptions());
+        model.put("preGlobeStatusOptions", referenceDataService.getPreGlobeStatusOptions());
         model.put("tinTypeOptions", referenceDataService.getTinTypeOptions());
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
         return model;

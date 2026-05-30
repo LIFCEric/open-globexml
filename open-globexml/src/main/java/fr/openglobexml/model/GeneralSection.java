@@ -58,9 +58,6 @@ public class GeneralSection {
     )
     private List<ExcludedEntity> excludedEntities;
 
-    // TODO verify exact XSD mapping: OwnershipChange is nested below CE in CorporateStructureType.
-    private List<OwnershipChange> ownershipChanges;
-
     @XsdElementMapping(
             name = "UnreportChangeCorpStr",
             namespace = "urn:oecd:ties:globe:v2",
@@ -83,7 +80,6 @@ public class GeneralSection {
         this.ultimateParentEntities = new ArrayList<>();
         this.constituentEntities = new ArrayList<>();
         this.excludedEntities = new ArrayList<>();
-        this.ownershipChanges = new ArrayList<>();
         this.additionalDataPoints = new ArrayList<>();
     }
 
@@ -94,7 +90,6 @@ public class GeneralSection {
                 && ultimateParentEntities.stream().allMatch(entity -> entity != null && entity.isComplete())
                 && constituentEntities.stream().allMatch(entity -> entity != null && entity.isComplete())
                 && excludedEntities.stream().allMatch(entity -> entity != null && entity.isComplete())
-                && ownershipChanges.stream().allMatch(change -> change != null && change.isComplete())
                 && additionalDataPoints.stream().allMatch(point -> point != null && point.isComplete());
     }
 
@@ -142,14 +137,6 @@ public class GeneralSection {
 
     public void setExcludedEntities(List<ExcludedEntity> excludedEntities) {
         this.excludedEntities = excludedEntities != null ? excludedEntities : new ArrayList<>();
-    }
-
-    public List<OwnershipChange> getOwnershipChanges() {
-        return ownershipChanges;
-    }
-
-    public void setOwnershipChanges(List<OwnershipChange> ownershipChanges) {
-        this.ownershipChanges = ownershipChanges != null ? ownershipChanges : new ArrayList<>();
     }
 
     public Boolean getUnreportedChangesInCorporateStructure() {

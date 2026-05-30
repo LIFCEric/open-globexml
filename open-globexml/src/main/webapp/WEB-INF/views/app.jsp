@@ -1,17 +1,29 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="fr.openglobexml.model.AccountingInfo" %>
+<%@ page import="fr.openglobexml.model.ConstituentEntity" %>
 <%@ page import="fr.openglobexml.model.DocSpec" %>
+<%@ page import="fr.openglobexml.model.EntityIdentification" %>
+<%@ page import="fr.openglobexml.model.ExcludedEntity" %>
 <%@ page import="fr.openglobexml.model.FilingEntity" %>
 <%@ page import="fr.openglobexml.model.FilingInfo" %>
 <%@ page import="fr.openglobexml.model.GeneralSection" %>
 <%@ page import="fr.openglobexml.model.GlobeReturn" %>
 <%@ page import="fr.openglobexml.model.MessageSpec" %>
+<%@ page import="fr.openglobexml.model.Ownership" %>
+<%@ page import="fr.openglobexml.model.OwnershipChange" %>
+<%@ page import="fr.openglobexml.model.PreOwnership" %>
+<%@ page import="fr.openglobexml.model.Qiir" %>
+<%@ page import="fr.openglobexml.model.QiirException" %>
+<%@ page import="fr.openglobexml.model.Qutpr" %>
 <%@ page import="fr.openglobexml.model.ReportingPeriod" %>
+<%@ page import="fr.openglobexml.model.Tin" %>
+<%@ page import="fr.openglobexml.model.Upe" %>
 <%@ page import="fr.openglobexml.service.reference.ReferenceOption" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationMessage" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationResult" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationSeverity" %>
 <%@ page import="fr.openglobexml.service.workflow.GlobeWorkflowStep" %>
+<%@ page import="java.math.BigDecimal" %>
 <%@ page import="java.time.LocalDate" %>
 <%@ page import="java.time.LocalDateTime" %>
 <%@ page import="java.time.format.DateTimeFormatter" %>
@@ -91,6 +103,39 @@
             return "";
         }
         return currentValue.equals(optionValue) ? "selected" : "";
+    }
+
+    private String selected(Boolean currentValue, boolean optionValue) {
+        if (currentValue == null) {
+            return "";
+        }
+        return currentValue.booleanValue() == optionValue ? "selected" : "";
+    }
+
+    private String percentageDisplay(BigDecimal value) {
+        if (value == null) {
+            return "";
+        }
+        return value.multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString();
+    }
+
+    private Tin primaryTin(EntityIdentification identification) {
+        if (identification == null || identification.getTins() == null || identification.getTins().isEmpty()) {
+            return null;
+        }
+        return identification.getTins().get(0);
+    }
+
+    private String tinValue(Tin tin) {
+        return tin != null ? tin.getValue() : null;
+    }
+
+    private String tinIssuedBy(Tin tin) {
+        return tin != null ? tin.getIssuedBy() : null;
+    }
+
+    private String tinType(Tin tin) {
+        return tin != null ? tin.getTypeOfTin() : null;
     }
 
     private String helpText(Map<String, String> help, String key) {
@@ -224,6 +269,37 @@
     Map<String, String> filingInfoHelp = (Map<String, String>) request.getAttribute("filingInfoHelp");
     GeneralSection generalSection = draft != null ? draft.getGeneralSection() : null;
     DocSpec generalDocSpec = generalSection != null ? generalSection.getDocSpec() : null;
+    List<ReferenceOption> rulesOptions = (List<ReferenceOption>) request.getAttribute("rulesOptions");
+    if (rulesOptions == null) {
+        rulesOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> globeStatusOptions = (List<ReferenceOption>) request.getAttribute("globeStatusOptions");
+    if (globeStatusOptions == null) {
+        globeStatusOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> ownershipTypeOptions = (List<ReferenceOption>) request.getAttribute("ownershipTypeOptions");
+    if (ownershipTypeOptions == null) {
+        ownershipTypeOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> excludedUpeStatusOptions =
+            (List<ReferenceOption>) request.getAttribute("excludedUpeStatusOptions");
+    if (excludedUpeStatusOptions == null) {
+        excludedUpeStatusOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> excludedEntityTypeOptions =
+            (List<ReferenceOption>) request.getAttribute("excludedEntityTypeOptions");
+    if (excludedEntityTypeOptions == null) {
+        excludedEntityTypeOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> popeIpeOptions = (List<ReferenceOption>) request.getAttribute("popeIpeOptions");
+    if (popeIpeOptions == null) {
+        popeIpeOptions = Collections.emptyList();
+    }
+    List<ReferenceOption> preGlobeStatusOptions =
+            (List<ReferenceOption>) request.getAttribute("preGlobeStatusOptions");
+    if (preGlobeStatusOptions == null) {
+        preGlobeStatusOptions = Collections.emptyList();
+    }
 
     int summaryCount = draft != null && draft.getSummaries() != null ? draft.getSummaries().size() : 0;
     int jurisdictionCount = draft != null && draft.getJurisdictionSections() != null
@@ -637,6 +713,86 @@
             border-top: 0;
         }
 
+        .repeater-section {
+            display: grid;
+            grid-column: 1 / -1;
+            gap: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--color-line);
+        }
+
+        .repeater-header {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .repeater-header h4,
+        .entity-card h4,
+        .nested-card h5 {
+            margin: 0;
+            font-size: 0.96rem;
+        }
+
+        .entity-card,
+        .nested-card {
+            display: grid;
+            gap: 12px;
+            padding: 14px;
+            border: 1px solid var(--color-line);
+            border-radius: 8px;
+            background: #fbfcff;
+        }
+
+        .nested-card {
+            background: #ffffff;
+        }
+
+        .mini-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .chip {
+            display: inline-flex;
+            min-height: 28px;
+            align-items: center;
+            padding: 0 10px;
+            border: 1px solid #cfe5dc;
+            border-radius: 999px;
+            color: #17644f;
+            background: #f2fbf7;
+            font-size: 0.82rem;
+            font-weight: 800;
+        }
+
+        .inline-note,
+        .empty-state-inline {
+            padding: 10px 12px;
+            border: 1px solid var(--color-line);
+            border-radius: 8px;
+            color: var(--color-muted);
+            background: #ffffff;
+            font-size: 0.86rem;
+            line-height: 1.45;
+        }
+
         .message-ref-guidance,
         .suggestion-box,
         .diagnostic-panel {
@@ -842,6 +998,7 @@
 
             .field-grid,
             .form-grid,
+            .mini-grid,
             .diagnostic-grid,
             .draft-stats {
                 grid-template-columns: 1fr;
@@ -1300,6 +1457,20 @@
                         </div>
                     </aside>
                 <% } else if (currentStep == GlobeWorkflowStep.GENERAL_SECTION) { %>
+                    <%
+                        List<String> generalRecipients = generalSection != null
+                                ? generalSection.getRecipientJurisdictionCodes()
+                                : Collections.emptyList();
+                        List<Upe> upes = generalSection != null
+                                ? generalSection.getUltimateParentEntities()
+                                : Collections.emptyList();
+                        List<ConstituentEntity> constituentEntities = generalSection != null
+                                ? generalSection.getConstituentEntities()
+                                : Collections.emptyList();
+                        List<ExcludedEntity> excludedEntities = generalSection != null
+                                ? generalSection.getExcludedEntities()
+                                : Collections.emptyList();
+                    %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Entite mere ultime</strong><span>Identification de l'UPE et statuts GloBE applicables.</span></div>
                         <div class="field-item"><strong>Entites constitutives</strong><span>Liste des entites du groupe et leurs liens de detention.</span></div>
@@ -1307,28 +1478,557 @@
                         <div class="field-item"><strong>Changements de structure</strong><span>Evenements de detention ou de structure depuis l'exercice precedent.</span></div>
                     </div>
                     <form class="block-form" action="<%= html(appAction) %>" method="post">
-                        <input type="hidden" name="action" value="save-step">
                         <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
-                        <h3>Saisie minimale du bloc GeneralSection</h3>
+                        <h3>Informations generales / Perimetre du groupe</h3>
+                        <datalist id="general-country-code-options">
+                            <% for (ReferenceOption option : commonCountryCodes) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-rules-options">
+                            <% for (ReferenceOption option : rulesOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-globe-status-options">
+                            <% for (ReferenceOption option : globeStatusOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-pre-globe-status-options">
+                            <% for (ReferenceOption option : preGlobeStatusOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
                         <div class="form-grid">
+                            <div class="form-section-title">References documentaires GeneralSection</div>
                             <div class="form-field">
-                                <label for="general-doc-type-indic">DocTypeIndic</label>
-                                <input id="general-doc-type-indic" name="generalSection.docSpec.docTypeIndic" type="text" value="<%= html(generalDocSpec != null ? generalDocSpec.getDocTypeIndic() : null) %>">
+                                <label for="general-doc-type-indic">DocTypeIndic <span class="required-marker">*</span></label>
+                                <%
+                                    String generalDocTypeIndic = generalDocSpec != null ? generalDocSpec.getDocTypeIndic() : null;
+                                %>
+                                <select id="general-doc-type-indic" name="generalSection.docSpec.docTypeIndic">
+                                    <option value="" <%= generalDocTypeIndic == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                    <% if (generalDocTypeIndic != null && !containsOption(docTypeIndicOptions, generalDocTypeIndic)) { %>
+                                        <option value="<%= html(generalDocTypeIndic) %>" selected><%= html(generalDocTypeIndic) %> - Valeur actuelle</option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : docTypeIndicOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(generalDocTypeIndic, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
                             </div>
                             <div class="form-field">
-                                <label for="general-doc-ref-id">DocRefId</label>
-                                <input id="general-doc-ref-id" name="generalSection.docSpec.docRefId" type="text" value="<%= html(generalDocSpec != null ? generalDocSpec.getDocRefId() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="general-corr-doc-ref-id">CorrDocRefId</label>
-                                <input id="general-corr-doc-ref-id" name="generalSection.docSpec.corrDocRefId" type="text" value="<%= html(generalDocSpec != null ? generalDocSpec.getCorrDocRefId() : null) %>">
-                            </div>
-                            <div class="form-field">
-                                <label for="general-recipient-jurisdictions">RecJurCode</label>
-                                <input id="general-recipient-jurisdictions" name="recipientJurisdictionCodes" type="text" value="<%= html(commaSeparated(generalSection != null ? generalSection.getRecipientJurisdictionCodes() : null)) %>">
+                                <label for="general-doc-ref-id">DocRefId <span class="required-marker">*</span></label>
+                                <input id="general-doc-ref-id" name="generalSection.docSpec.docRefId" type="text" maxlength="200" value="<%= html(generalDocSpec != null ? generalDocSpec.getDocRefId() : null) %>">
                             </div>
                             <div class="form-field form-field-full">
-                                <label for="general-unreported-changes">UnreportedChangesInCorporateStructure</label>
+                                <label for="general-corr-doc-ref-id">CorrDocRefId</label>
+                                <input id="general-corr-doc-ref-id" name="generalSection.docSpec.corrDocRefId" type="text" maxlength="200" value="<%= html(generalDocSpec != null ? generalDocSpec.getCorrDocRefId() : null) %>">
+                            </div>
+
+                            <div class="repeater-section">
+                                <div class="repeater-header">
+                                    <h4>Juridictions destinataires du tableau Informations generales / Perimetre du groupe</h4>
+                                </div>
+                                <% if (generalRecipients == null || generalRecipients.isEmpty()) { %>
+                                    <div class="empty-state-inline">Aucune juridiction destinataire n'est encore renseignee.</div>
+                                <% } else { %>
+                                    <div class="chip-row">
+                                        <% for (String recipient : generalRecipients) { %>
+                                            <span class="chip"><%= html(recipient) %></span>
+                                        <% } %>
+                                    </div>
+                                <% } %>
+                                <div class="form-field">
+                                    <label for="general-recipient-jurisdictions">RecJurCode <span class="required-marker">*</span></label>
+                                    <input id="general-recipient-jurisdictions" name="generalSection.recipientJurisdictionCodes" type="text" maxlength="200" value="<%= html(commaSeparated(generalRecipients)) %>" list="general-country-code-options">
+                                    <span class="field-help">Plusieurs juridictions peuvent etre saisies avec des virgules, par exemple FR,DE,IT.</span>
+                                </div>
+                            </div>
+
+                            <div class="repeater-section">
+                                <div class="repeater-header">
+                                    <h4>Entites meres ultimes</h4>
+                                    <button class="button button-secondary" type="submit" name="action" value="add-upe">Ajouter une UPE</button>
+                                </div>
+                                <% if (upes == null || upes.isEmpty()) { %>
+                                    <div class="empty-state-inline">Aucune UPE n'est encore creee.</div>
+                                <% } else { %>
+                                    <% for (int i = 0; i < upes.size(); i++) {
+                                        Upe upe = upes.get(i);
+                                        EntityIdentification upeId = upe != null ? upe.getIdentification() : null;
+                                        Tin upeTin = primaryTin(upeId);
+                                        String upePrefix = "generalSection.ultimateParentEntities[" + i + "]";
+                                    %>
+                                        <div class="entity-card">
+                                            <div class="repeater-header">
+                                                <h4>UPE <%= i + 1 %></h4>
+                                                <button class="button button-danger" type="submit" name="action" value="remove-upe:<%= i %>">Supprimer</button>
+                                            </div>
+                                            <div class="mini-grid">
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-choice">Type UPE</label>
+                                                    <select id="upe-<%= i %>-choice" name="<%= upePrefix %>.excludedEntity">
+                                                        <option value="" <%= upe == null || upe.getExcludedEntity() == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <option value="false" <%= selected(upe != null ? upe.getExcludedEntity() : null, false) %>>OtherUPE</option>
+                                                        <option value="true" <%= selected(upe != null ? upe.getExcludedEntity() : null, true) %>>ExcludedUPE</option>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-excluded-status">ExcludedUPEStatus</label>
+                                                    <%
+                                                        String excludedUpeStatus = upe != null ? upe.getExcludedUpeStatus() : null;
+                                                    %>
+                                                    <select id="upe-<%= i %>-excluded-status" name="<%= upePrefix %>.excludedUpeStatus">
+                                                        <option value="" <%= excludedUpeStatus == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <% if (excludedUpeStatus != null && !containsOption(excludedUpeStatusOptions, excludedUpeStatus)) { %>
+                                                            <option value="<%= html(excludedUpeStatus) %>" selected><%= html(excludedUpeStatus) %> - Valeur actuelle</option>
+                                                        <% } %>
+                                                        <% for (ReferenceOption option : excludedUpeStatusOptions) { %>
+                                                            <option value="<%= html(option.getCode()) %>" <%= selected(excludedUpeStatus, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                        <% } %>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-art1035">Art10.3.5</label>
+                                                    <%
+                                                        String upeArt1035 = upe != null ? upe.getArticle1035JurisdictionCode() : null;
+                                                    %>
+                                                    <select id="upe-<%= i %>-art1035" name="<%= upePrefix %>.article1035JurisdictionCode">
+                                                        <option value="" <%= upeArt1035 == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <% if (upeArt1035 != null && !containsOption(commonCountryCodes, upeArt1035)) { %>
+                                                            <option value="<%= html(upeArt1035) %>" selected><%= html(upeArt1035) %> - Valeur actuelle</option>
+                                                        <% } %>
+                                                        <% for (ReferenceOption option : commonCountryCodes) { %>
+                                                            <option value="<%= html(option.getCode()) %>" <%= selected(upeArt1035, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                        <% } %>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-name">Name <span class="required-marker">*</span></label>
+                                                    <input id="upe-<%= i %>-name" name="<%= upePrefix %>.identification.name" type="text" maxlength="200" value="<%= html(upeId != null ? upeId.getName() : null) %>">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-residence">ResCountryCode</label>
+                                                    <input id="upe-<%= i %>-residence" name="<%= upePrefix %>.identification.residenceCountryCodes" type="text" maxlength="200" value="<%= html(commaSeparated(upeId != null ? upeId.getResidenceCountryCodes() : null)) %>" list="general-country-code-options">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-tin">TIN <span class="required-marker">*</span></label>
+                                                    <input id="upe-<%= i %>-tin" name="<%= upePrefix %>.identification.tins[0].value" type="text" maxlength="200" value="<%= html(tinValue(upeTin)) %>">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-tin-issued-by">TIN issuedBy</label>
+                                                    <select id="upe-<%= i %>-tin-issued-by" name="<%= upePrefix %>.identification.tins[0].issuedBy">
+                                                        <option value="" <%= tinIssuedBy(upeTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <% if (tinIssuedBy(upeTin) != null && !containsOption(commonCountryCodes, tinIssuedBy(upeTin))) { %>
+                                                            <option value="<%= html(tinIssuedBy(upeTin)) %>" selected><%= html(tinIssuedBy(upeTin)) %> - Valeur actuelle</option>
+                                                        <% } %>
+                                                        <% for (ReferenceOption option : commonCountryCodes) { %>
+                                                            <option value="<%= html(option.getCode()) %>" <%= selected(tinIssuedBy(upeTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                        <% } %>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-tin-type">TypeOfTIN</label>
+                                                    <select id="upe-<%= i %>-tin-type" name="<%= upePrefix %>.identification.tins[0].typeOfTin">
+                                                        <option value="" <%= tinType(upeTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <% if (tinType(upeTin) != null && !containsOption(tinTypeOptions, tinType(upeTin))) { %>
+                                                            <option value="<%= html(tinType(upeTin)) %>" selected><%= html(tinType(upeTin)) %> - Valeur actuelle</option>
+                                                        <% } %>
+                                                        <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                            <option value="<%= html(option.getCode()) %>" <%= selected(tinType(upeTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                        <% } %>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-rules">Rules</label>
+                                                    <input id="upe-<%= i %>-rules" name="<%= upePrefix %>.identification.rules" type="text" maxlength="200" value="<%= html(commaSeparated(upeId != null ? upeId.getRules() : null)) %>" list="general-rules-options">
+                                                    <span class="field-help">Codes separes par des virgules.</span>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="upe-<%= i %>-globe-status">GlobeStatus</label>
+                                                    <input id="upe-<%= i %>-globe-status" name="<%= upePrefix %>.identification.globeStatuses" type="text" maxlength="200" value="<%= html(commaSeparated(upeId != null ? upeId.getGlobeStatuses() : null)) %>" list="general-globe-status-options">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <% } %>
+                                <% } %>
+                            </div>
+
+                            <div class="repeater-section">
+                                <div class="repeater-header">
+                                    <h4>Entites constitutives et membres de JV Group</h4>
+                                    <button class="button button-secondary" type="submit" name="action" value="add-ce">Ajouter une CE</button>
+                                </div>
+                                <% if (constituentEntities == null || constituentEntities.isEmpty()) { %>
+                                    <div class="empty-state-inline">Aucune entite constitutive n'est encore creee.</div>
+                                <% } else { %>
+                                    <% for (int i = 0; i < constituentEntities.size(); i++) {
+                                        ConstituentEntity ce = constituentEntities.get(i);
+                                        EntityIdentification ceId = ce != null ? ce.getIdentification() : null;
+                                        Tin ceTin = primaryTin(ceId);
+                                        String cePrefix = "generalSection.constituentEntities[" + i + "]";
+                                        List<Ownership> ownerships = ce != null ? ce.getOwnerships() : Collections.emptyList();
+                                        List<OwnershipChange> changes = ce != null ? ce.getOwnershipChanges() : Collections.emptyList();
+                                        Qiir qiir = ce != null ? ce.getQiir() : null;
+                                        QiirException qiirException = qiir != null ? qiir.getException() : null;
+                                        Tin qiirTin = qiirException != null ? qiirException.getTin() : null;
+                                        Qutpr qutpr = ce != null ? ce.getQutpr() : null;
+                                    %>
+                                        <div class="entity-card">
+                                            <div class="repeater-header">
+                                                <h4>CE <%= i + 1 %></h4>
+                                                <button class="button button-danger" type="submit" name="action" value="remove-ce:<%= i %>">Supprimer</button>
+                                            </div>
+                                            <div class="mini-grid">
+                                                <div class="form-field">
+                                                    <label for="ce-<%= i %>-name">Name <span class="required-marker">*</span></label>
+                                                    <input id="ce-<%= i %>-name" name="<%= cePrefix %>.identification.name" type="text" maxlength="200" value="<%= html(ceId != null ? ceId.getName() : null) %>">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="ce-<%= i %>-residence">ResCountryCode</label>
+                                                    <input id="ce-<%= i %>-residence" name="<%= cePrefix %>.identification.residenceCountryCodes" type="text" maxlength="200" value="<%= html(commaSeparated(ceId != null ? ceId.getResidenceCountryCodes() : null)) %>" list="general-country-code-options">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="ce-<%= i %>-tin">TIN <span class="required-marker">*</span></label>
+                                                    <input id="ce-<%= i %>-tin" name="<%= cePrefix %>.identification.tins[0].value" type="text" maxlength="200" value="<%= html(tinValue(ceTin)) %>">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="ce-<%= i %>-tin-issued-by">TIN issuedBy</label>
+                                                    <select id="ce-<%= i %>-tin-issued-by" name="<%= cePrefix %>.identification.tins[0].issuedBy">
+                                                        <option value="" <%= tinIssuedBy(ceTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <% if (tinIssuedBy(ceTin) != null && !containsOption(commonCountryCodes, tinIssuedBy(ceTin))) { %>
+                                                            <option value="<%= html(tinIssuedBy(ceTin)) %>" selected><%= html(tinIssuedBy(ceTin)) %> - Valeur actuelle</option>
+                                                        <% } %>
+                                                        <% for (ReferenceOption option : commonCountryCodes) { %>
+                                                            <option value="<%= html(option.getCode()) %>" <%= selected(tinIssuedBy(ceTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                        <% } %>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="ce-<%= i %>-tin-type">TypeOfTIN</label>
+                                                    <select id="ce-<%= i %>-tin-type" name="<%= cePrefix %>.identification.tins[0].typeOfTin">
+                                                        <option value="" <%= tinType(ceTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <% if (tinType(ceTin) != null && !containsOption(tinTypeOptions, tinType(ceTin))) { %>
+                                                            <option value="<%= html(tinType(ceTin)) %>" selected><%= html(tinType(ceTin)) %> - Valeur actuelle</option>
+                                                        <% } %>
+                                                        <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                            <option value="<%= html(option.getCode()) %>" <%= selected(tinType(ceTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                        <% } %>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="ce-<%= i %>-rules">Rules</label>
+                                                    <input id="ce-<%= i %>-rules" name="<%= cePrefix %>.identification.rules" type="text" maxlength="200" value="<%= html(commaSeparated(ceId != null ? ceId.getRules() : null)) %>" list="general-rules-options">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="ce-<%= i %>-globe-status">GlobeStatus</label>
+                                                    <input id="ce-<%= i %>-globe-status" name="<%= cePrefix %>.identification.globeStatuses" type="text" maxlength="200" value="<%= html(commaSeparated(ceId != null ? ceId.getGlobeStatuses() : null)) %>" list="general-globe-status-options">
+                                                </div>
+                                            </div>
+
+                                            <div class="nested-card">
+                                                <div class="repeater-header">
+                                                    <h5>Detentions</h5>
+                                                    <button class="button button-secondary" type="submit" name="action" value="add-ownership:<%= i %>">Ajouter une detention</button>
+                                                </div>
+                                                <% if (ownerships == null || ownerships.isEmpty()) { %>
+                                                    <div class="empty-state-inline">Aucune detention n'est encore renseignee pour cette CE.</div>
+                                                <% } else { %>
+                                                    <% for (int j = 0; j < ownerships.size(); j++) {
+                                                        Ownership ownership = ownerships.get(j);
+                                                        Tin ownerTin = ownership != null ? ownership.getOwnerTinDetail() : null;
+                                                        String ownershipPrefix = cePrefix + ".ownerships[" + j + "]";
+                                                        String ownershipType = ownership != null ? ownership.getOwnershipType() : null;
+                                                    %>
+                                                        <div class="nested-card">
+                                                            <div class="repeater-header">
+                                                                <h5>Detention <%= j + 1 %></h5>
+                                                                <button class="button button-danger" type="submit" name="action" value="remove-ownership:<%= i %>:<%= j %>">Supprimer</button>
+                                                            </div>
+                                                            <div class="mini-grid">
+                                                                <div class="form-field">
+                                                                    <label for="ce-<%= i %>-ownership-<%= j %>-type">OwnershipType</label>
+                                                                    <select id="ce-<%= i %>-ownership-<%= j %>-type" name="<%= ownershipPrefix %>.ownershipType">
+                                                                        <option value="" <%= ownershipType == null ? "selected" : "" %>>Non renseigne</option>
+                                                                        <% if (ownershipType != null && !containsOption(ownershipTypeOptions, ownershipType)) { %>
+                                                                            <option value="<%= html(ownershipType) %>" selected><%= html(ownershipType) %> - Valeur actuelle</option>
+                                                                        <% } %>
+                                                                        <% for (ReferenceOption option : ownershipTypeOptions) { %>
+                                                                            <option value="<%= html(option.getCode()) %>" <%= selected(ownershipType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                        <% } %>
+                                                                    </select>
+                                                                </div>
+                                                                <div class="form-field">
+                                                                    <label for="ce-<%= i %>-ownership-<%= j %>-tin">TIN du detenteur</label>
+                                                                    <input id="ce-<%= i %>-ownership-<%= j %>-tin" name="<%= ownershipPrefix %>.ownerTinDetail.value" type="text" maxlength="200" value="<%= html(tinValue(ownerTin)) %>">
+                                                                </div>
+                                                                <div class="form-field">
+                                                                    <label for="ce-<%= i %>-ownership-<%= j %>-issued-by">issuedBy</label>
+                                                                    <select id="ce-<%= i %>-ownership-<%= j %>-issued-by" name="<%= ownershipPrefix %>.ownerTinDetail.issuedBy">
+                                                                        <option value="" <%= tinIssuedBy(ownerTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                                        <% for (ReferenceOption option : commonCountryCodes) { %>
+                                                                            <option value="<%= html(option.getCode()) %>" <%= selected(tinIssuedBy(ownerTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                        <% } %>
+                                                                    </select>
+                                                                </div>
+                                                                <div class="form-field">
+                                                                    <label for="ce-<%= i %>-ownership-<%= j %>-tin-type">TypeOfTIN</label>
+                                                                    <select id="ce-<%= i %>-ownership-<%= j %>-tin-type" name="<%= ownershipPrefix %>.ownerTinDetail.typeOfTin">
+                                                                        <option value="" <%= tinType(ownerTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                                        <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                            <option value="<%= html(option.getCode()) %>" <%= selected(tinType(ownerTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                        <% } %>
+                                                                    </select>
+                                                                </div>
+                                                                <div class="form-field">
+                                                                    <label for="ce-<%= i %>-ownership-<%= j %>-percentage">OwnershipPercentage</label>
+                                                                    <input id="ce-<%= i %>-ownership-<%= j %>-percentage" name="<%= ownershipPrefix %>.ownershipPercentage" type="number" min="0" max="100" step="0.0001" value="<%= html(percentageDisplay(ownership != null ? ownership.getOwnershipPercentage() : null)) %>">
+                                                                    <span class="field-help">Saisir 50 pour 50 %. Le modele stocke 0,5.</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    <% } %>
+                                                <% } %>
+                                            </div>
+
+                                            <div class="nested-card">
+                                                <div class="repeater-header">
+                                                    <h5>Changements pendant l'exercice</h5>
+                                                    <button class="button button-secondary" type="submit" name="action" value="add-ownership-change:<%= i %>">Ajouter un changement</button>
+                                                </div>
+                                                <div class="inline-note">La situation apres changement correspond a l'identification et aux detentions courantes de la CE ; aucun bloc XML post ownership distinct n'est cree.</div>
+                                                <% if (changes == null || changes.isEmpty()) { %>
+                                                    <div class="empty-state-inline">Aucun changement n'est encore renseigne pour cette CE.</div>
+                                                <% } else { %>
+                                                    <% for (int j = 0; j < changes.size(); j++) {
+                                                        OwnershipChange change = changes.get(j);
+                                                        String changePrefix = cePrefix + ".ownershipChanges[" + j + "]";
+                                                        List<PreOwnership> preOwnerships = change != null ? change.getPreOwnerships() : Collections.emptyList();
+                                                    %>
+                                                        <div class="nested-card">
+                                                            <div class="repeater-header">
+                                                                <h5>Changement <%= j + 1 %></h5>
+                                                                <button class="button button-danger" type="submit" name="action" value="remove-ownership-change:<%= i %>:<%= j %>">Supprimer</button>
+                                                            </div>
+                                                            <div class="mini-grid">
+                                                                <div class="form-field">
+                                                                    <label for="ce-<%= i %>-change-<%= j %>-date">ChangeDate</label>
+                                                                    <input id="ce-<%= i %>-change-<%= j %>-date" name="<%= changePrefix %>.changeDate" type="date" value="<%= html(dateValue(change != null ? change.getChangeDate() : null)) %>">
+                                                                </div>
+                                                                <div class="form-field form-field-full">
+                                                                    <label for="ce-<%= i %>-change-<%= j %>-pre-status">PreGlobeStatus</label>
+                                                                    <input id="ce-<%= i %>-change-<%= j %>-pre-status" name="<%= changePrefix %>.preGlobeStatuses" type="text" maxlength="200" value="<%= html(commaSeparated(change != null ? change.getPreGlobeStatuses() : null)) %>" list="general-pre-globe-status-options">
+                                                                    <span class="field-help">Codes GIR701 a GIR721 separes par des virgules.</span>
+                                                                </div>
+                                                            </div>
+                                                            <div class="repeater-header">
+                                                                <h5>PreOwnership</h5>
+                                                                <button class="button button-secondary" type="submit" name="action" value="add-pre-ownership:<%= i %>:<%= j %>">Ajouter une detention anterieure</button>
+                                                            </div>
+                                                            <% if (preOwnerships == null || preOwnerships.isEmpty()) { %>
+                                                                <div class="empty-state-inline">Aucune detention anterieure n'est renseignee.</div>
+                                                            <% } else { %>
+                                                                <% for (int k = 0; k < preOwnerships.size(); k++) {
+                                                                    PreOwnership preOwnership = preOwnerships.get(k);
+                                                                    Tin preTin = preOwnership != null ? preOwnership.getTin() : null;
+                                                                    String prePrefix = changePrefix + ".preOwnerships[" + k + "]";
+                                                                    String preType = preOwnership != null ? preOwnership.getOwnershipType() : null;
+                                                                %>
+                                                                    <div class="nested-card">
+                                                                        <div class="repeater-header">
+                                                                            <h5>PreOwnership <%= k + 1 %></h5>
+                                                                            <button class="button button-danger" type="submit" name="action" value="remove-pre-ownership:<%= i %>:<%= j %>:<%= k %>">Supprimer</button>
+                                                                        </div>
+                                                                        <div class="mini-grid">
+                                                                            <div class="form-field">
+                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-type">OwnershipType</label>
+                                                                                <select id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-type" name="<%= prePrefix %>.ownershipType">
+                                                                                    <option value="" <%= preType == null ? "selected" : "" %>>Non renseigne</option>
+                                                                                    <% for (ReferenceOption option : ownershipTypeOptions) { %>
+                                                                                        <option value="<%= html(option.getCode()) %>" <%= selected(preType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                                    <% } %>
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="form-field">
+                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin">TIN</label>
+                                                                                <input id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin" name="<%= prePrefix %>.tin.value" type="text" maxlength="200" value="<%= html(tinValue(preTin)) %>">
+                                                                            </div>
+                                                                            <div class="form-field">
+                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-issued-by">issuedBy</label>
+                                                                                <select id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-issued-by" name="<%= prePrefix %>.tin.issuedBy">
+                                                                                    <option value="" <%= tinIssuedBy(preTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                                                    <% for (ReferenceOption option : commonCountryCodes) { %>
+                                                                                        <option value="<%= html(option.getCode()) %>" <%= selected(tinIssuedBy(preTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                                    <% } %>
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="form-field">
+                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin-type">TypeOfTIN</label>
+                                                                                <select id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin-type" name="<%= prePrefix %>.tin.typeOfTin">
+                                                                                    <option value="" <%= tinType(preTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                                                    <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                                        <option value="<%= html(option.getCode()) %>" <%= selected(tinType(preTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                                    <% } %>
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="form-field">
+                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-percentage">PreOwnershipPercentage</label>
+                                                                                <input id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-percentage" name="<%= prePrefix %>.preOwnershipPercentage" type="number" min="0" max="100" step="0.0001" value="<%= html(percentageDisplay(preOwnership != null ? preOwnership.getPreOwnershipPercentage() : null)) %>">
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                <% } %>
+                                                            <% } %>
+                                                        </div>
+                                                    <% } %>
+                                                <% } %>
+                                            </div>
+
+                                            <div class="nested-card">
+                                                <h5>QIIR</h5>
+                                                <div class="inline-note">A completer uniquement pour une CE POPE, IPE ou Parent Entity Art10.3.5.</div>
+                                                <div class="mini-grid">
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qiir-pope-ipe">POPE-IPE</label>
+                                                        <%
+                                                            String popeIpe = qiir != null ? qiir.getPopeIpe() : null;
+                                                        %>
+                                                        <select id="ce-<%= i %>-qiir-pope-ipe" name="<%= cePrefix %>.qiir.popeIpe">
+                                                            <option value="" <%= popeIpe == null ? "selected" : "" %>>Non renseigne</option>
+                                                            <% for (ReferenceOption option : popeIpeOptions) { %>
+                                                                <option value="<%= html(option.getCode()) %>" <%= selected(popeIpe, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                            <% } %>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qiir-exception-rule">ExceptionRule</label>
+                                                        <%
+                                                            String exceptionRule = qiirException != null ? qiirException.getExceptionRule() : null;
+                                                        %>
+                                                        <select id="ce-<%= i %>-qiir-exception-rule" name="<%= cePrefix %>.qiir.exception.exceptionRule">
+                                                            <option value="" <%= exceptionRule == null ? "selected" : "" %>>Aucune exception</option>
+                                                            <option value="<%= QiirException.RULE_ART_2_1_3 %>" <%= selected(exceptionRule, QiirException.RULE_ART_2_1_3) %>>Art2.1.3</option>
+                                                            <option value="<%= QiirException.RULE_ART_2_1_5 %>" <%= selected(exceptionRule, QiirException.RULE_ART_2_1_5) %>>Art2.1.5</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qiir-tin">TIN exception</label>
+                                                        <input id="ce-<%= i %>-qiir-tin" name="<%= cePrefix %>.qiir.exception.tin.value" type="text" maxlength="200" value="<%= html(tinValue(qiirTin)) %>">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qiir-issued-by">TIN issuedBy</label>
+                                                        <select id="ce-<%= i %>-qiir-issued-by" name="<%= cePrefix %>.qiir.exception.tin.issuedBy">
+                                                            <option value="" <%= tinIssuedBy(qiirTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                            <% for (ReferenceOption option : commonCountryCodes) { %>
+                                                                <option value="<%= html(option.getCode()) %>" <%= selected(tinIssuedBy(qiirTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                            <% } %>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qiir-tin-type">TypeOfTIN</label>
+                                                        <select id="ce-<%= i %>-qiir-tin-type" name="<%= cePrefix %>.qiir.exception.tin.typeOfTin">
+                                                            <option value="" <%= tinType(qiirTin) == null ? "selected" : "" %>>Non renseigne</option>
+                                                            <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                <option value="<%= html(option.getCode()) %>" <%= selected(tinType(qiirTin), option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                            <% } %>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="nested-card">
+                                                <h5>QUTPR</h5>
+                                                <% Boolean qutprArt93 = qutpr != null ? qutpr.getArt93() : null; %>
+                                                <% if (Boolean.TRUE.equals(qutprArt93)) { %>
+                                                    <div class="inline-note">Art9.3 est a oui : AggOwnership et UPEOwnership ne sont normalement pas completes.</div>
+                                                <% } %>
+                                                <div class="mini-grid">
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qutpr-art93">Art9.3</label>
+                                                        <select id="ce-<%= i %>-qutpr-art93" name="<%= cePrefix %>.qutpr.art93">
+                                                            <option value="" <%= qutprArt93 == null ? "selected" : "" %>>Non renseigne</option>
+                                                            <option value="true" <%= selected(qutprArt93, true) %>>Oui</option>
+                                                            <option value="false" <%= selected(qutprArt93, false) %>>Non</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qutpr-agg">AggOwnership</label>
+                                                        <input id="ce-<%= i %>-qutpr-agg" name="<%= cePrefix %>.qutpr.aggregateOwnership" type="number" min="0" max="100" step="0.0001" value="<%= html(percentageDisplay(qutpr != null ? qutpr.getAggregateOwnership() : null)) %>">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-qutpr-upe">UPEOwnership</label>
+                                                        <%
+                                                            Boolean upeOwnership = qutpr != null ? qutpr.getUpeOwnership() : null;
+                                                        %>
+                                                        <select id="ce-<%= i %>-qutpr-upe" name="<%= cePrefix %>.qutpr.upeOwnership">
+                                                            <option value="" <%= upeOwnership == null ? "selected" : "" %>>Non renseigne</option>
+                                                            <option value="true" <%= selected(upeOwnership, true) %>>Oui</option>
+                                                            <option value="false" <%= selected(upeOwnership, false) %>>Non</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <% } %>
+                                <% } %>
+                            </div>
+
+                            <div class="repeater-section">
+                                <div class="repeater-header">
+                                    <h4>Entites exclues</h4>
+                                    <button class="button button-secondary" type="submit" name="action" value="add-excluded-entity">Ajouter une entite exclue</button>
+                                </div>
+                                <% if (excludedEntities == null || excludedEntities.isEmpty()) { %>
+                                    <div class="empty-state-inline">Aucune entite exclue n'est encore creee.</div>
+                                <% } else { %>
+                                    <% for (int i = 0; i < excludedEntities.size(); i++) {
+                                        ExcludedEntity excludedEntity = excludedEntities.get(i);
+                                        String excludedPrefix = "generalSection.excludedEntities[" + i + "]";
+                                        String excludedType = excludedEntity != null ? excludedEntity.getType() : null;
+                                    %>
+                                        <div class="entity-card">
+                                            <div class="repeater-header">
+                                                <h4>Entite exclue <%= i + 1 %></h4>
+                                                <button class="button button-danger" type="submit" name="action" value="remove-excluded-entity:<%= i %>">Supprimer</button>
+                                            </div>
+                                            <div class="mini-grid">
+                                                <div class="form-field">
+                                                    <label for="excluded-<%= i %>-name">Name</label>
+                                                    <input id="excluded-<%= i %>-name" name="<%= excludedPrefix %>.name" type="text" maxlength="200" value="<%= html(excludedEntity != null ? excludedEntity.getName() : null) %>">
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="excluded-<%= i %>-type">Type</label>
+                                                    <select id="excluded-<%= i %>-type" name="<%= excludedPrefix %>.type">
+                                                        <option value="" <%= excludedType == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <% if (excludedType != null && !containsOption(excludedEntityTypeOptions, excludedType)) { %>
+                                                            <option value="<%= html(excludedType) %>" selected><%= html(excludedType) %> - Valeur actuelle</option>
+                                                        <% } %>
+                                                        <% for (ReferenceOption option : excludedEntityTypeOptions) { %>
+                                                            <option value="<%= html(option.getCode()) %>" <%= selected(excludedType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                        <% } %>
+                                                    </select>
+                                                </div>
+                                                <div class="form-field">
+                                                    <label for="excluded-<%= i %>-change">Change</label>
+                                                    <%
+                                                        Boolean excludedChange = excludedEntity != null ? excludedEntity.getChangedSincePreviousYear() : null;
+                                                    %>
+                                                    <select id="excluded-<%= i %>-change" name="<%= excludedPrefix %>.changedSincePreviousYear">
+                                                        <option value="" <%= excludedChange == null ? "selected" : "" %>>Non renseigne</option>
+                                                        <option value="true" <%= selected(excludedChange, true) %>>Oui</option>
+                                                        <option value="false" <%= selected(excludedChange, false) %>>Non</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <% } %>
+                                <% } %>
+                            </div>
+
+                            <div class="form-section-title">Indicateurs et points additionnels</div>
+                            <div class="form-field form-field-full">
+                                <label for="general-unreported-changes">UnreportChangeCorpStr</label>
                                 <select id="general-unreported-changes" name="generalSection.unreportedChangesInCorporateStructure">
                                     <option value="" <%= generalSection == null || generalSection.getUnreportedChangesInCorporateStructure() == null ? "selected" : "" %>>Non renseign&eacute;</option>
                                     <option value="true" <%= generalSection != null && Boolean.TRUE.equals(generalSection.getUnreportedChangesInCorporateStructure()) ? "selected" : "" %>>Oui</option>
@@ -1336,12 +2036,11 @@
                                 </select>
                             </div>
                             <div class="form-field form-field-full">
-                                <label for="general-additional-info">AdditionalInfo</label>
-                                <textarea id="general-additional-info" name="generalSection.additionalInfo"><%= html(generalSection != null ? generalSection.getAdditionalInfo() : null) %></textarea>
+                                <div class="inline-note">TODO : brancher un composant AdditionalDataPoint dedie. Le modele Java existe deja, mais aucun composant reutilisable n'est encore present dans cette JSP.</div>
                             </div>
                         </div>
                         <div class="form-actions">
-                            <button class="button button-primary" type="submit">Enregistrer ce bloc</button>
+                            <button class="button button-primary" type="submit" name="action" value="save-step">Enregistrer ce bloc</button>
                         </div>
                     </form>
                 <% } else if (currentStep == GlobeWorkflowStep.SUMMARY) { %>

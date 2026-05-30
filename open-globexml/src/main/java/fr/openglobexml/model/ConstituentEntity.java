@@ -19,26 +19,33 @@ public class ConstituentEntity {
     @XsdElementMapping(name = "ID", namespace = "urn:oecd:ties:globe:v2", required = true)
     private EntityIdentification identification;
 
+    @XsdElementMapping(name = "OwnershipChange", namespace = "urn:oecd:ties:globe:v2", repeatable = true)
+    private List<OwnershipChange> ownershipChanges;
+
     @XsdElementMapping(name = "Ownership", namespace = "urn:oecd:ties:globe:v2", required = true, repeatable = true)
     private List<Ownership> ownerships;
 
-    // TODO verify exact XSD mapping for QIIR before modelling its nested Exception choice.
-    private String qiirStatus;
+    @XsdElementMapping(name = "QIIR", namespace = "urn:oecd:ties:globe:v2")
+    private Qiir qiir;
 
-    // TODO verify exact XSD mapping for QUTPR Art9.3/AggOwnership/UPEOwnership.
-    private String qutprStatus;
+    @XsdElementMapping(name = "QUTPR", namespace = "urn:oecd:ties:globe:v2")
+    private Qutpr qutpr;
 
     // TODO verify exact XSD mapping: CE has no direct AdditionalInfo element.
     private String additionalInfo;
 
     public ConstituentEntity() {
+        this.ownershipChanges = new ArrayList<>();
         this.ownerships = new ArrayList<>();
     }
 
     public boolean isComplete() {
         return identification != null && identification.isComplete()
+                && ownershipChanges.stream().allMatch(change -> change != null && change.isComplete())
                 && ownerships != null && !ownerships.isEmpty()
-                && ownerships.stream().allMatch(ownership -> ownership != null && ownership.isComplete());
+                && ownerships.stream().allMatch(ownership -> ownership != null && ownership.isComplete())
+                && (qiir == null || qiir.isComplete())
+                && (qutpr == null || qutpr.isComplete());
     }
 
     public String getDisplayName() {
@@ -53,6 +60,14 @@ public class ConstituentEntity {
         this.identification = identification;
     }
 
+    public List<OwnershipChange> getOwnershipChanges() {
+        return ownershipChanges;
+    }
+
+    public void setOwnershipChanges(List<OwnershipChange> ownershipChanges) {
+        this.ownershipChanges = ownershipChanges != null ? ownershipChanges : new ArrayList<>();
+    }
+
     public List<Ownership> getOwnerships() {
         return ownerships;
     }
@@ -61,20 +76,20 @@ public class ConstituentEntity {
         this.ownerships = ownerships != null ? ownerships : new ArrayList<>();
     }
 
-    public String getQiirStatus() {
-        return qiirStatus;
+    public Qiir getQiir() {
+        return qiir;
     }
 
-    public void setQiirStatus(String qiirStatus) {
-        this.qiirStatus = qiirStatus;
+    public void setQiir(Qiir qiir) {
+        this.qiir = qiir;
     }
 
-    public String getQutprStatus() {
-        return qutprStatus;
+    public Qutpr getQutpr() {
+        return qutpr;
     }
 
-    public void setQutprStatus(String qutprStatus) {
-        this.qutprStatus = qutprStatus;
+    public void setQutpr(Qutpr qutpr) {
+        this.qutpr = qutpr;
     }
 
     public String getAdditionalInfo() {

@@ -1,22 +1,38 @@
 package fr.openglobexml.service.form;
 
 import fr.openglobexml.model.AccountingInfo;
+import fr.openglobexml.model.ConstituentEntity;
 import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.EntityIdentification;
+import fr.openglobexml.model.ExcludedEntity;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GeneralSection;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.MessageSpec;
+import fr.openglobexml.model.Ownership;
+import fr.openglobexml.model.OwnershipChange;
+import fr.openglobexml.model.PreOwnership;
+import fr.openglobexml.model.Qiir;
+import fr.openglobexml.model.QiirException;
+import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.Tin;
+import fr.openglobexml.model.Upe;
 import fr.openglobexml.service.workflow.GlobeWorkflowStep;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -163,7 +179,93 @@ public class FormBindingService {
         bindString(request, result, generalSection::setAdditionalInfo,
                 "generalSection.additionalInfo", "additionalInfo");
 
-        // TODO Gerer les UPE, CE, entites exclues et changements de structure dans une prochaine etape.
+        generalSection.setUltimateParentEntities(bindUltimateParentEntities(request));
+        generalSection.setConstituentEntities(bindConstituentEntities(request));
+        generalSection.setExcludedEntities(bindExcludedEntities(request));
+        result.markChanged();
+        return result;
+    }
+
+    public BindingResult applyGeneralSectionListAction(HttpServletRequest request, GlobeReturn draft, String action) {
+        BindingResult result = bindGeneralSection(request, draft);
+        GeneralSection generalSection = ensureGeneralSection(draft);
+        if (generalSection == null) {
+            result.addMessage("WARNING - Le bloc GeneralSection n'a pas pu etre cree.");
+            return result;
+        }
+
+        String actionName = getActionName(action);
+        List<Integer> indexes = getActionIndexes(action);
+        switch (actionName) {
+            case "add-upe" -> {
+                generalSection.getUltimateParentEntities().add(createBlankUpe());
+                result.addMessage("INFO - Une entite mere ultime a ete ajoutee.");
+            }
+            case "remove-upe" -> {
+                removeAt(generalSection.getUltimateParentEntities(), getIndex(indexes, 0));
+                result.addMessage("INFO - L'entite mere ultime a ete supprimee.");
+            }
+            case "add-ce" -> {
+                generalSection.getConstituentEntities().add(createBlankConstituentEntity());
+                result.addMessage("INFO - Une entite constitutive a ete ajoutee.");
+            }
+            case "remove-ce" -> {
+                removeAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
+                result.addMessage("INFO - L'entite constitutive a ete supprimee.");
+            }
+            case "add-ownership" -> {
+                ConstituentEntity entity = getAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
+                if (entity != null) {
+                    entity.getOwnerships().add(createBlankOwnership());
+                    result.addMessage("INFO - Une detention a ete ajoutee.");
+                }
+            }
+            case "remove-ownership" -> {
+                ConstituentEntity entity = getAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
+                if (entity != null) {
+                    removeAt(entity.getOwnerships(), getIndex(indexes, 1));
+                    result.addMessage("INFO - La detention a ete supprimee.");
+                }
+            }
+            case "add-ownership-change" -> {
+                ConstituentEntity entity = getAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
+                if (entity != null) {
+                    entity.getOwnershipChanges().add(new OwnershipChange());
+                    result.addMessage("INFO - Un changement de detention a ete ajoute.");
+                }
+            }
+            case "remove-ownership-change" -> {
+                ConstituentEntity entity = getAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
+                if (entity != null) {
+                    removeAt(entity.getOwnershipChanges(), getIndex(indexes, 1));
+                    result.addMessage("INFO - Le changement de detention a ete supprime.");
+                }
+            }
+            case "add-pre-ownership" -> {
+                OwnershipChange change = getOwnershipChange(generalSection, indexes);
+                if (change != null) {
+                    change.getPreOwnerships().add(createBlankPreOwnership());
+                    result.addMessage("INFO - Une detention anterieure a ete ajoutee.");
+                }
+            }
+            case "remove-pre-ownership" -> {
+                OwnershipChange change = getOwnershipChange(generalSection, indexes);
+                if (change != null) {
+                    removeAt(change.getPreOwnerships(), getIndex(indexes, 2));
+                    result.addMessage("INFO - La detention anterieure a ete supprimee.");
+                }
+            }
+            case "add-excluded-entity" -> {
+                generalSection.getExcludedEntities().add(new ExcludedEntity());
+                result.addMessage("INFO - Une entite exclue a ete ajoutee.");
+            }
+            case "remove-excluded-entity" -> {
+                removeAt(generalSection.getExcludedEntities(), getIndex(indexes, 0));
+                result.addMessage("INFO - L'entite exclue a ete supprimee.");
+            }
+            default -> result.addMessage("WARNING - Action de liste GeneralSection ignoree : " + actionName + ".");
+        }
+        result.markChanged();
         return result;
     }
 
@@ -254,6 +356,272 @@ public class FormBindingService {
             generalSection.setDocSpec(new DocSpec());
         }
         return generalSection.getDocSpec();
+    }
+
+    private List<Upe> bindUltimateParentEntities(HttpServletRequest request) {
+        List<Upe> entities = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, "generalSection.ultimateParentEntities")) {
+            String prefix = "generalSection.ultimateParentEntities[" + index + "]";
+            Upe entity = new Upe();
+            entity.setIdentification(bindEntityIdentification(request, prefix + ".identification"));
+            entity.setExcludedEntity(FormValueParser.parseBoolean(getParameter(request, prefix + ".excludedEntity")));
+            entity.setExcludedUpeStatus(FormValueParser.cleanCode(getParameter(request, prefix + ".excludedUpeStatus")));
+            entity.setArticle1035JurisdictionCode(
+                    FormValueParser.cleanCode(getParameter(request, prefix + ".article1035JurisdictionCode")));
+            entities.add(entity);
+        }
+        return entities;
+    }
+
+    private List<ConstituentEntity> bindConstituentEntities(HttpServletRequest request) {
+        List<ConstituentEntity> entities = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, "generalSection.constituentEntities")) {
+            String prefix = "generalSection.constituentEntities[" + index + "]";
+            ConstituentEntity entity = new ConstituentEntity();
+            entity.setIdentification(bindEntityIdentification(request, prefix + ".identification"));
+            entity.setOwnershipChanges(bindOwnershipChanges(request, prefix + ".ownershipChanges"));
+            entity.setOwnerships(bindOwnerships(request, prefix + ".ownerships"));
+            entity.setQiir(bindQiir(request, prefix + ".qiir"));
+            entity.setQutpr(bindQutpr(request, prefix + ".qutpr"));
+            entities.add(entity);
+        }
+        return entities;
+    }
+
+    private List<ExcludedEntity> bindExcludedEntities(HttpServletRequest request) {
+        List<ExcludedEntity> entities = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, "generalSection.excludedEntities")) {
+            String prefix = "generalSection.excludedEntities[" + index + "]";
+            entities.add(bindExcludedEntity(request, prefix));
+        }
+        return entities;
+    }
+
+    private EntityIdentification bindEntityIdentification(HttpServletRequest request, String prefix) {
+        EntityIdentification identification = new EntityIdentification();
+        identification.setName(FormValueParser.clean(getParameter(request, prefix + ".name")));
+        identification.setResidenceCountryCodes(bindUpperCodeList(request, prefix + ".residenceCountryCodes"));
+        identification.setTins(bindTinList(request, prefix + ".tins"));
+        identification.setRules(bindUpperCodeList(request, prefix + ".rules"));
+        identification.setGlobeStatuses(bindUpperCodeList(request, prefix + ".globeStatuses"));
+        return identification;
+    }
+
+    private List<Tin> bindTinList(HttpServletRequest request, String prefix) {
+        List<Tin> tins = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            tins.add(bindTin(request, prefix + "[" + index + "]"));
+        }
+        return tins;
+    }
+
+    private Tin bindTin(HttpServletRequest request, String prefix) {
+        Tin tin = new Tin();
+        tin.setValue(FormValueParser.cleanIdentifier(getParameter(request, prefix + ".value", prefix)));
+        tin.setIssuedBy(FormValueParser.cleanCode(getParameter(request, prefix + ".issuedBy")));
+        tin.setTypeOfTin(FormValueParser.cleanCode(getParameter(request, prefix + ".typeOfTin")));
+        tin.setUnknown(FormValueParser.parseBoolean(getParameter(request, prefix + ".unknown")));
+        return tin;
+    }
+
+    private List<Ownership> bindOwnerships(HttpServletRequest request, String prefix) {
+        List<Ownership> ownerships = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            ownerships.add(bindOwnership(request, prefix + "[" + index + "]"));
+        }
+        return ownerships;
+    }
+
+    private Ownership bindOwnership(HttpServletRequest request, String prefix) {
+        Ownership ownership = new Ownership();
+        ownership.setOwnershipType(FormValueParser.cleanCode(getParameter(request, prefix + ".ownershipType")));
+        ownership.setOwnerTinDetail(bindTin(request, prefix + ".ownerTinDetail"));
+        ownership.setOwnershipPercentage(parseReadablePercentage(getParameter(request, prefix + ".ownershipPercentage")));
+        return ownership;
+    }
+
+    private List<OwnershipChange> bindOwnershipChanges(HttpServletRequest request, String prefix) {
+        List<OwnershipChange> changes = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            changes.add(bindOwnershipChange(request, prefix + "[" + index + "]"));
+        }
+        return changes;
+    }
+
+    private OwnershipChange bindOwnershipChange(HttpServletRequest request, String prefix) {
+        OwnershipChange change = new OwnershipChange();
+        change.setChangeDate(FormValueParser.parseLocalDate(getParameter(request, prefix + ".changeDate")));
+        change.setPreGlobeStatuses(bindUpperCodeList(request, prefix + ".preGlobeStatuses"));
+        change.setPreOwnerships(bindPreOwnerships(request, prefix + ".preOwnerships"));
+        return change;
+    }
+
+    private List<PreOwnership> bindPreOwnerships(HttpServletRequest request, String prefix) {
+        List<PreOwnership> ownerships = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            ownerships.add(bindPreOwnership(request, prefix + "[" + index + "]"));
+        }
+        return ownerships;
+    }
+
+    private PreOwnership bindPreOwnership(HttpServletRequest request, String prefix) {
+        PreOwnership ownership = new PreOwnership();
+        ownership.setOwnershipType(FormValueParser.cleanCode(getParameter(request, prefix + ".ownershipType")));
+        ownership.setTin(bindTin(request, prefix + ".tin"));
+        ownership.setPreOwnershipPercentage(
+                parseReadablePercentage(getParameter(request, prefix + ".preOwnershipPercentage")));
+        return ownership;
+    }
+
+    private Qiir bindQiir(HttpServletRequest request, String prefix) {
+        Qiir qiir = new Qiir();
+        qiir.setPopeIpe(FormValueParser.cleanCode(getParameter(request, prefix + ".popeIpe")));
+        qiir.setException(bindQiirException(request, prefix + ".exception"));
+        return qiir.hasAnyValue() ? qiir : null;
+    }
+
+    private QiirException bindQiirException(HttpServletRequest request, String prefix) {
+        QiirException exception = new QiirException();
+        String exceptionRule = FormValueParser.cleanUpper(getParameter(request, prefix + ".exceptionRule"));
+        exception.setExceptionRule(exceptionRule);
+        exception.setArt213(QiirException.RULE_ART_2_1_3.equals(exceptionRule)
+                ? Boolean.TRUE
+                : FormValueParser.parseBoolean(getParameter(request, prefix + ".art213")));
+        exception.setArt215(QiirException.RULE_ART_2_1_5.equals(exceptionRule)
+                ? Boolean.TRUE
+                : FormValueParser.parseBoolean(getParameter(request, prefix + ".art215")));
+        exception.setTin(bindTin(request, prefix + ".tin"));
+        return exception.hasAnyValue() ? exception : null;
+    }
+
+    private Qutpr bindQutpr(HttpServletRequest request, String prefix) {
+        Qutpr qutpr = new Qutpr();
+        qutpr.setArt93(FormValueParser.parseBoolean(getParameter(request, prefix + ".art93")));
+        qutpr.setAggregateOwnership(parseReadablePercentage(getParameter(request, prefix + ".aggregateOwnership")));
+        qutpr.setUpeOwnership(FormValueParser.parseBoolean(getParameter(request, prefix + ".upeOwnership")));
+        return qutpr.hasAnyValue() ? qutpr : null;
+    }
+
+    private ExcludedEntity bindExcludedEntity(HttpServletRequest request, String prefix) {
+        ExcludedEntity entity = new ExcludedEntity();
+        entity.setName(FormValueParser.clean(getParameter(request, prefix + ".name")));
+        entity.setType(FormValueParser.cleanCode(getParameter(request, prefix + ".type")));
+        entity.setChangedSincePreviousYear(
+                FormValueParser.parseBoolean(getParameter(request, prefix + ".changedSincePreviousYear")));
+        return entity;
+    }
+
+    private List<String> bindUpperCodeList(HttpServletRequest request, String parameterName) {
+        return toUpperCaseValues(FormValueParser.parseStringList(getParameterValues(request, parameterName)));
+    }
+
+    private BigDecimal parseReadablePercentage(String value) {
+        BigDecimal percentage = FormValueParser.parseBigDecimal(value);
+        if (percentage == null) {
+            return null;
+        }
+        return percentage.divide(BigDecimal.valueOf(100), 10, RoundingMode.HALF_UP).stripTrailingZeros();
+    }
+
+    private Upe createBlankUpe() {
+        Upe upe = new Upe();
+        upe.setIdentification(new EntityIdentification());
+        upe.setExcludedEntity(Boolean.FALSE);
+        return upe;
+    }
+
+    private ConstituentEntity createBlankConstituentEntity() {
+        ConstituentEntity entity = new ConstituentEntity();
+        entity.setIdentification(new EntityIdentification());
+        return entity;
+    }
+
+    private Ownership createBlankOwnership() {
+        Ownership ownership = new Ownership();
+        ownership.setOwnerTinDetail(new Tin());
+        return ownership;
+    }
+
+    private PreOwnership createBlankPreOwnership() {
+        PreOwnership ownership = new PreOwnership();
+        ownership.setTin(new Tin());
+        return ownership;
+    }
+
+    private OwnershipChange getOwnershipChange(GeneralSection generalSection, List<Integer> indexes) {
+        ConstituentEntity entity = getAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
+        return entity != null ? getAt(entity.getOwnershipChanges(), getIndex(indexes, 1)) : null;
+    }
+
+    private <T> T getAt(List<T> values, int index) {
+        if (values == null || index < 0 || index >= values.size()) {
+            return null;
+        }
+        return values.get(index);
+    }
+
+    private <T> void removeAt(List<T> values, int index) {
+        if (values != null && index >= 0 && index < values.size()) {
+            values.remove(index);
+        }
+    }
+
+    private List<Integer> getIndexedPositions(HttpServletRequest request, String collectionPath) {
+        if (request == null || collectionPath == null) {
+            return Collections.emptyList();
+        }
+        Set<Integer> positions = new LinkedHashSet<>();
+        String start = collectionPath + "[";
+        for (String parameterName : request.getParameterMap().keySet()) {
+            if (!parameterName.startsWith(start)) {
+                continue;
+            }
+            int closeIndex = parameterName.indexOf(']', start.length());
+            if (closeIndex < 0) {
+                continue;
+            }
+            try {
+                positions.add(Integer.parseInt(parameterName.substring(start.length(), closeIndex)));
+            } catch (NumberFormatException exception) {
+                // Ignore malformed form field names.
+            }
+        }
+        List<Integer> sortedPositions = new ArrayList<>(positions);
+        Collections.sort(sortedPositions);
+        return sortedPositions;
+    }
+
+    private String getActionName(String action) {
+        String cleanAction = FormValueParser.clean(action);
+        if (cleanAction == null) {
+            return "";
+        }
+        int separatorIndex = cleanAction.indexOf(':');
+        return separatorIndex >= 0 ? cleanAction.substring(0, separatorIndex) : cleanAction;
+    }
+
+    private List<Integer> getActionIndexes(String action) {
+        String cleanAction = FormValueParser.clean(action);
+        if (cleanAction == null) {
+            return Collections.emptyList();
+        }
+        String[] parts = cleanAction.split(":");
+        List<Integer> indexes = new ArrayList<>();
+        for (int i = 1; i < parts.length; i++) {
+            try {
+                indexes.add(Integer.parseInt(parts[i]));
+            } catch (NumberFormatException exception) {
+                indexes.add(-1);
+            }
+        }
+        return indexes;
+    }
+
+    private int getIndex(List<Integer> indexes, int position) {
+        if (indexes == null || position < 0 || position >= indexes.size()) {
+            return -1;
+        }
+        return indexes.get(position);
     }
 
     private void bindString(

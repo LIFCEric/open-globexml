@@ -139,6 +139,17 @@ public class ApplicationController extends HttpServlet {
                         "Impossible de g\u00E9n\u00E9rer DocRefId : renseignez d\u2019abord la p\u00E9riode et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.");
             }
             targetStep = GlobeWorkflowStep.FILING_INFO;
+        } else if (isGeneralSectionListAction(action)) {
+            BindingResult bindingResult = formBindingService.applyGeneralSectionListAction(request, draft, action);
+            sessionManager.setDraft(request, draft);
+
+            ValidationResult validationResult = validationService.validateGeneralSection(
+                    draft != null ? draft.getGeneralSection() : null);
+            addBindingMessages(validationResult, bindingResult);
+            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            setFlashMessage(request, "La structure du bloc GeneralSection a ete mise a jour.");
+
+            targetStep = GlobeWorkflowStep.GENERAL_SECTION;
         } else if (RequestParamUtils.isAction(request, "save-step")) {
             BindingResult bindingResult = formBindingService.bindStep(request, draft, currentStep);
             sessionManager.setDraft(request, draft);
@@ -242,6 +253,32 @@ public class ApplicationController extends HttpServlet {
             filingInfo.setDocSpec(new DocSpec());
         }
         return filingInfo;
+    }
+
+    private boolean isGeneralSectionListAction(String action) {
+        if (action == null || action.isBlank()) {
+            return false;
+        }
+        String actionName = action;
+        int separatorIndex = action.indexOf(':');
+        if (separatorIndex >= 0) {
+            actionName = action.substring(0, separatorIndex);
+        }
+        return switch (actionName) {
+            case "add-upe",
+                    "remove-upe",
+                    "add-ce",
+                    "remove-ce",
+                    "add-ownership",
+                    "remove-ownership",
+                    "add-ownership-change",
+                    "remove-ownership-change",
+                    "add-pre-ownership",
+                    "remove-pre-ownership",
+                    "add-excluded-entity",
+                    "remove-excluded-entity" -> true;
+            default -> false;
+        };
     }
 
     private void addBindingMessages(ValidationResult validationResult, BindingResult bindingResult) {

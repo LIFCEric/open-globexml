@@ -15,6 +15,10 @@ import fr.openglobexml.model.JurisdictionSection;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.Ownership;
 import fr.openglobexml.model.OwnershipChange;
+import fr.openglobexml.model.PreOwnership;
+import fr.openglobexml.model.Qiir;
+import fr.openglobexml.model.QiirException;
+import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.Tin;
@@ -163,18 +167,16 @@ public class GlobeReturnValidationService {
                 "generalSection.recipientJurisdictionCodes.required",
                 "Au moins une juridiction destinataire est attendue.");
 
-        if (!hasValues(generalSection.getUltimateParentEntities())
-                && !hasValues(generalSection.getConstituentEntities())
-                && !hasValues(generalSection.getExcludedEntities())) {
-            result.addWarning("generalSection.corporateStructure", "generalSection.entities.missing",
-                    "Aucune entite du groupe n'est encore identifiee.");
+        if (!hasValues(generalSection.getUltimateParentEntities())) {
+            result.addError("generalSection.ultimateParentEntities",
+                    "generalSection.ultimateParentEntities.required",
+                    "Au moins une entite mere ultime est obligatoire.");
         }
 
         validateUpeList(result, "generalSection.ultimateParentEntities", generalSection.getUltimateParentEntities());
         validateConstituentEntityList(result, "generalSection.constituentEntities",
                 generalSection.getConstituentEntities());
         validateExcludedEntityList(result, "generalSection.excludedEntities", generalSection.getExcludedEntities());
-        validateOwnershipChanges(result, "generalSection.ownershipChanges", generalSection.getOwnershipChanges());
         validateAdditionalDataPoints(result, "generalSection.additionalDataPoints",
                 generalSection.getAdditionalDataPoints());
 
@@ -437,14 +439,17 @@ public class GlobeReturnValidationService {
                 continue;
             }
             validateEntityIdentification(result, itemPath + ".identification", entity.getIdentification());
+            validateOwnershipChanges(result, itemPath + ".ownershipChanges", entity.getOwnershipChanges());
             if (!hasValues(entity.getOwnerships())) {
-                result.addWarning(itemPath + ".ownerships", "constituentEntity.ownerships.missing",
+                result.addError(itemPath + ".ownerships", "constituentEntity.ownerships.required",
                         "Aucune detention n'est encore renseignee pour cette entite.");
             } else {
                 for (int j = 0; j < entity.getOwnerships().size(); j++) {
                     validateOwnership(result, itemPath + ".ownerships[" + j + "]", entity.getOwnerships().get(j));
                 }
             }
+            validateQiir(result, itemPath + ".qiir", entity.getQiir());
+            validateQutpr(result, itemPath + ".qutpr", entity.getQutpr());
         }
     }
 
@@ -514,13 +519,12 @@ public class GlobeReturnValidationService {
         }
         requireText(result, path + ".ownershipType", ownership.getOwnershipType(),
                 "ownership.ownershipType.required", "Le type de detention est obligatoire.");
-        requireText(result, path + ".ownerTin", ownership.getOwnerTin(),
-                "ownership.ownerTin.required", "Le TIN du detenteur est obligatoire.");
+        validateTin(result, path + ".ownerTinDetail", ownership.getOwnerTinDetail());
         if (ownership.getOwnershipPercentage() == null) {
             result.addError(path + ".ownershipPercentage", "ownership.ownershipPercentage.required",
                     "Le pourcentage de detention est obligatoire.");
         }
-        checkNonNegativePercentage(result, path + ".ownershipPercentage", ownership.getOwnershipPercentage());
+        checkUnitPercentage(result, path + ".ownershipPercentage", ownership.getOwnershipPercentage());
     }
 
     private void validateOwnershipChanges(ValidationResult result, String path, List<OwnershipChange> changes) {
@@ -539,15 +543,67 @@ public class GlobeReturnValidationService {
                 result.addError(itemPath + ".changeDate", "ownershipChange.changeDate.required",
                         "La date du changement est obligatoire.");
             }
-            if (!hasText(change.getEntityName()) && !hasText(change.getEntityTin())) {
-                result.addError(itemPath + ".entity", "ownershipChange.entity.required",
-                        "Le nom ou le TIN de l'entite concernee est obligatoire.");
+            if (!hasTextValue(change.getPreGlobeStatuses())) {
+                result.addError(itemPath + ".preGlobeStatuses", "ownershipChange.preGlobeStatuses.required",
+                        "Au moins un statut GloBE anterieur est obligatoire.");
             }
-            checkNonNegativePercentage(result, itemPath + ".preOwnershipPercentage",
-                    change.getPreOwnershipPercentage());
-            checkNonNegativePercentage(result, itemPath + ".postOwnershipPercentage",
-                    change.getPostOwnershipPercentage());
+            if (!hasValues(change.getPreOwnerships())) {
+                result.addWarning(itemPath + ".preOwnerships", "ownershipChange.preOwnerships.missing",
+                        "Aucune detention anterieure n'est renseignee ; verifier que le cas ne l'exige pas.");
+            } else {
+                for (int j = 0; j < change.getPreOwnerships().size(); j++) {
+                    validatePreOwnership(result, itemPath + ".preOwnerships[" + j + "]",
+                            change.getPreOwnerships().get(j));
+                }
+            }
         }
+    }
+
+    private void validatePreOwnership(ValidationResult result, String path, PreOwnership ownership) {
+        if (ownership == null) {
+            result.addError(path, "preOwnership.required", "La detention anterieure ne doit pas etre vide.");
+            return;
+        }
+        requireText(result, path + ".ownershipType", ownership.getOwnershipType(),
+                "preOwnership.ownershipType.required", "Le type de detention anterieure est obligatoire.");
+        validateTin(result, path + ".tin", ownership.getTin());
+        if (ownership.getPreOwnershipPercentage() == null) {
+            result.addError(path + ".preOwnershipPercentage", "preOwnership.percentage.required",
+                    "Le pourcentage anterieur est obligatoire.");
+        }
+        checkUnitPercentage(result, path + ".preOwnershipPercentage", ownership.getPreOwnershipPercentage());
+    }
+
+    private void validateQiir(ValidationResult result, String path, Qiir qiir) {
+        if (qiir == null) {
+            return;
+        }
+        requireText(result, path + ".popeIpe", qiir.getPopeIpe(),
+                "qiir.popeIpe.required", "Le statut POPE-IPE est obligatoire lorsque QIIR est renseigne.");
+        QiirException exception = qiir.getException();
+        if (exception == null) {
+            return;
+        }
+        if (exception.hasConflictingRules()) {
+            result.addError(path + ".exception.exceptionRule", "qiir.exceptionRule.exclusive",
+                    "Une exception QIIR ne peut pas contenir simultanement Art2.1.3 et Art2.1.5.");
+        }
+        if (!exception.hasExclusiveRule()) {
+            result.addError(path + ".exception.exceptionRule", "qiir.exceptionRule.required",
+                    "La regle d'exception QIIR doit etre Art2.1.3 ou Art2.1.5.");
+        }
+        validateTin(result, path + ".exception.tin", exception.getTin());
+    }
+
+    private void validateQutpr(ValidationResult result, String path, Qutpr qutpr) {
+        if (qutpr == null) {
+            return;
+        }
+        if (qutpr.getArt93() == null) {
+            result.addError(path + ".art93", "qutpr.art93.required",
+                    "Art9.3 est obligatoire lorsque QUTPR est renseigne.");
+        }
+        checkUnitPercentage(result, path + ".aggregateOwnership", qutpr.getAggregateOwnership());
     }
 
     private void validateEtrComputation(ValidationResult result, String path, EtrComputation computation) {
@@ -812,6 +868,14 @@ public class GlobeReturnValidationService {
         if (value != null && value.signum() < 0) {
             result.addError(fieldPath, "percentage.negative",
                     "Le pourcentage ne doit pas etre negatif lorsqu'il est renseigne.");
+        }
+    }
+
+    private void checkUnitPercentage(ValidationResult result, String fieldPath, BigDecimal value) {
+        checkNonNegativePercentage(result, fieldPath, value);
+        if (value != null && value.compareTo(BigDecimal.ONE) > 0) {
+            result.addError(fieldPath, "percentage.tooHigh",
+                    "Le pourcentage stocke doit etre compris entre 0 et 1.");
         }
     }
 

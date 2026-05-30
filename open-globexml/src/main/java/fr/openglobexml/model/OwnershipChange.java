@@ -1,6 +1,5 @@
 package fr.openglobexml.model;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,20 +10,18 @@ import java.util.List;
 public class OwnershipChange {
 
     private LocalDate changeDate;
-    private String entityName;
-    private String entityTin;
     private List<String> preGlobeStatuses;
-    private List<String> postGlobeStatuses;
-    private BigDecimal preOwnershipPercentage;
-    private BigDecimal postOwnershipPercentage;
+    private List<PreOwnership> preOwnerships;
 
     public OwnershipChange() {
         this.preGlobeStatuses = new ArrayList<>();
-        this.postGlobeStatuses = new ArrayList<>();
+        this.preOwnerships = new ArrayList<>();
     }
 
     public boolean isComplete() {
-        return changeDate != null && (hasText(entityName) || hasText(entityTin));
+        return changeDate != null
+                && hasValues(preGlobeStatuses)
+                && preOwnerships.stream().allMatch(ownership -> ownership != null && ownership.isComplete());
     }
 
     public LocalDate getChangeDate() {
@@ -35,22 +32,6 @@ public class OwnershipChange {
         this.changeDate = changeDate;
     }
 
-    public String getEntityName() {
-        return entityName;
-    }
-
-    public void setEntityName(String entityName) {
-        this.entityName = entityName;
-    }
-
-    public String getEntityTin() {
-        return entityTin;
-    }
-
-    public void setEntityTin(String entityTin) {
-        this.entityTin = entityTin;
-    }
-
     public List<String> getPreGlobeStatuses() {
         return preGlobeStatuses;
     }
@@ -59,31 +40,15 @@ public class OwnershipChange {
         this.preGlobeStatuses = preGlobeStatuses != null ? preGlobeStatuses : new ArrayList<>();
     }
 
-    public List<String> getPostGlobeStatuses() {
-        return postGlobeStatuses;
+    public List<PreOwnership> getPreOwnerships() {
+        return preOwnerships;
     }
 
-    public void setPostGlobeStatuses(List<String> postGlobeStatuses) {
-        this.postGlobeStatuses = postGlobeStatuses != null ? postGlobeStatuses : new ArrayList<>();
+    public void setPreOwnerships(List<PreOwnership> preOwnerships) {
+        this.preOwnerships = preOwnerships != null ? preOwnerships : new ArrayList<>();
     }
 
-    public BigDecimal getPreOwnershipPercentage() {
-        return preOwnershipPercentage;
-    }
-
-    public void setPreOwnershipPercentage(BigDecimal preOwnershipPercentage) {
-        this.preOwnershipPercentage = preOwnershipPercentage;
-    }
-
-    public BigDecimal getPostOwnershipPercentage() {
-        return postOwnershipPercentage;
-    }
-
-    public void setPostOwnershipPercentage(BigDecimal postOwnershipPercentage) {
-        this.postOwnershipPercentage = postOwnershipPercentage;
-    }
-
-    private boolean hasText(String value) {
-        return value != null && !value.isBlank();
+    private boolean hasValues(List<?> values) {
+        return values != null && !values.isEmpty();
     }
 }

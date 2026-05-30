@@ -14,6 +14,10 @@ import fr.openglobexml.model.JurisdictionSection;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.Ownership;
 import fr.openglobexml.model.OwnershipChange;
+import fr.openglobexml.model.PreOwnership;
+import fr.openglobexml.model.Qiir;
+import fr.openglobexml.model.QiirException;
+import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.Tin;
@@ -199,7 +203,11 @@ public class GlobeReturnDraftService {
             return false;
         }
         return entities.stream().anyMatch(entity ->
-                entity != null && hasEntityIdentificationData(entity.getIdentification()));
+                entity != null && (hasEntityIdentificationData(entity.getIdentification())
+                        || hasOwnershipData(entity.getOwnerships())
+                        || hasOwnershipChangeData(entity.getOwnershipChanges())
+                        || hasQiirData(entity.getQiir())
+                        || hasQutprData(entity.getQutpr())));
     }
 
     private boolean hasIdentifiedExcludedEntity(List<ExcludedEntity> entities) {
@@ -241,7 +249,6 @@ public class GlobeReturnDraftService {
                         || hasValues(generalSection.getUltimateParentEntities())
                         || hasValues(generalSection.getConstituentEntities())
                         || hasValues(generalSection.getExcludedEntities())
-                        || hasValues(generalSection.getOwnershipChanges())
                         || generalSection.getUnreportedChangesInCorporateStructure() != null
                         || hasText(generalSection.getAdditionalInfo())
                         || hasValues(generalSection.getAdditionalDataPoints()));
@@ -293,6 +300,61 @@ public class GlobeReturnDraftService {
                         || hasText(tin.getIssuedBy())
                         || hasText(tin.getTypeOfTin())
                         || tin.getUnknown() != null));
+    }
+
+    private boolean hasTinData(Tin tin) {
+        return tin != null && (hasText(tin.getValue())
+                || hasText(tin.getIssuedBy())
+                || hasText(tin.getTypeOfTin())
+                || tin.getUnknown() != null);
+    }
+
+    private boolean hasOwnershipData(List<Ownership> ownerships) {
+        if (ownerships == null) {
+            return false;
+        }
+        return ownerships.stream().anyMatch(ownership ->
+                ownership != null && (hasText(ownership.getOwnershipType())
+                        || hasTinData(ownership.getOwnerTinDetail())
+                        || ownership.getOwnershipPercentage() != null));
+    }
+
+    private boolean hasOwnershipChangeData(List<OwnershipChange> changes) {
+        if (changes == null) {
+            return false;
+        }
+        return changes.stream().anyMatch(change ->
+                change != null && (change.getChangeDate() != null
+                        || hasTextValue(change.getPreGlobeStatuses())
+                        || hasPreOwnershipData(change.getPreOwnerships())));
+    }
+
+    private boolean hasPreOwnershipData(List<PreOwnership> ownerships) {
+        if (ownerships == null) {
+            return false;
+        }
+        return ownerships.stream().anyMatch(ownership ->
+                ownership != null && (hasText(ownership.getOwnershipType())
+                        || hasTinData(ownership.getTin())
+                        || ownership.getPreOwnershipPercentage() != null));
+    }
+
+    private boolean hasQiirData(Qiir qiir) {
+        if (qiir == null) {
+            return false;
+        }
+        QiirException exception = qiir.getException();
+        return hasText(qiir.getPopeIpe())
+                || exception != null && (hasText(exception.getExceptionRule())
+                        || exception.getArt213() != null
+                        || exception.getArt215() != null
+                        || hasTinData(exception.getTin()));
+    }
+
+    private boolean hasQutprData(Qutpr qutpr) {
+        return qutpr != null && (qutpr.getArt93() != null
+                || qutpr.getAggregateOwnership() != null
+                || qutpr.getUpeOwnership() != null);
     }
 
     private boolean hasStartedSummaries(List<Summary> summaries) {

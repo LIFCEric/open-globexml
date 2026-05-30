@@ -74,6 +74,56 @@ public class ReferenceDataService {
             option("GIR806", "Non membres du groupe agreges")
     );
 
+    private static final List<ReferenceOption> EXCLUDED_UPE_STATUS_OPTIONS = List.of(
+            option("GIR601", "Governmental Entity"),
+            option("GIR602", "International Organisation"),
+            option("GIR603", "Non-profit Organisation"),
+            option("GIR604", "Pension Fund"),
+            option("GIR605", "Investment Fund that is an UPE"),
+            option("GIR606", "Real Estate Investment Vehicle that is an UPE")
+    );
+
+    private static final List<ReferenceOption> PRE_GLOBE_STATUS_OPTIONS = List.of(
+            option("GIR701", "Constituent Entity"),
+            option("GIR702", "Flow-Through Entity - Tax Transparent"),
+            option("GIR703", "Flow-Through Entity - Reverse Hybrid"),
+            option("GIR704", "Hybrid Entity"),
+            option("GIR705", "Permanent Establishment"),
+            option("GIR706", "Main Entity"),
+            option("GIR707", "Minority-Owned Parent Entity"),
+            option("GIR708", "Minority-Owned Subsidiary"),
+            option("GIR709", "Minority-Owned Constituent Entity"),
+            option("GIR710", "Investment Entity"),
+            option("GIR711", "Insurance Investment Entity"),
+            option("GIR712", "Securitisation Entity"),
+            option("GIR713", "JV"),
+            option("GIR714", "JV Subsidiary"),
+            option("GIR715", "Non-Material Constituent Entity"),
+            option("GIR716", "POPE"),
+            option("GIR717", "Intermediate Parent Entity"),
+            option("GIR718", "Ultimate Parent Entity"),
+            option("GIR719", "Excluded Entity"),
+            option("GIR720", "Parent Entity required to apply a QIIR under Art. 10.3.5"),
+            option("GIR721", "Non-Group member")
+    );
+
+    private static final List<ReferenceOption> POPE_IPE_OPTIONS = List.of(
+            option("GIR901", "POPE"),
+            option("GIR902", "Intermediate Parent Entity"),
+            option("GIR903", "Parent Entity required to apply a QIIR under Art. 10.3.5")
+    );
+
+    private static final List<ReferenceOption> EXCLUDED_ENTITY_TYPE_OPTIONS = List.of(
+            option("GIR1001", "Governmental Entity"),
+            option("GIR1002", "International Organisation"),
+            option("GIR1003", "Non-profit Organisation"),
+            option("GIR1004", "Pension Fund"),
+            option("GIR1005", "Investment Fund that is an UPE"),
+            option("GIR1006", "Real Estate Investment Vehicle that is an UPE"),
+            option("GIR1007", "Entity owned by Excluded Entities under Article 1.5.2(a)"),
+            option("GIR1008", "Entity owned by Excluded Entities under Article 1.5.2(b)")
+    );
+
     private static final List<ReferenceOption> SAFE_HARBOUR_OPTIONS = List.of(
             option("GIR1201", "Exclusion de minimis"),
             option("GIR1202", "Regime de protection QDMTT"),
@@ -165,6 +215,22 @@ public class ReferenceDataService {
 
     public List<ReferenceOption> getOwnershipTypeOptions() {
         return OWNERSHIP_TYPE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getExcludedUpeStatusOptions() {
+        return EXCLUDED_UPE_STATUS_OPTIONS;
+    }
+
+    public List<ReferenceOption> getPreGlobeStatusOptions() {
+        return PRE_GLOBE_STATUS_OPTIONS;
+    }
+
+    public List<ReferenceOption> getPopeIpeOptions() {
+        return POPE_IPE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getExcludedEntityTypeOptions() {
+        return EXCLUDED_ENTITY_TYPE_OPTIONS;
     }
 
     public List<ReferenceOption> getSafeHarbourOptions() {
