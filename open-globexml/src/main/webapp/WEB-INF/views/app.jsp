@@ -138,6 +138,74 @@
         return tin != null ? tin.getTypeOfTin() : null;
     }
 
+    private String entitySummaryName(EntityIdentification identification) {
+        if (identification == null || identification.getName() == null || identification.getName().isBlank()) {
+            return "Sans nom";
+        }
+        return identification.getName();
+    }
+
+    private String tinSummary(Tin tin) {
+        if (tin == null || tin.getValue() == null || tin.getValue().isBlank()) {
+            return "TIN non renseigne";
+        }
+        return tin.getValue();
+    }
+
+    private String countrySummary(EntityIdentification identification) {
+        if (identification == null
+                || identification.getResidenceCountryCodes() == null
+                || identification.getResidenceCountryCodes().isEmpty()) {
+            return "pays non renseigne";
+        }
+        return commaSeparated(identification.getResidenceCountryCodes());
+    }
+
+    private String countLabel(String singular, String plural, int count) {
+        return count + " " + (count > 1 ? plural : singular);
+    }
+
+    private String completionBadge(boolean complete) {
+        return complete
+                ? "<span class=\"accordion-badge accordion-badge-complete\">Complet</span>"
+                : "<span class=\"accordion-badge accordion-badge-incomplete\">A completer</span>";
+    }
+
+    private String optionalBadge(boolean hasValue) {
+        return hasValue
+                ? completionBadge(true)
+                : "<span class=\"accordion-badge accordion-badge-optional\">Optionnel</span>";
+    }
+
+    private String validationBadge(ValidationResult validationResult, String fieldPrefix, boolean complete) {
+        if (hasValidationError(validationResult, fieldPrefix)) {
+            return "<span class=\"accordion-badge accordion-badge-error\">Erreur</span>";
+        }
+        return completionBadge(complete);
+    }
+
+    private boolean hasValidationError(ValidationResult validationResult, String fieldPrefix) {
+        if (validationResult == null || fieldPrefix == null || !validationResult.hasMessages()) {
+            return false;
+        }
+        for (ValidationMessage message : validationResult.getMessages()) {
+            if (message == null
+                    || (message.getSeverity() != ValidationSeverity.ERROR
+                            && message.getSeverity() != ValidationSeverity.BLOCKING)
+                    || message.getFieldPath() == null) {
+                continue;
+            }
+            if (message.getFieldPath().startsWith(fieldPrefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String detailsOpen(boolean shouldOpen) {
+        return shouldOpen ? "open" : "";
+    }
+
     private String helpText(Map<String, String> help, String key) {
         if (help == null || key == null) {
             return "";
@@ -750,6 +818,143 @@
             background: #ffffff;
         }
 
+        .accordion-stack {
+            display: grid;
+            grid-column: 1 / -1;
+            gap: 12px;
+        }
+
+        .accordion {
+            border: 1px solid var(--color-line);
+            border-radius: 8px;
+            background: #fbfcff;
+            overflow: hidden;
+        }
+
+        .accordion[open] {
+            background: #ffffff;
+            box-shadow: 0 8px 22px rgba(23, 32, 51, 0.05);
+        }
+
+        .accordion-summary {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 54px;
+            padding: 13px 14px;
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .accordion-summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .accordion-summary::before {
+            content: "+";
+            flex: 0 0 auto;
+            width: 22px;
+            height: 22px;
+            border: 1px solid var(--color-line);
+            border-radius: 50%;
+            color: var(--color-primary-dark);
+            background: #ffffff;
+            font-weight: 800;
+            line-height: 20px;
+            text-align: center;
+        }
+
+        .accordion[open] > .accordion-summary::before {
+            content: "-";
+        }
+
+        .accordion-title {
+            display: block;
+            font-weight: 800;
+            line-height: 1.25;
+        }
+
+        .accordion-subtitle {
+            display: block;
+            margin-top: 3px;
+            color: var(--color-muted);
+            font-size: 0.84rem;
+            line-height: 1.35;
+        }
+
+        .accordion-meta {
+            display: inline-flex;
+            flex: 0 0 auto;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .accordion-body {
+            display: grid;
+            gap: 12px;
+            padding: 0 14px 14px;
+        }
+
+        .accordion-badge {
+            display: inline-flex;
+            min-height: 26px;
+            align-items: center;
+            padding: 0 9px;
+            border: 1px solid var(--color-line);
+            border-radius: 999px;
+            background: #ffffff;
+            font-size: 0.76rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .accordion-badge-complete {
+            color: #17644f;
+            border-color: #cfe5dc;
+            background: #f2fbf7;
+        }
+
+        .accordion-badge-incomplete {
+            color: var(--color-warning);
+            border-color: #f2dfac;
+            background: #fff9e8;
+        }
+
+        .accordion-badge-optional {
+            color: var(--color-muted);
+            border-color: var(--color-line);
+            background: #f6f8fb;
+        }
+
+        .accordion-badge-error {
+            color: var(--color-danger);
+            border-color: #f1b8b3;
+            background: #fff5f3;
+        }
+
+        .accordion-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+            padding: 0 14px 12px;
+        }
+
+        .accordion-nested {
+            background: #ffffff;
+        }
+
+        .accordion-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: flex-end;
+            margin: 0 0 12px;
+        }
+
         .mini-grid {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1002,6 +1207,14 @@
             .diagnostic-grid,
             .draft-stats {
                 grid-template-columns: 1fr;
+            }
+
+            .accordion-summary {
+                align-items: flex-start;
+            }
+
+            .accordion-meta {
+                justify-content: flex-start;
             }
 
             .form-field-full {
@@ -1470,7 +1683,749 @@
                         List<ExcludedEntity> excludedEntities = generalSection != null
                                 ? generalSection.getExcludedEntities()
                                 : Collections.emptyList();
+                        boolean hasIncompleteUpe = false;
+                        if (upes != null) {
+                            for (Upe item : upes) {
+                                if (item == null || !item.isComplete()) {
+                                    hasIncompleteUpe = true;
+                                    break;
+                                }
+                            }
+                        }
+                        boolean hasIncompleteCe = false;
+                        if (constituentEntities != null) {
+                            for (ConstituentEntity item : constituentEntities) {
+                                if (item == null || !item.isComplete()) {
+                                    hasIncompleteCe = true;
+                                    break;
+                                }
+                            }
+                        }
+                        boolean hasIncompleteExcludedEntity = false;
+                        if (excludedEntities != null) {
+                            for (ExcludedEntity item : excludedEntities) {
+                                if (item == null || !item.isComplete()) {
+                                    hasIncompleteExcludedEntity = true;
+                                    break;
+                                }
+                            }
+                        }
+                        boolean generalDocComplete = generalDocSpec != null && generalDocSpec.isComplete();
+                        boolean recipientsComplete = generalRecipients != null && !generalRecipients.isEmpty();
+                        boolean upesComplete = upes != null && !upes.isEmpty() && !hasIncompleteUpe;
+                        boolean cesComplete = constituentEntities == null || constituentEntities.isEmpty() || !hasIncompleteCe;
+                        boolean excludedListComplete = excludedEntities == null || excludedEntities.isEmpty()
+                                || !hasIncompleteExcludedEntity;
                     %>
+                    <div class="field-grid">
+                        <div class="field-item"><strong>Entite mere ultime</strong><span>Identification de l'UPE et statuts GloBE applicables.</span></div>
+                        <div class="field-item"><strong>Entites constitutives</strong><span>Liste des entites du groupe et leurs liens de detention.</span></div>
+                        <div class="field-item"><strong>Entites exclues</strong><span>Entites hors perimetre et motifs d'exclusion.</span></div>
+                        <div class="field-item"><strong>Changements de structure</strong><span>Evenements de detention ou de structure depuis l'exercice precedent.</span></div>
+                    </div>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <h3>Informations generales / Perimetre du groupe</h3>
+                        <datalist id="general-country-code-options">
+                            <% for (ReferenceOption option : commonCountryCodes) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-rules-options">
+                            <% for (ReferenceOption option : rulesOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-globe-status-options">
+                            <% for (ReferenceOption option : globeStatusOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-pre-globe-status-options">
+                            <% for (ReferenceOption option : preGlobeStatusOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-tin-type-options">
+                            <% for (ReferenceOption option : tinTypeOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-ownership-type-options">
+                            <% for (ReferenceOption option : ownershipTypeOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-excluded-upe-options">
+                            <% for (ReferenceOption option : excludedUpeStatusOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-pope-ipe-options">
+                            <% for (ReferenceOption option : popeIpeOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+                        <datalist id="general-excluded-entity-options">
+                            <% for (ReferenceOption option : excludedEntityTypeOptions) { %>
+                                <option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option>
+                            <% } %>
+                        </datalist>
+
+                        <div class="accordion-controls" aria-label="Controle des accordions GeneralSection">
+                            <button class="button button-secondary" type="button" id="general-accordion-expand">Tout ouvrir</button>
+                            <button class="button button-secondary" type="button" id="general-accordion-collapse">Tout replier</button>
+                        </div>
+
+                        <div id="general-section-accordions" class="accordion-stack">
+                            <details class="accordion" open data-keep-open="true">
+                                <summary class="accordion-summary">
+                                    <span>
+                                        <span class="accordion-title">References documentaires GeneralSection</span>
+                                        <span class="accordion-subtitle">DocTypeIndic, DocRefId et CorrDocRefId</span>
+                                    </span>
+                                    <span class="accordion-meta"><%= validationBadge(validationResult, "generalSection.docSpec", generalDocComplete) %></span>
+                                </summary>
+                                <div class="accordion-body">
+                                    <div class="mini-grid">
+                                        <div class="form-field">
+                                            <label for="general-doc-type-indic">DocTypeIndic <span class="required-marker">*</span></label>
+                                            <%
+                                                String generalDocTypeIndic = generalDocSpec != null ? generalDocSpec.getDocTypeIndic() : null;
+                                            %>
+                                            <select id="general-doc-type-indic" name="generalSection.docSpec.docTypeIndic">
+                                                <option value="" <%= generalDocTypeIndic == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                                <% if (generalDocTypeIndic != null && !containsOption(docTypeIndicOptions, generalDocTypeIndic)) { %>
+                                                    <option value="<%= html(generalDocTypeIndic) %>" selected><%= html(generalDocTypeIndic) %> - Valeur actuelle</option>
+                                                <% } %>
+                                                <% for (ReferenceOption option : docTypeIndicOptions) { %>
+                                                    <option value="<%= html(option.getCode()) %>" <%= selected(generalDocTypeIndic, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                <% } %>
+                                            </select>
+                                        </div>
+                                        <div class="form-field">
+                                            <label for="general-doc-ref-id">DocRefId <span class="required-marker">*</span></label>
+                                            <input id="general-doc-ref-id" name="generalSection.docSpec.docRefId" type="text" maxlength="200" value="<%= html(generalDocSpec != null ? generalDocSpec.getDocRefId() : null) %>">
+                                        </div>
+                                        <div class="form-field">
+                                            <label for="general-corr-doc-ref-id">CorrDocRefId</label>
+                                            <input id="general-corr-doc-ref-id" name="generalSection.docSpec.corrDocRefId" type="text" maxlength="200" value="<%= html(generalDocSpec != null ? generalDocSpec.getCorrDocRefId() : null) %>">
+                                        </div>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <details class="accordion" open data-keep-open="true">
+                                <summary class="accordion-summary">
+                                    <span>
+                                        <span class="accordion-title">Juridictions destinataires</span>
+                                        <span class="accordion-subtitle"><%= html(countLabel("juridiction", "juridictions", generalRecipients != null ? generalRecipients.size() : 0)) %></span>
+                                    </span>
+                                    <span class="accordion-meta"><%= validationBadge(validationResult, "generalSection.recipientJurisdictionCodes", recipientsComplete) %></span>
+                                </summary>
+                                <div class="accordion-body">
+                                    <% if (generalRecipients == null || generalRecipients.isEmpty()) { %>
+                                        <div class="empty-state-inline">Aucune juridiction destinataire n'est encore renseignee.</div>
+                                    <% } else { %>
+                                        <div class="chip-row">
+                                            <% for (String recipient : generalRecipients) { %>
+                                                <span class="chip"><%= html(recipient) %></span>
+                                            <% } %>
+                                        </div>
+                                    <% } %>
+                                    <div class="form-field">
+                                        <label for="general-recipient-jurisdictions">RecJurCode <span class="required-marker">*</span></label>
+                                        <input id="general-recipient-jurisdictions" name="generalSection.recipientJurisdictionCodes" type="text" maxlength="200" value="<%= html(commaSeparated(generalRecipients)) %>" list="general-country-code-options">
+                                        <span class="field-help">Plusieurs juridictions peuvent etre saisies avec des virgules, par exemple FR,DE,IT.</span>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <details class="accordion" <%= detailsOpen(upes == null || upes.isEmpty() || hasIncompleteUpe) %>>
+                                <summary class="accordion-summary">
+                                    <span>
+                                        <span class="accordion-title">Entites meres ultimes</span>
+                                        <span class="accordion-subtitle"><%= html(countLabel("UPE", "UPE", upes != null ? upes.size() : 0)) %></span>
+                                    </span>
+                                    <span class="accordion-meta"><%= validationBadge(validationResult, "generalSection.ultimateParentEntities", upesComplete) %></span>
+                                </summary>
+                                <div class="accordion-actions">
+                                    <button class="button button-secondary" type="submit" name="action" value="add-upe">Ajouter une UPE</button>
+                                </div>
+                                <div class="accordion-body">
+                                    <% if (upes == null || upes.isEmpty()) { %>
+                                        <div class="empty-state-inline">Aucune UPE n'est encore creee.</div>
+                                    <% } else {
+                                        boolean openedIncompleteUpe = false;
+                                        for (int i = 0; i < upes.size(); i++) {
+                                            Upe upe = upes.get(i);
+                                            EntityIdentification upeId = upe != null ? upe.getIdentification() : null;
+                                            Tin upeTin = primaryTin(upeId);
+                                            String upePrefix = "generalSection.ultimateParentEntities[" + i + "]";
+                                            boolean upeComplete = upe != null && upe.isComplete();
+                                            boolean openUpe = !upeComplete && !openedIncompleteUpe;
+                                            openedIncompleteUpe = openedIncompleteUpe || openUpe;
+                                            String upeTypeLabel = Boolean.TRUE.equals(upe != null ? upe.getExcludedEntity() : null)
+                                                    ? "ExcludedUPE"
+                                                    : Boolean.FALSE.equals(upe != null ? upe.getExcludedEntity() : null)
+                                                            ? "OtherUPE"
+                                                            : "Type non renseigne";
+                                    %>
+                                        <details class="accordion entity-accordion accordion-nested" <%= detailsOpen(openUpe) %>>
+                                            <summary class="accordion-summary">
+                                                <span>
+                                                    <span class="accordion-title">UPE <%= i + 1 %> &mdash; <%= html(entitySummaryName(upeId)) %> &mdash; <%= html(tinSummary(upeTin)) %></span>
+                                                    <span class="accordion-subtitle"><%= html(upeTypeLabel) %></span>
+                                                </span>
+                                                <span class="accordion-meta"><%= validationBadge(validationResult, "generalSection.ultimateParentEntities[" + i + "]", upeComplete) %></span>
+                                            </summary>
+                                            <div class="accordion-actions">
+                                                <button class="button button-danger" type="submit" name="action" value="remove-upe:<%= i %>">Supprimer</button>
+                                            </div>
+                                            <div class="accordion-body">
+                                                <div class="mini-grid">
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-choice">Type UPE</label>
+                                                        <select id="upe-<%= i %>-choice" name="<%= upePrefix %>.excludedEntity">
+                                                            <option value="" <%= upe == null || upe.getExcludedEntity() == null ? "selected" : "" %>>Non renseigne</option>
+                                                            <option value="false" <%= selected(upe != null ? upe.getExcludedEntity() : null, false) %>>OtherUPE</option>
+                                                            <option value="true" <%= selected(upe != null ? upe.getExcludedEntity() : null, true) %>>ExcludedUPE</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-excluded-status">ExcludedUPEStatus</label>
+                                                        <input id="upe-<%= i %>-excluded-status" name="<%= upePrefix %>.excludedUpeStatus" type="text" maxlength="20" value="<%= html(upe != null ? upe.getExcludedUpeStatus() : null) %>" list="general-excluded-upe-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-art1035">Art10.3.5</label>
+                                                        <input id="upe-<%= i %>-art1035" name="<%= upePrefix %>.article1035JurisdictionCode" type="text" maxlength="2" value="<%= html(upe != null ? upe.getArticle1035JurisdictionCode() : null) %>" list="general-country-code-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-name">Name <span class="required-marker">*</span></label>
+                                                        <input id="upe-<%= i %>-name" name="<%= upePrefix %>.identification.name" type="text" maxlength="200" value="<%= html(upeId != null ? upeId.getName() : null) %>">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-residence">ResCountryCode</label>
+                                                        <input id="upe-<%= i %>-residence" name="<%= upePrefix %>.identification.residenceCountryCodes" type="text" maxlength="200" value="<%= html(commaSeparated(upeId != null ? upeId.getResidenceCountryCodes() : null)) %>" list="general-country-code-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-tin">TIN <span class="required-marker">*</span></label>
+                                                        <input id="upe-<%= i %>-tin" name="<%= upePrefix %>.identification.tins[0].value" type="text" maxlength="200" value="<%= html(tinValue(upeTin)) %>">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-tin-issued-by">TIN issuedBy</label>
+                                                        <input id="upe-<%= i %>-tin-issued-by" name="<%= upePrefix %>.identification.tins[0].issuedBy" type="text" maxlength="2" value="<%= html(tinIssuedBy(upeTin)) %>" list="general-country-code-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-tin-type">TypeOfTIN</label>
+                                                        <input id="upe-<%= i %>-tin-type" name="<%= upePrefix %>.identification.tins[0].typeOfTin" type="text" maxlength="20" value="<%= html(tinType(upeTin)) %>" list="general-tin-type-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-rules">Rules</label>
+                                                        <input id="upe-<%= i %>-rules" name="<%= upePrefix %>.identification.rules" type="text" maxlength="200" value="<%= html(commaSeparated(upeId != null ? upeId.getRules() : null)) %>" list="general-rules-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="upe-<%= i %>-globe-status">GlobeStatus</label>
+                                                        <input id="upe-<%= i %>-globe-status" name="<%= upePrefix %>.identification.globeStatuses" type="text" maxlength="200" value="<%= html(commaSeparated(upeId != null ? upeId.getGlobeStatuses() : null)) %>" list="general-globe-status-options">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </details>
+                                    <% } } %>
+                                </div>
+                            </details>
+
+                            <details class="accordion" <%= detailsOpen(constituentEntities == null || constituentEntities.isEmpty() || hasIncompleteCe) %>>
+                                <summary class="accordion-summary">
+                                    <span>
+                                        <span class="accordion-title">Entites constitutives et membres de JV Group</span>
+                                        <span class="accordion-subtitle"><%= html(countLabel("CE", "CE", constituentEntities != null ? constituentEntities.size() : 0)) %></span>
+                                    </span>
+                                    <span class="accordion-meta"><%= validationBadge(validationResult, "generalSection.constituentEntities", cesComplete) %></span>
+                                </summary>
+                                <div class="accordion-actions">
+                                    <button class="button button-secondary" type="submit" name="action" value="add-ce">Ajouter une CE</button>
+                                </div>
+                                <div class="accordion-body">
+                                    <% if (constituentEntities == null || constituentEntities.isEmpty()) { %>
+                                        <div class="empty-state-inline">Aucune entite constitutive n'est encore creee.</div>
+                                    <% } else {
+                                        boolean openedIncompleteCe = false;
+                                        for (int i = 0; i < constituentEntities.size(); i++) {
+                                            ConstituentEntity ce = constituentEntities.get(i);
+                                            EntityIdentification ceId = ce != null ? ce.getIdentification() : null;
+                                            Tin ceTin = primaryTin(ceId);
+                                            String cePrefix = "generalSection.constituentEntities[" + i + "]";
+                                            List<Ownership> ownerships = ce != null ? ce.getOwnerships() : Collections.emptyList();
+                                            List<OwnershipChange> changes = ce != null ? ce.getOwnershipChanges() : Collections.emptyList();
+                                            Qiir qiir = ce != null ? ce.getQiir() : null;
+                                            QiirException qiirException = qiir != null ? qiir.getException() : null;
+                                            Tin qiirTin = qiirException != null ? qiirException.getTin() : null;
+                                            Qutpr qutpr = ce != null ? ce.getQutpr() : null;
+                                            boolean ceComplete = ce != null && ce.isComplete();
+                                            boolean openCe = !ceComplete && !openedIncompleteCe;
+                                            openedIncompleteCe = openedIncompleteCe || openCe;
+                                            int ownershipCount = ownerships != null ? ownerships.size() : 0;
+                                    %>
+                                        <details class="accordion entity-accordion accordion-nested" <%= detailsOpen(openCe) %>>
+                                            <summary class="accordion-summary">
+                                                <span>
+                                                    <span class="accordion-title">CE <%= i + 1 %> &mdash; <%= html(entitySummaryName(ceId)) %> &mdash; <%= html(tinSummary(ceTin)) %></span>
+                                                    <span class="accordion-subtitle"><%= html(countrySummary(ceId)) %> &mdash; <%= html(countLabel("detention", "detentions", ownershipCount)) %></span>
+                                                </span>
+                                                <span class="accordion-meta"><%= validationBadge(validationResult, "generalSection.constituentEntities[" + i + "]", ceComplete) %></span>
+                                            </summary>
+                                            <div class="accordion-actions">
+                                                <button class="button button-danger" type="submit" name="action" value="remove-ce:<%= i %>">Supprimer</button>
+                                            </div>
+                                            <div class="accordion-body">
+                                                <div class="mini-grid">
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-name">Name <span class="required-marker">*</span></label>
+                                                        <input id="ce-<%= i %>-name" name="<%= cePrefix %>.identification.name" type="text" maxlength="200" value="<%= html(ceId != null ? ceId.getName() : null) %>">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-residence">ResCountryCode</label>
+                                                        <input id="ce-<%= i %>-residence" name="<%= cePrefix %>.identification.residenceCountryCodes" type="text" maxlength="200" value="<%= html(commaSeparated(ceId != null ? ceId.getResidenceCountryCodes() : null)) %>" list="general-country-code-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-tin">TIN <span class="required-marker">*</span></label>
+                                                        <input id="ce-<%= i %>-tin" name="<%= cePrefix %>.identification.tins[0].value" type="text" maxlength="200" value="<%= html(tinValue(ceTin)) %>">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-tin-issued-by">TIN issuedBy</label>
+                                                        <input id="ce-<%= i %>-tin-issued-by" name="<%= cePrefix %>.identification.tins[0].issuedBy" type="text" maxlength="2" value="<%= html(tinIssuedBy(ceTin)) %>" list="general-country-code-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-tin-type">TypeOfTIN</label>
+                                                        <input id="ce-<%= i %>-tin-type" name="<%= cePrefix %>.identification.tins[0].typeOfTin" type="text" maxlength="20" value="<%= html(tinType(ceTin)) %>" list="general-tin-type-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-rules">Rules</label>
+                                                        <input id="ce-<%= i %>-rules" name="<%= cePrefix %>.identification.rules" type="text" maxlength="200" value="<%= html(commaSeparated(ceId != null ? ceId.getRules() : null)) %>" list="general-rules-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="ce-<%= i %>-globe-status">GlobeStatus</label>
+                                                        <input id="ce-<%= i %>-globe-status" name="<%= cePrefix %>.identification.globeStatuses" type="text" maxlength="200" value="<%= html(commaSeparated(ceId != null ? ceId.getGlobeStatuses() : null)) %>" list="general-globe-status-options">
+                                                    </div>
+                                                </div>
+
+                                                <%
+                                                    boolean hasIncompleteOwnership = ownerships == null || ownerships.isEmpty();
+                                                    if (ownerships != null) {
+                                                        for (Ownership ownership : ownerships) {
+                                                            if (ownership == null || !ownership.isComplete()) {
+                                                                hasIncompleteOwnership = true;
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+                                                %>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(hasIncompleteOwnership) %>>
+                                                    <summary class="accordion-summary">
+                                                        <span>
+                                                            <span class="accordion-title">Detentions</span>
+                                                            <span class="accordion-subtitle"><%= html(countLabel("detention", "detentions", ownershipCount)) %></span>
+                                                        </span>
+                                                        <span class="accordion-meta"><%= validationBadge(validationResult, cePrefix + ".ownerships", !hasIncompleteOwnership) %></span>
+                                                    </summary>
+                                                    <div class="accordion-actions">
+                                                        <button class="button button-secondary" type="submit" name="action" value="add-ownership:<%= i %>">Ajouter une detention</button>
+                                                    </div>
+                                                    <div class="accordion-body">
+                                                        <% if (ownerships == null || ownerships.isEmpty()) { %>
+                                                            <div class="empty-state-inline">Aucune detention n'est encore renseignee pour cette CE.</div>
+                                                        <% } else {
+                                                            boolean openedIncompleteOwnership = false;
+                                                            for (int j = 0; j < ownerships.size(); j++) {
+                                                                Ownership ownership = ownerships.get(j);
+                                                                Tin ownerTin = ownership != null ? ownership.getOwnerTinDetail() : null;
+                                                                String ownershipPrefix = cePrefix + ".ownerships[" + j + "]";
+                                                                boolean ownershipComplete = ownership != null && ownership.isComplete();
+                                                                boolean openOwnership = !ownershipComplete && !openedIncompleteOwnership;
+                                                                openedIncompleteOwnership = openedIncompleteOwnership || openOwnership;
+                                                                String ownershipType = ownership != null && ownership.getOwnershipType() != null ? ownership.getOwnershipType() : "type non renseigne";
+                                                        %>
+                                                            <details class="accordion accordion-nested" <%= detailsOpen(openOwnership) %>>
+                                                                <summary class="accordion-summary">
+                                                                    <span>
+                                                                        <span class="accordion-title">Detention <%= j + 1 %> &mdash; <%= html(ownershipType) %> &mdash; <%= html(tinSummary(ownerTin)) %></span>
+                                                                        <span class="accordion-subtitle"><%= html(percentageDisplay(ownership != null ? ownership.getOwnershipPercentage() : null)) %>%</span>
+                                                                    </span>
+                                                                    <span class="accordion-meta"><%= validationBadge(validationResult, ownershipPrefix, ownershipComplete) %></span>
+                                                                </summary>
+                                                                <div class="accordion-actions">
+                                                                    <button class="button button-danger" type="submit" name="action" value="remove-ownership:<%= i %>:<%= j %>">Supprimer</button>
+                                                                </div>
+                                                                <div class="accordion-body">
+                                                                    <div class="mini-grid">
+                                                                        <div class="form-field">
+                                                                            <label for="ce-<%= i %>-ownership-<%= j %>-type">OwnershipType</label>
+                                                                            <input id="ce-<%= i %>-ownership-<%= j %>-type" name="<%= ownershipPrefix %>.ownershipType" type="text" maxlength="20" value="<%= html(ownership != null ? ownership.getOwnershipType() : null) %>" list="general-ownership-type-options">
+                                                                        </div>
+                                                                        <div class="form-field">
+                                                                            <label for="ce-<%= i %>-ownership-<%= j %>-tin">TIN du detenteur</label>
+                                                                            <input id="ce-<%= i %>-ownership-<%= j %>-tin" name="<%= ownershipPrefix %>.ownerTinDetail.value" type="text" maxlength="200" value="<%= html(tinValue(ownerTin)) %>">
+                                                                        </div>
+                                                                        <div class="form-field">
+                                                                            <label for="ce-<%= i %>-ownership-<%= j %>-issued-by">issuedBy</label>
+                                                                            <input id="ce-<%= i %>-ownership-<%= j %>-issued-by" name="<%= ownershipPrefix %>.ownerTinDetail.issuedBy" type="text" maxlength="2" value="<%= html(tinIssuedBy(ownerTin)) %>" list="general-country-code-options">
+                                                                        </div>
+                                                                        <div class="form-field">
+                                                                            <label for="ce-<%= i %>-ownership-<%= j %>-tin-type">TypeOfTIN</label>
+                                                                            <input id="ce-<%= i %>-ownership-<%= j %>-tin-type" name="<%= ownershipPrefix %>.ownerTinDetail.typeOfTin" type="text" maxlength="20" value="<%= html(tinType(ownerTin)) %>" list="general-tin-type-options">
+                                                                        </div>
+                                                                        <div class="form-field">
+                                                                            <label for="ce-<%= i %>-ownership-<%= j %>-percentage">OwnershipPercentage</label>
+                                                                            <input id="ce-<%= i %>-ownership-<%= j %>-percentage" name="<%= ownershipPrefix %>.ownershipPercentage" type="number" min="0" max="100" step="0.0001" value="<%= html(percentageDisplay(ownership != null ? ownership.getOwnershipPercentage() : null)) %>">
+                                                                            <span class="field-help">Saisir 50 pour 50 %. Le modele stocke 0,5.</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </details>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+
+                                                <%
+                                                    boolean hasIncompleteChange = false;
+                                                    if (changes != null) {
+                                                        for (OwnershipChange change : changes) {
+                                                            if (change == null || !change.isComplete()) {
+                                                                hasIncompleteChange = true;
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+                                                %>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(hasIncompleteChange) %>>
+                                                    <summary class="accordion-summary">
+                                                        <span>
+                                                            <span class="accordion-title">Changements pendant l'exercice</span>
+                                                            <span class="accordion-subtitle"><%= html(countLabel("changement", "changements", changes != null ? changes.size() : 0)) %></span>
+                                                        </span>
+                                                        <span class="accordion-meta"><%= (changes == null || changes.isEmpty()) ? optionalBadge(false) : validationBadge(validationResult, cePrefix + ".ownershipChanges", !hasIncompleteChange) %></span>
+                                                    </summary>
+                                                    <div class="accordion-actions">
+                                                        <button class="button button-secondary" type="submit" name="action" value="add-ownership-change:<%= i %>">Ajouter un changement</button>
+                                                    </div>
+                                                    <div class="accordion-body">
+                                                        <div class="inline-note">La situation apres changement correspond a l'identification et aux detentions courantes de la CE ; aucun bloc XML post ownership distinct n'est cree.</div>
+                                                        <% if (changes == null || changes.isEmpty()) { %>
+                                                            <div class="empty-state-inline">Aucun changement n'est encore renseigne pour cette CE.</div>
+                                                        <% } else {
+                                                            boolean openedIncompleteChange = false;
+                                                            for (int j = 0; j < changes.size(); j++) {
+                                                                OwnershipChange change = changes.get(j);
+                                                                String changePrefix = cePrefix + ".ownershipChanges[" + j + "]";
+                                                                List<PreOwnership> preOwnerships = change != null ? change.getPreOwnerships() : Collections.emptyList();
+                                                                boolean changeComplete = change != null && change.isComplete();
+                                                                boolean openChange = !changeComplete && !openedIncompleteChange;
+                                                                openedIncompleteChange = openedIncompleteChange || openChange;
+                                                        %>
+                                                            <details class="accordion accordion-nested" <%= detailsOpen(openChange) %>>
+                                                                <summary class="accordion-summary">
+                                                                    <span>
+                                                                        <span class="accordion-title">Changement <%= j + 1 %> &mdash; <%= html(dateValue(change != null ? change.getChangeDate() : null)) %></span>
+                                                                        <span class="accordion-subtitle"><%= html(countLabel("PreOwnership", "PreOwnership", preOwnerships != null ? preOwnerships.size() : 0)) %></span>
+                                                                    </span>
+                                                                    <span class="accordion-meta"><%= validationBadge(validationResult, changePrefix, changeComplete) %></span>
+                                                                </summary>
+                                                                <div class="accordion-actions">
+                                                                    <button class="button button-danger" type="submit" name="action" value="remove-ownership-change:<%= i %>:<%= j %>">Supprimer</button>
+                                                                </div>
+                                                                <div class="accordion-body">
+                                                                    <div class="mini-grid">
+                                                                        <div class="form-field">
+                                                                            <label for="ce-<%= i %>-change-<%= j %>-date">ChangeDate</label>
+                                                                            <input id="ce-<%= i %>-change-<%= j %>-date" name="<%= changePrefix %>.changeDate" type="date" value="<%= html(dateValue(change != null ? change.getChangeDate() : null)) %>">
+                                                                        </div>
+                                                                        <div class="form-field form-field-full">
+                                                                            <label for="ce-<%= i %>-change-<%= j %>-pre-status">PreGlobeStatus</label>
+                                                                            <input id="ce-<%= i %>-change-<%= j %>-pre-status" name="<%= changePrefix %>.preGlobeStatuses" type="text" maxlength="200" value="<%= html(commaSeparated(change != null ? change.getPreGlobeStatuses() : null)) %>" list="general-pre-globe-status-options">
+                                                                            <span class="field-help">Codes GIR701 a GIR721 separes par des virgules.</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <%
+                                                                        boolean hasIncompletePreOwnership = false;
+                                                                        if (preOwnerships != null) {
+                                                                            for (PreOwnership preOwnership : preOwnerships) {
+                                                                                if (preOwnership == null || !preOwnership.isComplete()) {
+                                                                                    hasIncompletePreOwnership = true;
+                                                                                    break;
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    %>
+                                                                    <details class="accordion accordion-nested" <%= detailsOpen(hasIncompletePreOwnership) %>>
+                                                                        <summary class="accordion-summary">
+                                                                            <span>
+                                                                                <span class="accordion-title">PreOwnership</span>
+                                                                                <span class="accordion-subtitle"><%= html(countLabel("detention anterieure", "detentions anterieures", preOwnerships != null ? preOwnerships.size() : 0)) %></span>
+                                                                            </span>
+                                                                            <span class="accordion-meta"><%= (preOwnerships == null || preOwnerships.isEmpty()) ? optionalBadge(false) : validationBadge(validationResult, changePrefix + ".preOwnerships", !hasIncompletePreOwnership) %></span>
+                                                                        </summary>
+                                                                        <div class="accordion-actions">
+                                                                            <button class="button button-secondary" type="submit" name="action" value="add-pre-ownership:<%= i %>:<%= j %>">Ajouter une detention anterieure</button>
+                                                                        </div>
+                                                                        <div class="accordion-body">
+                                                                            <% if (preOwnerships == null || preOwnerships.isEmpty()) { %>
+                                                                                <div class="empty-state-inline">Aucune detention anterieure n'est renseignee.</div>
+                                                                            <% } else {
+                                                                                boolean openedIncompletePreOwnership = false;
+                                                                                for (int k = 0; k < preOwnerships.size(); k++) {
+                                                                                    PreOwnership preOwnership = preOwnerships.get(k);
+                                                                                    Tin preTin = preOwnership != null ? preOwnership.getTin() : null;
+                                                                                    String prePrefix = changePrefix + ".preOwnerships[" + k + "]";
+                                                                                    boolean preComplete = preOwnership != null && preOwnership.isComplete();
+                                                                                    boolean openPre = !preComplete && !openedIncompletePreOwnership;
+                                                                                    openedIncompletePreOwnership = openedIncompletePreOwnership || openPre;
+                                                                                    String preType = preOwnership != null && preOwnership.getOwnershipType() != null ? preOwnership.getOwnershipType() : "type non renseigne";
+                                                                            %>
+                                                                                <details class="accordion accordion-nested" <%= detailsOpen(openPre) %>>
+                                                                                    <summary class="accordion-summary">
+                                                                                        <span>
+                                                                                            <span class="accordion-title">PreOwnership <%= k + 1 %> &mdash; <%= html(preType) %> &mdash; <%= html(tinSummary(preTin)) %></span>
+                                                                                            <span class="accordion-subtitle"><%= html(percentageDisplay(preOwnership != null ? preOwnership.getPreOwnershipPercentage() : null)) %>%</span>
+                                                                                        </span>
+                                                                                        <span class="accordion-meta"><%= validationBadge(validationResult, prePrefix, preComplete) %></span>
+                                                                                    </summary>
+                                                                                    <div class="accordion-actions">
+                                                                                        <button class="button button-danger" type="submit" name="action" value="remove-pre-ownership:<%= i %>:<%= j %>:<%= k %>">Supprimer</button>
+                                                                                    </div>
+                                                                                    <div class="accordion-body">
+                                                                                        <div class="mini-grid">
+                                                                                            <div class="form-field">
+                                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-type">OwnershipType</label>
+                                                                                                <input id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-type" name="<%= prePrefix %>.ownershipType" type="text" maxlength="20" value="<%= html(preOwnership != null ? preOwnership.getOwnershipType() : null) %>" list="general-ownership-type-options">
+                                                                                            </div>
+                                                                                            <div class="form-field">
+                                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin">TIN</label>
+                                                                                                <input id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin" name="<%= prePrefix %>.tin.value" type="text" maxlength="200" value="<%= html(tinValue(preTin)) %>">
+                                                                                            </div>
+                                                                                            <div class="form-field">
+                                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-issued-by">issuedBy</label>
+                                                                                                <input id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-issued-by" name="<%= prePrefix %>.tin.issuedBy" type="text" maxlength="2" value="<%= html(tinIssuedBy(preTin)) %>" list="general-country-code-options">
+                                                                                            </div>
+                                                                                            <div class="form-field">
+                                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin-type">TypeOfTIN</label>
+                                                                                                <input id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-tin-type" name="<%= prePrefix %>.tin.typeOfTin" type="text" maxlength="20" value="<%= html(tinType(preTin)) %>" list="general-tin-type-options">
+                                                                                            </div>
+                                                                                            <div class="form-field">
+                                                                                                <label for="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-percentage">PreOwnershipPercentage</label>
+                                                                                                <input id="ce-<%= i %>-change-<%= j %>-pre-<%= k %>-percentage" name="<%= prePrefix %>.preOwnershipPercentage" type="number" min="0" max="100" step="0.0001" value="<%= html(percentageDisplay(preOwnership != null ? preOwnership.getPreOwnershipPercentage() : null)) %>">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </details>
+                                                                            <% } } %>
+                                                                        </div>
+                                                                    </details>
+                                                                </div>
+                                                            </details>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+
+                                                <%
+                                                    boolean qiirHasValue = qiir != null && qiir.hasAnyValue();
+                                                    boolean qiirComplete = qiir == null || qiir.isComplete();
+                                                %>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(qiirHasValue && !qiirComplete) %>>
+                                                    <summary class="accordion-summary">
+                                                        <span>
+                                                            <span class="accordion-title">QIIR</span>
+                                                            <span class="accordion-subtitle"><%= html(qiir != null && qiir.getPopeIpe() != null ? qiir.getPopeIpe() : "Non renseigne") %></span>
+                                                        </span>
+                                                        <span class="accordion-meta"><%= qiirHasValue ? validationBadge(validationResult, cePrefix + ".qiir", qiirComplete) : optionalBadge(false) %></span>
+                                                    </summary>
+                                                    <div class="accordion-body">
+                                                        <div class="inline-note">A completer uniquement pour une CE POPE, IPE ou Parent Entity Art10.3.5.</div>
+                                                        <div class="mini-grid">
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qiir-pope-ipe">POPE-IPE</label>
+                                                                <input id="ce-<%= i %>-qiir-pope-ipe" name="<%= cePrefix %>.qiir.popeIpe" type="text" maxlength="20" value="<%= html(qiir != null ? qiir.getPopeIpe() : null) %>" list="general-pope-ipe-options">
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qiir-exception-rule">ExceptionRule</label>
+                                                                <%
+                                                                    String exceptionRule = qiirException != null ? qiirException.getExceptionRule() : null;
+                                                                %>
+                                                                <select id="ce-<%= i %>-qiir-exception-rule" name="<%= cePrefix %>.qiir.exception.exceptionRule">
+                                                                    <option value="" <%= exceptionRule == null ? "selected" : "" %>>Aucune exception</option>
+                                                                    <option value="<%= QiirException.RULE_ART_2_1_3 %>" <%= selected(exceptionRule, QiirException.RULE_ART_2_1_3) %>>Art2.1.3</option>
+                                                                    <option value="<%= QiirException.RULE_ART_2_1_5 %>" <%= selected(exceptionRule, QiirException.RULE_ART_2_1_5) %>>Art2.1.5</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qiir-tin">TIN exception</label>
+                                                                <input id="ce-<%= i %>-qiir-tin" name="<%= cePrefix %>.qiir.exception.tin.value" type="text" maxlength="200" value="<%= html(tinValue(qiirTin)) %>">
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qiir-issued-by">TIN issuedBy</label>
+                                                                <input id="ce-<%= i %>-qiir-issued-by" name="<%= cePrefix %>.qiir.exception.tin.issuedBy" type="text" maxlength="2" value="<%= html(tinIssuedBy(qiirTin)) %>" list="general-country-code-options">
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qiir-tin-type">TypeOfTIN</label>
+                                                                <input id="ce-<%= i %>-qiir-tin-type" name="<%= cePrefix %>.qiir.exception.tin.typeOfTin" type="text" maxlength="20" value="<%= html(tinType(qiirTin)) %>" list="general-tin-type-options">
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </details>
+
+                                                <%
+                                                    boolean qutprHasValue = qutpr != null && qutpr.hasAnyValue();
+                                                    boolean qutprComplete = qutpr == null || qutpr.isComplete();
+                                                    Boolean qutprArt93 = qutpr != null ? qutpr.getArt93() : null;
+                                                    Boolean upeOwnership = qutpr != null ? qutpr.getUpeOwnership() : null;
+                                                %>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(qutprHasValue && !qutprComplete) %>>
+                                                    <summary class="accordion-summary">
+                                                        <span>
+                                                            <span class="accordion-title">QUTPR</span>
+                                                            <span class="accordion-subtitle">Art9.3 : <%= html(displayValue(qutprArt93)) %></span>
+                                                        </span>
+                                                        <span class="accordion-meta"><%= qutprHasValue ? validationBadge(validationResult, cePrefix + ".qutpr", qutprComplete) : optionalBadge(false) %></span>
+                                                    </summary>
+                                                    <div class="accordion-body">
+                                                        <% if (Boolean.TRUE.equals(qutprArt93)) { %>
+                                                            <div class="inline-note">Art9.3 est a oui : AggOwnership et UPEOwnership ne sont normalement pas completes.</div>
+                                                        <% } %>
+                                                        <div class="mini-grid">
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qutpr-art93">Art9.3</label>
+                                                                <select id="ce-<%= i %>-qutpr-art93" name="<%= cePrefix %>.qutpr.art93">
+                                                                    <option value="" <%= qutprArt93 == null ? "selected" : "" %>>Non renseigne</option>
+                                                                    <option value="true" <%= selected(qutprArt93, true) %>>Oui</option>
+                                                                    <option value="false" <%= selected(qutprArt93, false) %>>Non</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qutpr-agg">AggOwnership</label>
+                                                                <input id="ce-<%= i %>-qutpr-agg" name="<%= cePrefix %>.qutpr.aggregateOwnership" type="number" min="0" max="100" step="0.0001" value="<%= html(percentageDisplay(qutpr != null ? qutpr.getAggregateOwnership() : null)) %>">
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label for="ce-<%= i %>-qutpr-upe">UPEOwnership</label>
+                                                                <select id="ce-<%= i %>-qutpr-upe" name="<%= cePrefix %>.qutpr.upeOwnership">
+                                                                    <option value="" <%= upeOwnership == null ? "selected" : "" %>>Non renseigne</option>
+                                                                    <option value="true" <%= selected(upeOwnership, true) %>>Oui</option>
+                                                                    <option value="false" <%= selected(upeOwnership, false) %>>Non</option>
+                                                                </select>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </details>
+                                            </div>
+                                        </details>
+                                    <% } } %>
+                                </div>
+                            </details>
+
+                            <details class="accordion" <%= detailsOpen(excludedEntities == null || excludedEntities.isEmpty() || hasIncompleteExcludedEntity) %>>
+                                <summary class="accordion-summary">
+                                    <span>
+                                        <span class="accordion-title">Entites exclues</span>
+                                        <span class="accordion-subtitle"><%= html(countLabel("entite", "entites", excludedEntities != null ? excludedEntities.size() : 0)) %></span>
+                                    </span>
+                                    <span class="accordion-meta"><%= (excludedEntities == null || excludedEntities.isEmpty()) ? optionalBadge(false) : validationBadge(validationResult, "generalSection.excludedEntities", excludedListComplete) %></span>
+                                </summary>
+                                <div class="accordion-actions">
+                                    <button class="button button-secondary" type="submit" name="action" value="add-excluded-entity">Ajouter une entite exclue</button>
+                                </div>
+                                <div class="accordion-body">
+                                    <% if (excludedEntities == null || excludedEntities.isEmpty()) { %>
+                                        <div class="empty-state-inline">Aucune entite exclue n'est encore creee.</div>
+                                    <% } else {
+                                        boolean openedIncompleteExcludedEntity = false;
+                                        for (int i = 0; i < excludedEntities.size(); i++) {
+                                            ExcludedEntity excludedEntity = excludedEntities.get(i);
+                                            String excludedPrefix = "generalSection.excludedEntities[" + i + "]";
+                                            boolean excludedComplete = excludedEntity != null && excludedEntity.isComplete();
+                                            boolean openExcluded = !excludedComplete && !openedIncompleteExcludedEntity;
+                                            openedIncompleteExcludedEntity = openedIncompleteExcludedEntity || openExcluded;
+                                    %>
+                                        <details class="accordion entity-accordion accordion-nested" <%= detailsOpen(openExcluded) %>>
+                                            <summary class="accordion-summary">
+                                                <span>
+                                                    <span class="accordion-title">Entite exclue <%= i + 1 %> &mdash; <%= html(displayValue(excludedEntity != null ? excludedEntity.getName() : null)) %></span>
+                                                    <span class="accordion-subtitle"><%= html(displayValue(excludedEntity != null ? excludedEntity.getType() : null)) %></span>
+                                                </span>
+                                                <span class="accordion-meta"><%= validationBadge(validationResult, excludedPrefix, excludedComplete) %></span>
+                                            </summary>
+                                            <div class="accordion-actions">
+                                                <button class="button button-danger" type="submit" name="action" value="remove-excluded-entity:<%= i %>">Supprimer</button>
+                                            </div>
+                                            <div class="accordion-body">
+                                                <div class="mini-grid">
+                                                    <div class="form-field">
+                                                        <label for="excluded-<%= i %>-name">Name</label>
+                                                        <input id="excluded-<%= i %>-name" name="<%= excludedPrefix %>.name" type="text" maxlength="200" value="<%= html(excludedEntity != null ? excludedEntity.getName() : null) %>">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="excluded-<%= i %>-type">Type</label>
+                                                        <input id="excluded-<%= i %>-type" name="<%= excludedPrefix %>.type" type="text" maxlength="20" value="<%= html(excludedEntity != null ? excludedEntity.getType() : null) %>" list="general-excluded-entity-options">
+                                                    </div>
+                                                    <div class="form-field">
+                                                        <label for="excluded-<%= i %>-change">Change</label>
+                                                        <%
+                                                            Boolean excludedChange = excludedEntity != null ? excludedEntity.getChangedSincePreviousYear() : null;
+                                                        %>
+                                                        <select id="excluded-<%= i %>-change" name="<%= excludedPrefix %>.changedSincePreviousYear">
+                                                            <option value="" <%= excludedChange == null ? "selected" : "" %>>Non renseigne</option>
+                                                            <option value="true" <%= selected(excludedChange, true) %>>Oui</option>
+                                                            <option value="false" <%= selected(excludedChange, false) %>>Non</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </details>
+                                    <% } } %>
+                                </div>
+                            </details>
+
+                            <details class="accordion">
+                                <summary class="accordion-summary">
+                                    <span>
+                                        <span class="accordion-title">Changements non reportes</span>
+                                        <span class="accordion-subtitle">Indicateur UnreportChangeCorpStr</span>
+                                    </span>
+                                    <span class="accordion-meta"><%= generalSection != null && generalSection.getUnreportedChangesInCorporateStructure() != null ? completionBadge(true) : optionalBadge(false) %></span>
+                                </summary>
+                                <div class="accordion-body">
+                                    <div class="form-field">
+                                        <label for="general-unreported-changes">UnreportChangeCorpStr</label>
+                                        <select id="general-unreported-changes" name="generalSection.unreportedChangesInCorporateStructure">
+                                            <option value="" <%= generalSection == null || generalSection.getUnreportedChangesInCorporateStructure() == null ? "selected" : "" %>>Non renseign&eacute;</option>
+                                            <option value="true" <%= generalSection != null && Boolean.TRUE.equals(generalSection.getUnreportedChangesInCorporateStructure()) ? "selected" : "" %>>Oui</option>
+                                            <option value="false" <%= generalSection != null && Boolean.FALSE.equals(generalSection.getUnreportedChangesInCorporateStructure()) ? "selected" : "" %>>Non</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <details class="accordion">
+                                <summary class="accordion-summary">
+                                    <span>
+                                        <span class="accordion-title">Informations additionnelles</span>
+                                        <span class="accordion-subtitle">AdditionalInfo et futur composant AdditionalDataPoint</span>
+                                    </span>
+                                    <span class="accordion-meta"><%= generalSection != null && generalSection.getAdditionalInfo() != null ? completionBadge(true) : optionalBadge(false) %></span>
+                                </summary>
+                                <div class="accordion-body">
+                                    <div class="form-field">
+                                        <label for="general-additional-info">AdditionalInfo</label>
+                                        <textarea id="general-additional-info" name="generalSection.additionalInfo"><%= html(generalSection != null ? generalSection.getAdditionalInfo() : null) %></textarea>
+                                    </div>
+                                    <div class="inline-note">TODO : brancher un composant AdditionalDataPoint dedie. Le modele Java existe deja, mais aucun composant reutilisable n'est encore present dans cette JSP.</div>
+                                </div>
+                            </details>
+                        </div>
+
+                        <div class="form-actions">
+                            <button class="button button-primary" type="submit" name="action" value="save-step">Enregistrer ce bloc</button>
+                        </div>
+                    </form>
+                    <%-- Ancien affichage GeneralSection remplace par les accordions ci-dessus.
                     <div class="field-grid">
                         <div class="field-item"><strong>Entite mere ultime</strong><span>Identification de l'UPE et statuts GloBE applicables.</span></div>
                         <div class="field-item"><strong>Entites constitutives</strong><span>Liste des entites du groupe et leurs liens de detention.</span></div>
@@ -2043,6 +2998,7 @@
                             <button class="button button-primary" type="submit" name="action" value="save-step">Enregistrer ce bloc</button>
                         </div>
                     </form>
+                    --%>
                 <% } else if (currentStep == GlobeWorkflowStep.SUMMARY) { %>
                     <div class="field-grid">
                         <div class="field-item"><strong>Synthese par juridiction</strong><span>Donnees agregees par pays ou sous-groupe.</span></div>
@@ -2128,5 +3084,26 @@
         </main>
     </div>
 </div>
+<script>
+(() => {
+    const root = document.getElementById('general-section-accordions');
+    if (!root) {
+        return;
+    }
+    const openButton = document.getElementById('general-accordion-expand');
+    const closeButton = document.getElementById('general-accordion-collapse');
+    const details = () => root.querySelectorAll('details');
+    if (openButton) {
+        openButton.addEventListener('click', () => details().forEach((item) => {
+            item.open = true;
+        }));
+    }
+    if (closeButton) {
+        closeButton.addEventListener('click', () => details().forEach((item) => {
+            item.open = item.dataset.keepOpen === 'true';
+        }));
+    }
+})();
+</script>
 </body>
 </html>
