@@ -40,6 +40,7 @@ import fr.openglobexml.model.Upe;
 import fr.openglobexml.model.UtprJurisdiction;
 import fr.openglobexml.model.UtprSafeHarbour;
 import fr.openglobexml.model.UtprAttributionLine;
+import fr.openglobexml.service.docspec.DocSpecValidationService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -53,11 +54,20 @@ import java.util.Locale;
 public class GlobeReturnValidationService {
 
     private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
-    private static final int DOC_REF_ID_MAX_LENGTH = 200;
     private static final int FINANCIAL_ACCOUNTING_STANDARD_MAX_LENGTH = 200;
     private static final String FRENCH_TIN_TYPE = "GIR3001";
     private static final String NO_TIN_TYPE = "GIR3004";
     private static final String NOTIN_VALUE = "NOTIN";
+
+    private final DocSpecValidationService docSpecValidationService;
+
+    public GlobeReturnValidationService() {
+        this(new DocSpecValidationService());
+    }
+
+    public GlobeReturnValidationService(DocSpecValidationService docSpecValidationService) {
+        this.docSpecValidationService = docSpecValidationService;
+    }
 
     public ValidationResult validateDraft(GlobeReturn draft) {
         ValidationResult result = new ValidationResult();
@@ -68,23 +78,34 @@ public class GlobeReturnValidationService {
 
         result.addAll(validateMessageSpec(draft.getMessageSpec()));
         result.addAll(validateFilingInfo(draft.getFilingInfo(), draft.getMessageSpec()));
-        result.addAll(validateGeneralSection(draft.getGeneralSection()));
+        result.addAll(validateGeneralSection(draft.getGeneralSection(), draft.getMessageSpec(), draft.getFilingInfo()));
 
         if (draft.getSummaries() == null || draft.getSummaries().isEmpty()) {
             result.addWarning("summaries", "summary.missing", "Aucune synthese n'est encore renseignee.");
         } else {
             for (int i = 0; i < draft.getSummaries().size(); i++) {
-                result.addAll(validateSummary(draft.getSummaries().get(i), "summaries[" + i + "]"));
+                result.addAll(validateSummary(
+                        draft.getSummaries().get(i),
+                        "summaries[" + i + "]",
+                        draft.getFilingInfo(),
+                        draft.getMessageSpec()));
             }
         }
 
-        result.addAll(validateJurisdictionSections(draft.getJurisdictionSections()));
+        result.addAll(validateJurisdictionSections(
+                draft.getJurisdictionSections(),
+                draft.getMessageSpec(),
+                draft.getFilingInfo()));
 
         if (draft.getUtprAttributions() != null) {
             for (int i = 0; i < draft.getUtprAttributions().size(); i++) {
                 UTPRAttribution attribution = draft.getUtprAttributions().get(i);
                 if (hasUtprAttributionData(attribution)) {
-                    result.addAll(validateUtprAttribution(attribution, "utprAttributions[" + i + "]"));
+                    result.addAll(validateUtprAttribution(
+                            attribution,
+                            "utprAttributions[" + i + "]",
+                            draft.getFilingInfo(),
+                            draft.getMessageSpec()));
                 }
             }
         }
@@ -158,13 +179,26 @@ public class GlobeReturnValidationService {
     }
 
     public ValidationResult validateGeneralSection(GeneralSection generalSection) {
+        return validateGeneralSection(generalSection, null, null);
+    }
+
+    public ValidationResult validateGeneralSection(
+            GeneralSection generalSection,
+            MessageSpec messageSpec,
+            FilingInfo filingInfo) {
         ValidationResult result = new ValidationResult();
         if (generalSection == null) {
             result.addBlocking("generalSection", "generalSection.missing", "Le bloc GeneralSection est absent.");
             return result;
         }
 
-        validateDocSpec(result, "generalSection.docSpec", generalSection.getDocSpec());
+        docSpecValidationService.validateDocSpecForBlock(
+                result,
+                "generalSection.docSpec",
+                "GeneralSection",
+                generalSection.getDocSpec(),
+                filingInfo,
+                messageSpec);
         requireCountryCodeList(result, "generalSection.recipientJurisdictionCodes",
                 generalSection.getRecipientJurisdictionCodes(),
                 "generalSection.recipientJurisdictionCodes.required",
@@ -187,14 +221,21 @@ public class GlobeReturnValidationService {
     }
 
     public ValidationResult validateSummary(Summary summary) {
-        return validateSummary(summary, "summary");
+        return validateSummary(summary, "summary", null, null);
     }
 
     public ValidationResult validateJurisdictionSection(JurisdictionSection jurisdictionSection) {
-        return validateJurisdictionSection(jurisdictionSection, "jurisdictionSection");
+        return validateJurisdictionSection(jurisdictionSection, "jurisdictionSection", null, null);
     }
 
     public ValidationResult validateJurisdictionSections(List<JurisdictionSection> jurisdictionSections) {
+        return validateJurisdictionSections(jurisdictionSections, null, null);
+    }
+
+    public ValidationResult validateJurisdictionSections(
+            List<JurisdictionSection> jurisdictionSections,
+            MessageSpec messageSpec,
+            FilingInfo filingInfo) {
         ValidationResult result = new ValidationResult();
         if (jurisdictionSections == null || jurisdictionSections.isEmpty()) {
             result.addError(
@@ -206,23 +247,35 @@ public class GlobeReturnValidationService {
         for (int i = 0; i < jurisdictionSections.size(); i++) {
             result.addAll(validateJurisdictionSection(
                     jurisdictionSections.get(i),
-                    "jurisdictionSections[" + i + "]"));
+                    "jurisdictionSections[" + i + "]",
+                    filingInfo,
+                    messageSpec));
         }
         return result;
     }
 
     public ValidationResult validateUtprAttribution(UTPRAttribution utprAttribution) {
-        return validateUtprAttribution(utprAttribution, "utprAttribution");
+        return validateUtprAttribution(utprAttribution, "utprAttribution", null, null);
     }
 
-    private ValidationResult validateSummary(Summary summary, String path) {
+    private ValidationResult validateSummary(
+            Summary summary,
+            String path,
+            FilingInfo filingInfo,
+            MessageSpec messageSpec) {
         ValidationResult result = new ValidationResult();
         if (summary == null) {
             result.addBlocking(path, "summary.missing", "La synthese est absente.");
             return result;
         }
 
-        validateDocSpec(result, path + ".docSpec", summary.getDocSpec());
+        docSpecValidationService.validateDocSpecForBlock(
+                result,
+                path + ".docSpec",
+                "Summary",
+                summary.getDocSpec(),
+                filingInfo,
+                messageSpec);
         requireCountryCodeList(result, path + ".recipientJurisdictionCodes", summary.getRecipientJurisdictionCodes(),
                 "summary.recipientJurisdictionCodes.required",
                 "Au moins une juridiction destinataire est attendue.");
@@ -238,14 +291,24 @@ public class GlobeReturnValidationService {
         return result;
     }
 
-    private ValidationResult validateJurisdictionSection(JurisdictionSection jurisdictionSection, String path) {
+    private ValidationResult validateJurisdictionSection(
+            JurisdictionSection jurisdictionSection,
+            String path,
+            FilingInfo filingInfo,
+            MessageSpec messageSpec) {
         ValidationResult result = new ValidationResult();
         if (jurisdictionSection == null) {
             result.addBlocking(path, "jurisdictionSection.missing", "La section juridiction est absente.");
             return result;
         }
 
-        validateDocSpec(result, path + ".docSpec", jurisdictionSection.getDocSpec());
+        docSpecValidationService.validateDocSpecForBlock(
+                result,
+                path + ".docSpec",
+                "JurisdictionSection",
+                jurisdictionSection.getDocSpec(),
+                filingInfo,
+                messageSpec);
         requireCountryCodeList(result, path + ".recipientJurisdictionCodes",
                 jurisdictionSection.getRecipientJurisdictionCodes(),
                 "jurisdictionSection.recipientJurisdictionCodes.required",
@@ -486,14 +549,24 @@ public class GlobeReturnValidationService {
         checkUnitPercentage(result, path + ".citRate", utpr.getCitRate());
     }
 
-    private ValidationResult validateUtprAttribution(UTPRAttribution utprAttribution, String path) {
+    private ValidationResult validateUtprAttribution(
+            UTPRAttribution utprAttribution,
+            String path,
+            FilingInfo filingInfo,
+            MessageSpec messageSpec) {
         ValidationResult result = new ValidationResult();
         if (utprAttribution == null) {
             result.addBlocking(path, "utprAttribution.missing", "Le bloc UTPRAttribution est absent.");
             return result;
         }
 
-        validateDocSpec(result, path + ".docSpec", utprAttribution.getDocSpec());
+        docSpecValidationService.validateDocSpecForBlock(
+                result,
+                path + ".docSpec",
+                "UTPRAttribution",
+                utprAttribution.getDocSpec(),
+                filingInfo,
+                messageSpec);
         requireCountryCodeList(result, path + ".recipientJurisdictionCodes",
                 utprAttribution.getRecipientJurisdictionCodes(),
                 "utprAttribution.recipientJurisdictionCodes.required",
@@ -513,30 +586,19 @@ public class GlobeReturnValidationService {
         return result;
     }
 
-    private void validateDocSpec(ValidationResult result, String path, DocSpec docSpec) {
-        if (docSpec == null) {
-            result.addError(path, "docSpec.required", "Les references techniques du document sont obligatoires.");
-            return;
-        }
-        requireText(result, path + ".docTypeIndic", docSpec.getDocTypeIndic(),
-                "docSpec.docTypeIndic.required", "Le type de document est obligatoire.");
-        requireText(result, path + ".docRefId", docSpec.getDocRefId(),
-                "docSpec.docRefId.required", "La reference du document est obligatoire.");
-    }
-
     private void validateFilingDocSpec(
             ValidationResult result,
             String path,
             FilingInfo filingInfo,
             MessageSpec messageSpec) {
         DocSpec docSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
-        validateDocSpec(result, path, docSpec);
-        if (docSpec == null) {
-            return;
-        }
-
-        validateDocRefIdFormat(result, path + ".docRefId", docSpec.getDocRefId());
-        addFilingDocRefFranceHints(result, path + ".docRefId", filingInfo, messageSpec, docSpec);
+        docSpecValidationService.validateDocSpecForBlock(
+                result,
+                path,
+                "FilingInfo",
+                docSpec,
+                filingInfo,
+                messageSpec);
     }
 
     private void validateFilingEntity(ValidationResult result, String path, FilingEntity entity) {
@@ -1026,58 +1088,6 @@ public class GlobeReturnValidationService {
         }
     }
 
-    private void validateDocRefIdFormat(ValidationResult result, String fieldPath, String docRefId) {
-        if (!hasText(docRefId)) {
-            return;
-        }
-
-        String cleanValue = docRefId.trim();
-        if (cleanValue.length() > DOC_REF_ID_MAX_LENGTH) {
-            result.addWarning(fieldPath, "docSpec.docRefId.tooLong",
-                    "La reference DocRefId ne devrait pas depasser 200 caracteres.");
-        }
-        if (containsWhitespace(cleanValue)) {
-            result.addWarning(fieldPath, "docSpec.docRefId.space",
-                    "La reference DocRefId doit etre concatenee sans espace.");
-        }
-        if (cleanValue.contains("_")) {
-            result.addWarning(fieldPath, "docSpec.docRefId.underscore",
-                    "La reference DocRefId ne devrait pas contenir de underscore.");
-        }
-        if (cleanValue.contains("-")) {
-            result.addWarning(fieldPath, "docSpec.docRefId.hyphen",
-                    "La reference DocRefId ne devrait pas contenir de tiret.");
-        }
-        if (!cleanValue.matches("[A-Za-z0-9]+")) {
-            result.addWarning(fieldPath, "docSpec.docRefId.nonAlphanumeric",
-                    "La reference DocRefId devrait contenir uniquement des caracteres alphanumeriques.");
-        }
-    }
-
-    private void addFilingDocRefFranceHints(
-            ValidationResult result,
-            String fieldPath,
-            FilingInfo filingInfo,
-            MessageSpec messageSpec,
-            DocSpec docSpec) {
-        if (!isFrenchFiling(filingInfo, messageSpec) || docSpec == null || !hasText(docSpec.getDocRefId())) {
-            return;
-        }
-
-        Integer reportingYear = resolveFilingReportingYear(filingInfo, messageSpec);
-        String siren = resolveFilingSiren(filingInfo);
-        if (reportingYear == null || !hasText(siren)) {
-            return;
-        }
-
-        String expectedPrefix = "FR" + reportingYear + siren;
-        String cleanDocRefId = removeWhitespace(docSpec.getDocRefId()).toUpperCase(Locale.ROOT);
-        if (!cleanDocRefId.startsWith(expectedPrefix)) {
-            result.addWarning(fieldPath, "docSpec.docRefId.francePrefix",
-                    "Pour un depot France, DocRefId devrait commencer par " + expectedPrefix + ".");
-        }
-    }
-
     private void checkCurrencyCode(ValidationResult result, String fieldPath, String value) {
         if (hasText(value) && value.trim().length() != 3) {
             result.addError(fieldPath, "currencyCode.invalidLength",
@@ -1135,27 +1145,6 @@ public class GlobeReturnValidationService {
 
     private boolean isFrance(String value) {
         return hasText(value) && "FR".equalsIgnoreCase(value.trim());
-    }
-
-    private boolean isFrenchFiling(FilingInfo filingInfo, MessageSpec messageSpec) {
-        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
-        return isFrance(messageSpec != null ? messageSpec.getTransmittingCountry() : null)
-                || isFrance(messageSpec != null ? messageSpec.getReceivingCountry() : null)
-                || isFrance(filingEntity != null ? filingEntity.getResidenceCountryCode() : null)
-                || isFrance(filingEntity != null ? filingEntity.getTinIssuedBy() : null);
-    }
-
-    private Integer resolveFilingReportingYear(FilingInfo filingInfo, MessageSpec messageSpec) {
-        if (messageSpec != null && messageSpec.getReportingPeriod() != null) {
-            return messageSpec.getReportingPeriod().getYear();
-        }
-        ReportingPeriod period = filingInfo != null ? filingInfo.getPeriod() : null;
-        return period != null && period.getEndDate() != null ? period.getEndDate().getYear() : null;
-    }
-
-    private String resolveFilingSiren(FilingInfo filingInfo) {
-        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
-        return normalizeAlphanumeric(filingEntity != null ? filingEntity.getTin() : null);
     }
 
     private boolean looksLikeFrenchSirenOrIdsp(String value) {

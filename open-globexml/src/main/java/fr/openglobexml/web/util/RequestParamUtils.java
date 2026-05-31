@@ -33,6 +33,16 @@ public final class RequestParamUtils {
     }
 
     public static String getAction(HttpServletRequest request) {
-        return getString(request, ACTION_PARAMETER);
+        String[] values = request.getParameterValues(ACTION_PARAMETER);
+        if (values == null || values.length == 0) {
+            return null;
+        }
+        for (int i = values.length - 1; i >= 0; i--) {
+            String value = values[i];
+            if (value != null && !value.trim().isEmpty()) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 }

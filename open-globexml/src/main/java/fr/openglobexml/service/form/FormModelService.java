@@ -4,21 +4,27 @@ import fr.openglobexml.model.AccountingInfo;
 import fr.openglobexml.model.DocSpec;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
+import fr.openglobexml.model.GeneralSection;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.JurisdictionSection;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.UTPRAttribution;
+import fr.openglobexml.service.docspec.DocSpecDefaultsService;
+import fr.openglobexml.service.docspec.DocSpecFormModel;
 import fr.openglobexml.service.filing.FilingInfoDefaultsService;
 import fr.openglobexml.service.message.MessageSpecDefaultsService;
 import fr.openglobexml.service.reference.ReferenceDataService;
+import fr.openglobexml.service.reference.ReferenceOption;
 import fr.openglobexml.service.validation.GlobeReturnValidationService;
 import fr.openglobexml.service.validation.ValidationResult;
 import fr.openglobexml.service.workflow.GlobeWorkflowService;
 import fr.openglobexml.service.workflow.GlobeWorkflowStep;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -34,6 +40,7 @@ public class FormModelService {
     private final ReferenceDataService referenceDataService;
     private final MessageSpecDefaultsService messageSpecDefaultsService;
     private final FilingInfoDefaultsService filingInfoDefaultsService;
+    private final DocSpecDefaultsService docSpecDefaultsService;
 
     public FormModelService() {
         this(new GlobeWorkflowService(), new GlobeReturnValidationService(), new ReferenceDataService(),
@@ -67,6 +74,7 @@ public class FormModelService {
         this.referenceDataService = referenceDataService;
         this.messageSpecDefaultsService = messageSpecDefaultsService;
         this.filingInfoDefaultsService = filingInfoDefaultsService;
+        this.docSpecDefaultsService = new DocSpecDefaultsService();
     }
 
     public Map<String, Object> buildWelcomeModel(GlobeReturn draft) {
@@ -111,6 +119,7 @@ public class FormModelService {
         ReportingPeriod filingPeriod = filingInfo != null ? filingInfo.getPeriod() : null;
         DocSpec filingDocSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
         MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
+        List<ReferenceOption> docTypeIndicOptions = referenceDataService.getDocTypeIndicOptions();
 
         Map<String, Object> model = buildBaseModel(
                 draft,
@@ -121,7 +130,16 @@ public class FormModelService {
         model.put("accountingInfo", accountingInfo);
         model.put("filingPeriod", filingPeriod);
         model.put("filingDocSpec", filingDocSpec);
-        model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
+        model.put("docTypeIndicOptions", docTypeIndicOptions);
+        model.put("filingDocSpecForm", docSpecDefaultsService.buildFormModel(
+                DocSpecDefaultsService.FILING_INFO,
+                "FilingInfo",
+                "filingInfo.docSpec",
+                "filingInfo.docSpec",
+                filingDocSpec,
+                docTypeIndicOptions,
+                messageSpec,
+                filingInfo));
         model.put("filingEntityRoleOptions", referenceDataService.getFilingEntityRoleOptions());
         model.put("cfsOfUpeOptions", referenceDataService.getCfsOfUpeOptions());
         model.put("tinTypeOptions", referenceDataService.getTinTypeOptions());
@@ -141,12 +159,25 @@ public class FormModelService {
     }
 
     public Map<String, Object> buildGeneralSectionModel(GlobeReturn draft) {
+        GeneralSection generalSection = draft != null ? draft.getGeneralSection() : null;
+        MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
+        FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
+        List<ReferenceOption> docTypeIndicOptions = referenceDataService.getDocTypeIndicOptions();
         Map<String, Object> model = buildBaseModel(
                 draft,
                 GlobeWorkflowStep.GENERAL_SECTION,
-                validationService.validateGeneralSection(draft != null ? draft.getGeneralSection() : null));
-        model.put("generalSection", draft != null ? draft.getGeneralSection() : null);
-        model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
+                validationService.validateGeneralSection(generalSection, messageSpec, filingInfo));
+        model.put("generalSection", generalSection);
+        model.put("docTypeIndicOptions", docTypeIndicOptions);
+        model.put("generalDocSpecForm", docSpecDefaultsService.buildFormModel(
+                DocSpecDefaultsService.GENERAL_SECTION,
+                "GeneralSection",
+                "generalSection.docSpec",
+                "generalSection.docSpec",
+                generalSection != null ? generalSection.getDocSpec() : null,
+                docTypeIndicOptions,
+                messageSpec,
+                filingInfo));
         model.put("rulesOptions", referenceDataService.getRulesOptions());
         model.put("globeStatusOptions", referenceDataService.getGlobeStatusOptions());
         model.put("ownershipTypeOptions", referenceDataService.getOwnershipTypeOptions());
@@ -166,6 +197,7 @@ public class FormModelService {
                 validateSummaries(draft));
         model.put("summaries", draft != null ? draft.getSummaries() : null);
         model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
+        model.put("summaryDocSpecForms", buildSummaryDocSpecForms(draft));
         model.put("safeHarbourOptions", referenceDataService.getSafeHarbourOptions());
         model.put("etrRangeOptions", referenceDataService.getEtrRangeOptions());
         model.put("topUpTaxRangeOptions", referenceDataService.getTopUpTaxRangeOptions());
@@ -180,6 +212,7 @@ public class FormModelService {
                 validateJurisdictionSections(draft));
         model.put("jurisdictionSections", draft != null ? draft.getJurisdictionSections() : null);
         model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
+        model.put("jurisdictionDocSpecForms", buildJurisdictionDocSpecForms(draft));
         model.put("safeHarbourOptions", referenceDataService.getSafeHarbourOptions());
         model.put("etrRangeOptions", referenceDataService.getEtrRangeOptions());
         model.put("topUpTaxRangeOptions", referenceDataService.getTopUpTaxRangeOptions());
@@ -202,6 +235,7 @@ public class FormModelService {
                 validateUtprAttributions(draft));
         model.put("utprAttributions", draft != null ? draft.getUtprAttributions() : null);
         model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
+        model.put("utprDocSpecForms", buildUtprDocSpecForms(draft));
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
         return model;
     }
@@ -265,8 +299,74 @@ public class FormModelService {
         help.put("FAS",
                 "Indiquer le r\u00E9f\u00E9rentiel comptable utilis\u00E9 pour les \u00E9tats financiers consolid\u00E9s de l\u2019UPE, par exemple IFRS, US GAAP, French GAAP, Local GAAP ou un autre r\u00E9f\u00E9rentiel autoris\u00E9.");
         help.put("Accounting Currency", "Devise de pr\u00E9sentation des montants.");
-        help.put("DocRefId", "Identifiant unique du bloc FilingInfo. Pour la France : FRYYYYSIRENX.");
+        help.put("DocRefId", "Identifiant unique du bloc documentaire. Pour la France : FRYYYYFRSIRENFILyyyyMMddHHmmss.");
         return help;
+    }
+
+    private List<DocSpecFormModel> buildSummaryDocSpecForms(GlobeReturn draft) {
+        List<DocSpecFormModel> models = new ArrayList<>();
+        if (draft == null || draft.getSummaries() == null) {
+            return models;
+        }
+        List<ReferenceOption> docTypeIndicOptions = referenceDataService.getDocTypeIndicOptions();
+        for (int i = 0; i < draft.getSummaries().size(); i++) {
+            Summary summary = draft.getSummaries().get(i);
+            String prefix = "summaries[" + i + "].docSpec";
+            models.add(docSpecDefaultsService.buildFormModel(
+                    DocSpecDefaultsService.SUMMARY,
+                    "Summary " + (i + 1),
+                    prefix,
+                    prefix,
+                    summary != null ? summary.getDocSpec() : null,
+                    docTypeIndicOptions,
+                    draft.getMessageSpec(),
+                    draft.getFilingInfo()));
+        }
+        return models;
+    }
+
+    private List<DocSpecFormModel> buildJurisdictionDocSpecForms(GlobeReturn draft) {
+        List<DocSpecFormModel> models = new ArrayList<>();
+        if (draft == null || draft.getJurisdictionSections() == null) {
+            return models;
+        }
+        List<ReferenceOption> docTypeIndicOptions = referenceDataService.getDocTypeIndicOptions();
+        for (int i = 0; i < draft.getJurisdictionSections().size(); i++) {
+            JurisdictionSection section = draft.getJurisdictionSections().get(i);
+            String prefix = "jurisdictionSections[" + i + "].docSpec";
+            models.add(docSpecDefaultsService.buildFormModel(
+                    DocSpecDefaultsService.JURISDICTION_SECTION,
+                    "JurisdictionSection " + (i + 1),
+                    prefix,
+                    prefix,
+                    section != null ? section.getDocSpec() : null,
+                    docTypeIndicOptions,
+                    draft.getMessageSpec(),
+                    draft.getFilingInfo()));
+        }
+        return models;
+    }
+
+    private List<DocSpecFormModel> buildUtprDocSpecForms(GlobeReturn draft) {
+        List<DocSpecFormModel> models = new ArrayList<>();
+        if (draft == null || draft.getUtprAttributions() == null) {
+            return models;
+        }
+        List<ReferenceOption> docTypeIndicOptions = referenceDataService.getDocTypeIndicOptions();
+        for (int i = 0; i < draft.getUtprAttributions().size(); i++) {
+            UTPRAttribution attribution = draft.getUtprAttributions().get(i);
+            String prefix = "utprAttributions[" + i + "].docSpec";
+            models.add(docSpecDefaultsService.buildFormModel(
+                    DocSpecDefaultsService.UTPR_ATTRIBUTION,
+                    "UTPRAttribution " + (i + 1),
+                    prefix,
+                    prefix,
+                    attribution != null ? attribution.getDocSpec() : null,
+                    docTypeIndicOptions,
+                    draft.getMessageSpec(),
+                    draft.getFilingInfo()));
+        }
+        return models;
     }
 
     private ValidationResult validateSummaries(GlobeReturn draft) {
@@ -291,7 +391,10 @@ public class FormModelService {
             result.addBlocking("draft", "draft.missing", "Aucun brouillon de declaration n'est disponible.");
             return result;
         }
-        return validationService.validateJurisdictionSections(draft.getJurisdictionSections());
+        return validationService.validateJurisdictionSections(
+                draft.getJurisdictionSections(),
+                draft.getMessageSpec(),
+                draft.getFilingInfo());
     }
 
     private ValidationResult validateUtprAttributions(GlobeReturn draft) {

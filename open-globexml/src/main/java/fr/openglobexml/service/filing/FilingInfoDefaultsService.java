@@ -5,11 +5,8 @@ import fr.openglobexml.model.DocSpec;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.MessageSpec;
-import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.service.docspec.DocSpecDefaultsService;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
@@ -20,10 +17,15 @@ public class FilingInfoDefaultsService {
     private static final String FRANCE_COUNTRY_CODE = "FR";
     private static final String FRENCH_TIN_TYPE = "GIR3001";
     private static final String EURO_CURRENCY_CODE = "EUR";
-    private static final String NEW_DATA_DOC_TYPE_INDIC = "OECD1";
-    private static final int DOC_REF_ID_MAX_LENGTH = 200;
-    private static final DateTimeFormatter DOC_REF_SUFFIX_FORMATTER =
-            DateTimeFormatter.ofPattern("'FIL'yyyyMMddHHmmss");
+    private final DocSpecDefaultsService docSpecDefaultsService;
+
+    public FilingInfoDefaultsService() {
+        this(new DocSpecDefaultsService());
+    }
+
+    public FilingInfoDefaultsService(DocSpecDefaultsService docSpecDefaultsService) {
+        this.docSpecDefaultsService = docSpecDefaultsService;
+    }
 
     public void applyFrenchFilingDefaults(FilingInfo filingInfo) {
         if (filingInfo == null) {
@@ -46,9 +48,7 @@ public class FilingInfoDefaultsService {
         if (!hasText(accountingInfo.getCurrencyCode())) {
             accountingInfo.setCurrencyCode(EURO_CURRENCY_CODE);
         }
-        if (!hasText(docSpec.getDocTypeIndic())) {
-            docSpec.setDocTypeIndic(NEW_DATA_DOC_TYPE_INDIC);
-        }
+        docSpecDefaultsService.applyDefaultDocTypeIndic(docSpec);
     }
 
     public boolean isFrenchFilingEntity(FilingInfo filingInfo) {
@@ -61,41 +61,24 @@ public class FilingInfoDefaultsService {
     }
 
     public String buildSuggestedFilingDocRefId(MessageSpec messageSpec, FilingInfo filingInfo) {
-        Integer year = resolveReportingYear(messageSpec, filingInfo);
-        String siren = resolveSiren(filingInfo);
-        if (year == null || !hasText(siren)) {
-            return null;
-        }
-
-        String suffix = DOC_REF_SUFFIX_FORMATTER.format(LocalDateTime.now());
-        String fittedSiren = fitSirenForMaxLength(siren, suffix);
-        if (!hasText(fittedSiren)) {
-            return null;
-        }
-        return FRANCE_COUNTRY_CODE + year + fittedSiren + suffix;
+        return docSpecDefaultsService.buildSuggestedDocRefId(
+                messageSpec,
+                filingInfo,
+                DocSpecDefaultsService.FILING_INFO);
     }
 
     public boolean canSuggestFilingDocRefId(MessageSpec messageSpec, FilingInfo filingInfo) {
-        return resolveReportingYear(messageSpec, filingInfo) != null && hasText(resolveSiren(filingInfo));
+        return docSpecDefaultsService.canSuggestDocRefId(
+                messageSpec,
+                filingInfo,
+                DocSpecDefaultsService.FILING_INFO);
     }
 
     public String explainFilingDocRefIdSuggestion(MessageSpec messageSpec, FilingInfo filingInfo) {
-        Integer year = resolveReportingYear(messageSpec, filingInfo);
-        String siren = resolveSiren(filingInfo);
-        boolean hasYear = year != null;
-        boolean hasSiren = hasText(siren);
-
-        if (hasYear && hasSiren) {
-            return "Suggestion construite avec l\u2019ann\u00E9e " + year
-                    + " et le SIREN " + siren + ".";
-        }
-        if (!hasYear && !hasSiren) {
-            return "Renseignez une p\u00E9riode d\u00E9clarative et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.";
-        }
-        if (!hasYear) {
-            return "Renseignez ReportingPeriod ou la date de fin de p\u00E9riode.";
-        }
-        return "Renseignez le SIREN de l\u2019entit\u00E9 d\u00E9clarante.";
+        return docSpecDefaultsService.explainDocRefIdSuggestion(
+                messageSpec,
+                filingInfo,
+                DocSpecDefaultsService.FILING_INFO);
     }
 
     public String normalizeSiren(String value) {
@@ -114,30 +97,6 @@ public class FilingInfoDefaultsService {
 
         String normalizedValue = builder.toString().toUpperCase(Locale.ROOT);
         return normalizedValue.isBlank() ? null : normalizedValue;
-    }
-
-    private Integer resolveReportingYear(MessageSpec messageSpec, FilingInfo filingInfo) {
-        if (messageSpec != null && messageSpec.getReportingPeriod() != null) {
-            return messageSpec.getReportingPeriod().getYear();
-        }
-
-        ReportingPeriod period = filingInfo != null ? filingInfo.getPeriod() : null;
-        LocalDate endDate = period != null ? period.getEndDate() : null;
-        return endDate != null ? endDate.getYear() : null;
-    }
-
-    private String resolveSiren(FilingInfo filingInfo) {
-        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
-        return normalizeSiren(filingEntity != null ? filingEntity.getTin() : null);
-    }
-
-    private String fitSirenForMaxLength(String siren, String suffix) {
-        int fixedLength = FRANCE_COUNTRY_CODE.length() + 4 + suffix.length();
-        int maxSirenLength = DOC_REF_ID_MAX_LENGTH - fixedLength;
-        if (maxSirenLength <= 0) {
-            return null;
-        }
-        return siren.length() <= maxSirenLength ? siren : siren.substring(0, maxSirenLength);
     }
 
     private FilingEntity ensureFilingEntity(FilingInfo filingInfo) {

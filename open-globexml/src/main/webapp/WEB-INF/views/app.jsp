@@ -39,6 +39,7 @@
 <%@ page import="fr.openglobexml.model.Upe" %>
 <%@ page import="fr.openglobexml.model.UtprJurisdiction" %>
 <%@ page import="fr.openglobexml.model.UtprSafeHarbour" %>
+<%@ page import="fr.openglobexml.service.docspec.DocSpecFormModel" %>
 <%@ page import="fr.openglobexml.service.reference.ReferenceOption" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationMessage" %>
 <%@ page import="fr.openglobexml.service.validation.ValidationResult" %>
@@ -208,6 +209,99 @@
         }
         return "info";
     }
+
+    private String renderDocSpecFields(DocSpecFormModel model, ValidationResult validationResult) {
+        if (model == null) {
+            return "";
+        }
+        DocSpec docSpec = model.getDocSpec();
+        String prefix = model.getFieldPrefix();
+        String validationPath = hasText(model.getValidationPath()) ? model.getValidationPath() : prefix;
+        String currentDocType = docSpec != null ? docSpec.getDocTypeIndic() : null;
+
+        StringBuilder builder = new StringBuilder();
+        builder.append("<details class=\"accordion accordion-nested\" open>");
+        builder.append("<summary class=\"accordion-summary\"><span><span class=\"accordion-title\">Références documentaires</span>");
+        builder.append("<span class=\"accordion-subtitle\">");
+        builder.append(html(model.getBlockLabel()));
+        builder.append(" - DocSpec</span></span><span class=\"docspec-badges\">");
+        builder.append(renderDocSpecModeBadges(currentDocType));
+        builder.append(validationBadge(validationResult, validationPath, docSpec != null && docSpec.isComplete()));
+        builder.append("</span></summary>");
+        builder.append("<div class=\"accordion-body\"><div class=\"mini-grid\">");
+        builder.append("<div class=\"field\"><label>Type de document <span class=\"required\">*</span></label><select name=\"");
+        builder.append(html(prefix)).append(".docTypeIndic\"><option value=\"\">Non renseigné</option>");
+        for (ReferenceOption option : model.getDocTypeIndicOptions()) {
+            builder.append("<option value=\"").append(html(option.getCode())).append("\" ")
+                    .append(selected(currentDocType, option.getCode())).append(">")
+                    .append(html(option.getCode())).append(" - ").append(html(option.getLabel()))
+                    .append("</option>");
+        }
+        builder.append("</select></div>");
+        builder.append("<div class=\"field\"><label>Référence du document <span class=\"required\">*</span></label><input maxlength=\"200\" name=\"");
+        builder.append(html(prefix)).append(".docRefId\" value=\"")
+                .append(html(docSpec != null ? docSpec.getDocRefId() : null)).append("\"></div>");
+        builder.append("<div class=\"field\"><label>Référence du document corrigé</label><input maxlength=\"200\" name=\"");
+        builder.append(html(prefix)).append(".corrDocRefId\" value=\"")
+                .append(html(docSpec != null ? docSpec.getCorrDocRefId() : null)).append("\"></div>");
+        builder.append("<div class=\"note field-full\">DocTypeIndic indique si le bloc correspond à une nouvelle donnée, une correction, une suppression ou un test. DocRefId doit être unique pour chaque bloc documentaire transmis. CorrDocRefId ne doit être renseigné que lorsque le bloc corrige ou supprime un document déjà transmis.</div>");
+        builder.append(renderDocRefSuggestion(model));
+        builder.append("</div></div></details>");
+        return builder.toString();
+    }
+
+    private String renderDocRefSuggestion(DocSpecFormModel model) {
+        String explanation = model.getDocRefIdExplanation();
+        boolean hasSuggestion = hasText(model.getSuggestedDocRefId());
+        if (!hasSuggestion && !hasText(explanation)) {
+            return "";
+        }
+
+        StringBuilder builder = new StringBuilder();
+        builder.append("<div class=\"note field-full docspec-suggestion\">");
+        builder.append("<div><strong>Suggestion DocRefId</strong>");
+        if (hasSuggestion) {
+            builder.append("<br><code>").append(html(model.getSuggestedDocRefId())).append("</code>");
+        }
+        if (hasText(explanation)) {
+            builder.append("<p class=\"muted\">").append(html(explanation)).append("</p>");
+        }
+        if (hasText(model.getDocRefIdFormat()) || hasText(model.getDocRefIdExample())) {
+            builder.append("<p class=\"muted\">Format : ").append(html(model.getDocRefIdFormat()))
+                    .append(" · Exemple : ").append(html(model.getDocRefIdExample())).append("</p>");
+        }
+        builder.append("</div>");
+        if (model.isCanSuggestDocRefId() && hasText(model.getSuggestionAction())) {
+            builder.append("<button class=\"button button-secondary\" type=\"submit\" name=\"action\" value=\"")
+                    .append(html(model.getSuggestionAction())).append("\">Appliquer la suggestion</button>");
+        }
+        builder.append("</div>");
+        return builder.toString();
+    }
+
+    private String renderDocSpecModeBadges(String docTypeIndic) {
+        if (!hasText(docTypeIndic)) {
+            return "";
+        }
+        String normalizedValue = docTypeIndic.trim();
+        StringBuilder builder = new StringBuilder();
+        if ("OECD1".equals(normalizedValue) || "OECD11".equals(normalizedValue)) {
+            builder.append("<span class=\"badge ok\">Nouvelle donnée</span>");
+        } else if ("OECD2".equals(normalizedValue) || "OECD12".equals(normalizedValue)) {
+            builder.append("<span class=\"badge warn\">Correction</span>");
+        } else if ("OECD3".equals(normalizedValue) || "OECD13".equals(normalizedValue)) {
+            builder.append("<span class=\"badge warn\">Suppression</span>");
+        } else if ("OECD0".equals(normalizedValue) || "OECD10".equals(normalizedValue)) {
+            builder.append("<span class=\"badge muted\">Renvoi</span>");
+        }
+        if ("OECD10".equals(normalizedValue)
+                || "OECD11".equals(normalizedValue)
+                || "OECD12".equals(normalizedValue)
+                || "OECD13".equals(normalizedValue)) {
+            builder.append("<span class=\"badge muted\">Donnée de test</span>");
+        }
+        return builder.toString();
+    }
 %>
 <%
     GlobeReturn draft = (GlobeReturn) request.getAttribute("draft");
@@ -259,6 +353,10 @@
             (List<ReferenceOption>) request.getAttribute("messageTypeIndicOptions");
     List<ReferenceOption> docTypeIndicOptions =
             (List<ReferenceOption>) request.getAttribute("docTypeIndicOptions");
+    DocSpecFormModel filingDocSpecForm = (DocSpecFormModel) request.getAttribute("filingDocSpecForm");
+    DocSpecFormModel generalDocSpecForm = (DocSpecFormModel) request.getAttribute("generalDocSpecForm");
+    List<DocSpecFormModel> jurisdictionDocSpecForms =
+            (List<DocSpecFormModel>) request.getAttribute("jurisdictionDocSpecForms");
     List<ReferenceOption> commonCountryCodes =
             (List<ReferenceOption>) request.getAttribute("commonCountryCodes");
     List<ReferenceOption> commonCurrencyCodes =
@@ -284,6 +382,7 @@
             (List<ReferenceOption>) request.getAttribute("preGlobeStatusOptions");
     if (messageTypeIndicOptions == null) messageTypeIndicOptions = Collections.emptyList();
     if (docTypeIndicOptions == null) docTypeIndicOptions = Collections.emptyList();
+    if (jurisdictionDocSpecForms == null) jurisdictionDocSpecForms = Collections.emptyList();
     if (commonCountryCodes == null) commonCountryCodes = Collections.emptyList();
     if (commonCurrencyCodes == null) commonCurrencyCodes = Collections.emptyList();
     if (tinTypeOptions == null) tinTypeOptions = Collections.emptyList();
@@ -406,6 +505,10 @@
         .badge.warn { color: var(--warning); background: #fff9e8; border-color: #f2dfac; }
         .badge.error { color: var(--danger); background: #fff5f3; border-color: #f1b8b3; }
         .badge.muted { color: var(--muted); background: #f6f8fb; }
+        .docspec-badges, .docspec-suggestion { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+        .docspec-suggestion { justify-content: space-between; }
+        .docspec-suggestion p { margin: 6px 0 0; }
+        code { overflow-wrap: anywhere; }
         .messages-list { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
         .validation-message { border-left: 4px solid var(--line); padding: 10px 12px; background: #fbfcff; }
         .validation-message.error, .validation-message.blocking { border-left-color: var(--danger); }
@@ -503,16 +606,8 @@
                     <form class="block-form" action="<%= html(appAction) %>" method="post">
                         <input type="hidden" name="action" value="save-step">
                         <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <%= renderDocSpecFields(filingDocSpecForm, validationResult) %>
                         <div class="mini-grid">
-                            <div class="field"><label>DocTypeIndic <span class="required">*</span></label><select name="filingInfo.docSpec.docTypeIndic">
-                                <option value="">Non renseigne</option>
-                                <% String filingDocType = filingDocSpec != null ? filingDocSpec.getDocTypeIndic() : null;
-                                for (ReferenceOption option : docTypeIndicOptions) { %>
-                                    <option value="<%= html(option.getCode()) %>" <%= selected(filingDocType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
-                                <% } %>
-                            </select></div>
-                            <div class="field"><label>DocRefId <span class="required">*</span></label><input name="filingInfo.docSpec.docRefId" value="<%= html(filingDocSpec != null ? filingDocSpec.getDocRefId() : null) %>"></div>
-                            <div class="field"><label>CorrDocRefId</label><input name="filingInfo.docSpec.corrDocRefId" value="<%= html(filingDocSpec != null ? filingDocSpec.getCorrDocRefId() : null) %>"></div>
                             <div class="field"><label>Name <span class="required">*</span></label><input name="filingInfo.filingEntity.name" value="<%= html(filingEntity != null ? filingEntity.getName() : null) %>"></div>
                             <div class="field"><label>TIN <span class="required">*</span></label><input name="filingInfo.filingEntity.tin" value="<%= html(filingEntity != null ? filingEntity.getTin() : null) %>"></div>
                             <div class="field"><label>TIN issuedBy</label><input name="filingInfo.filingEntity.tinIssuedBy" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getTinIssuedBy() : null) %>"></div>
@@ -543,13 +638,11 @@
                             <button class="button button-secondary" type="button" data-close-all="general-accordions">Tout replier</button>
                         </div>
                         <div id="general-accordions" class="accordion-stack">
+                            <%= renderDocSpecFields(generalDocSpecForm, validationResult) %>
                             <details class="accordion" open data-keep-open="true">
-                                <summary class="accordion-summary"><span><span class="accordion-title">References documentaires GeneralSection</span><span class="accordion-subtitle">DocSpec et RecJurCode</span></span><span><%= validationBadge(validationResult, "generalSection.docSpec", generalDocSpec != null && generalDocSpec.isComplete()) %></span></summary>
+                                <summary class="accordion-summary"><span><span class="accordion-title">Juridictions destinataires</span><span class="accordion-subtitle">RecJurCode</span></span><span><%= validationBadge(validationResult, "generalSection.recipientJurisdictionCodes", generalSection != null && generalSection.getRecipientJurisdictionCodes() != null && !generalSection.getRecipientJurisdictionCodes().isEmpty()) %></span></summary>
                                 <div class="accordion-body">
                                     <div class="mini-grid">
-                                        <div class="field"><label>DocTypeIndic <span class="required">*</span></label><select name="generalSection.docSpec.docTypeIndic"><option value="">Non renseigne</option><% String generalDocType = generalDocSpec != null ? generalDocSpec.getDocTypeIndic() : null; for (ReferenceOption option : docTypeIndicOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(generalDocType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %></select></div>
-                                        <div class="field"><label>DocRefId <span class="required">*</span></label><input name="generalSection.docSpec.docRefId" value="<%= html(generalDocSpec != null ? generalDocSpec.getDocRefId() : null) %>"></div>
-                                        <div class="field"><label>CorrDocRefId</label><input name="generalSection.docSpec.corrDocRefId" value="<%= html(generalDocSpec != null ? generalDocSpec.getCorrDocRefId() : null) %>"></div>
                                         <div class="field field-full"><label>RecJurCode <span class="required">*</span></label><input name="generalSection.recipientJurisdictionCodes" value="<%= html(commaSeparated(generalSection != null ? generalSection.getRecipientJurisdictionCodes() : null)) %>" list="country-options"></div>
                                     </div>
                                 </div>
@@ -708,6 +801,7 @@
                                         JurisdictionSection section = jurisdictionSections.get(i);
                                         String sectionPrefix = "jurisdictionSections[" + i + "]";
                                         DocSpec docSpec = section != null ? section.getDocSpec() : null;
+                                        DocSpecFormModel docSpecForm = i < jurisdictionDocSpecForms.size() ? jurisdictionDocSpecForms.get(i) : null;
                                         List<String> recJurCodes = section != null ? section.getRecipientJurisdictionCodes() : Collections.emptyList();
                                         List<JurisdictionTaxingRight> taxingRights = section != null ? section.getTaxingRights() : Collections.emptyList();
                                         GlobeTax globeTax = section != null ? section.getGlobeTax() : null;
@@ -728,14 +822,7 @@
                                             </summary>
                                             <div class="accordion-actions"><button class="button button-danger" type="submit" name="action" value="remove-jurisdiction-section:<%= i %>">Supprimer</button></div>
                                             <div class="accordion-body">
-                                                <details class="accordion accordion-nested" open>
-                                                    <summary class="accordion-summary"><span><span class="accordion-title">References documentaires</span><span class="accordion-subtitle">DocTypeIndic, DocRefId, CorrDocRefId</span></span><span><%= validationBadge(validationResult, sectionPrefix + ".docSpec", docSpec != null && docSpec.isComplete()) %></span></summary>
-                                                    <div class="accordion-body"><div class="mini-grid">
-                                                        <div class="field"><label>DocTypeIndic <span class="required">*</span></label><select name="<%= sectionPrefix %>.docSpec.docTypeIndic"><option value="">Non renseigne</option><% String docType = docSpec != null ? docSpec.getDocTypeIndic() : null; for (ReferenceOption option : docTypeIndicOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(docType, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %></select></div>
-                                                        <div class="field"><label>DocRefId <span class="required">*</span></label><input name="<%= sectionPrefix %>.docSpec.docRefId" value="<%= html(docSpec != null ? docSpec.getDocRefId() : null) %>"></div>
-                                                        <div class="field"><label>CorrDocRefId</label><input name="<%= sectionPrefix %>.docSpec.corrDocRefId" value="<%= html(docSpec != null ? docSpec.getCorrDocRefId() : null) %>"></div>
-                                                    </div></div>
-                                                </details>
+                                                <%= renderDocSpecFields(docSpecForm, validationResult) %>
                                                 <details class="accordion accordion-nested" open>
                                                     <summary class="accordion-summary"><span><span class="accordion-title">Identification de la juridiction</span><span class="accordion-subtitle">RecJurCode, Jurisdiction, LocalCurrency</span></span></summary>
                                                     <div class="accordion-body"><div class="mini-grid">

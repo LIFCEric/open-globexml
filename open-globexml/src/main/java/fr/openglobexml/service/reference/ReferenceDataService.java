@@ -16,14 +16,14 @@ public class ReferenceDataService {
     );
 
     private static final List<ReferenceOption> DOC_TYPE_INDIC_OPTIONS = List.of(
-            option("OECD0", "Renvoi de donnees"),
-            option("OECD1", "Nouvelles donnees"),
-            option("OECD2", "Donnees corrigees"),
-            option("OECD3", "Suppression de donnees"),
-            option("OECD10", "Renvoi de donnees de test"),
-            option("OECD11", "Nouvelles donnees de test"),
-            option("OECD12", "Donnees corrigees de test"),
-            option("OECD13", "Suppression de donnees de test")
+            option("OECD0", "Renvoi de donnée"),
+            option("OECD1", "Nouvelle donnée"),
+            option("OECD2", "Correction"),
+            option("OECD3", "Suppression"),
+            option("OECD10", "Renvoi de donnée de test"),
+            option("OECD11", "Nouvelle donnée de test"),
+            option("OECD12", "Correction de donnée de test"),
+            option("OECD13", "Suppression de donnée de test")
     );
 
     private static final List<ReferenceOption> FILING_ENTITY_ROLE_OPTIONS = List.of(

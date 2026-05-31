@@ -4,10 +4,15 @@ import fr.openglobexml.model.AccountingInfo;
 import fr.openglobexml.model.DocSpec;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
+import fr.openglobexml.model.GeneralSection;
 import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.JurisdictionSection;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.Summary;
+import fr.openglobexml.model.UTPRAttribution;
 import fr.openglobexml.service.GlobeApplicationService;
+import fr.openglobexml.service.docspec.DocSpecDefaultsService;
 import fr.openglobexml.service.draft.GlobeReturnDraftService;
 import fr.openglobexml.service.filing.FilingInfoDefaultsService;
 import fr.openglobexml.service.form.BindingResult;
@@ -29,6 +34,7 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -48,6 +54,7 @@ public class ApplicationController extends HttpServlet {
     private final FormBindingService formBindingService;
     private final MessageSpecDefaultsService messageSpecDefaultsService;
     private final FilingInfoDefaultsService filingInfoDefaultsService;
+    private final DocSpecDefaultsService docSpecDefaultsService;
     private final DraftSessionManager sessionManager;
 
     public ApplicationController() {
@@ -58,6 +65,7 @@ public class ApplicationController extends HttpServlet {
         this.formBindingService = new FormBindingService();
         this.messageSpecDefaultsService = new MessageSpecDefaultsService();
         this.filingInfoDefaultsService = new FilingInfoDefaultsService();
+        this.docSpecDefaultsService = new DocSpecDefaultsService();
         this.sessionManager = new DraftSessionManager();
     }
 
@@ -125,26 +133,30 @@ public class ApplicationController extends HttpServlet {
             sessionManager.setDraft(request, draft);
             setFlashMessage(request, "Les valeurs France du bloc FilingInfo ont \u00E9t\u00E9 appliqu\u00E9es.");
             targetStep = GlobeWorkflowStep.FILING_INFO;
-        } else if (RequestParamUtils.isAction(request, "apply-filing-doc-ref-suggestion")) {
-            FilingInfo filingInfo = ensureFilingInfo(draft);
-            String suggestion = filingInfoDefaultsService.buildSuggestedFilingDocRefId(
-                    draft != null ? draft.getMessageSpec() : null,
-                    filingInfo);
-            if (suggestion != null) {
-                filingInfo.getDocSpec().setDocRefId(suggestion);
-                sessionManager.setDraft(request, draft);
+        } else if (isDocRefSuggestionAction(action)) {
+            BindingResult bindingResult = formBindingService.bindStep(request, draft, currentStep);
+            boolean applied = applyDocRefSuggestion(draft, action);
+            sessionManager.setDraft(request, draft);
+
+            ValidationResult validationResult = validateCurrentStep(draft, currentStep);
+            addBindingMessages(validationResult, bindingResult);
+            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+
+            if (applied) {
                 setFlashMessage(request, "La r\u00E9f\u00E9rence DocRefId sugg\u00E9r\u00E9e a \u00E9t\u00E9 appliqu\u00E9e.");
             } else {
                 setFlashMessage(request,
                         "Impossible de g\u00E9n\u00E9rer DocRefId : renseignez d\u2019abord la p\u00E9riode et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.");
             }
-            targetStep = GlobeWorkflowStep.FILING_INFO;
+            targetStep = resolveDocRefSuggestionStep(action, currentStep);
         } else if (isGeneralSectionListAction(action)) {
             BindingResult bindingResult = formBindingService.applyGeneralSectionListAction(request, draft, action);
             sessionManager.setDraft(request, draft);
 
             ValidationResult validationResult = validationService.validateGeneralSection(
-                    draft != null ? draft.getGeneralSection() : null);
+                    draft != null ? draft.getGeneralSection() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
             addBindingMessages(validationResult, bindingResult);
             request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
             setFlashMessage(request, "La structure du bloc GeneralSection a ete mise a jour.");
@@ -156,7 +168,9 @@ public class ApplicationController extends HttpServlet {
             sessionManager.setDraft(request, draft);
 
             ValidationResult validationResult = validationService.validateJurisdictionSections(
-                    draft != null ? draft.getJurisdictionSections() : null);
+                    draft != null ? draft.getJurisdictionSections() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
             addBindingMessages(validationResult, bindingResult);
             request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
             setFlashMessage(request, "La structure du bloc JurisdictionSection a ete mise a jour.");
@@ -234,9 +248,13 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getFilingInfo() : null,
                     draft != null ? draft.getMessageSpec() : null);
             case GENERAL_SECTION -> validationService.validateGeneralSection(
-                    draft != null ? draft.getGeneralSection() : null);
+                    draft != null ? draft.getGeneralSection() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
             case JURISDICTION_SECTION -> validationService.validateJurisdictionSections(
-                    draft != null ? draft.getJurisdictionSections() : null);
+                    draft != null ? draft.getJurisdictionSections() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
             case REVIEW, EXPORT -> validationService.validateDraft(draft);
             default -> validationService.validateDraft(draft);
         };
@@ -267,6 +285,147 @@ public class ApplicationController extends HttpServlet {
             filingInfo.setDocSpec(new DocSpec());
         }
         return filingInfo;
+    }
+
+    private GeneralSection ensureGeneralSection(GlobeReturn draft) {
+        if (draft.getGeneralSection() == null) {
+            draft.setGeneralSection(new GeneralSection());
+        }
+        GeneralSection generalSection = draft.getGeneralSection();
+        if (generalSection.getDocSpec() == null) {
+            generalSection.setDocSpec(new DocSpec());
+        }
+        return generalSection;
+    }
+
+    private boolean isDocRefSuggestionAction(String action) {
+        return "apply-filing-doc-ref-suggestion".equals(action)
+                || (action != null && action.startsWith("apply-doc-ref-suggestion:"));
+    }
+
+    private boolean applyDocRefSuggestion(GlobeReturn draft, String action) {
+        if (draft == null) {
+            return false;
+        }
+        String blockCode = resolveDocRefSuggestionBlockCode(action);
+        DocSpec docSpec = resolveDocSpecForSuggestion(draft, action);
+        if (blockCode == null || docSpec == null) {
+            return false;
+        }
+
+        String suggestion = docSpecDefaultsService.buildSuggestedDocRefId(
+                draft.getMessageSpec(),
+                draft.getFilingInfo(),
+                blockCode);
+        if (suggestion == null) {
+            return false;
+        }
+        docSpecDefaultsService.applyDefaultDocTypeIndic(docSpec);
+        docSpec.setDocRefId(suggestion);
+        return true;
+    }
+
+    private DocSpec resolveDocSpecForSuggestion(GlobeReturn draft, String action) {
+        String block = getDocRefSuggestionBlock(action);
+        int index = getDocRefSuggestionIndex(action);
+        return switch (block != null ? block : "") {
+            case "filing-info" -> ensureFilingInfo(draft).getDocSpec();
+            case "general-section" -> ensureGeneralSection(draft).getDocSpec();
+            case "summary" -> ensureSummaryDocSpec(draft, index);
+            case "jurisdiction-section" -> ensureJurisdictionDocSpec(draft, index);
+            case "utpr-attribution" -> ensureUtprDocSpec(draft, index);
+            default -> null;
+        };
+    }
+
+    private String resolveDocRefSuggestionBlockCode(String action) {
+        String block = getDocRefSuggestionBlock(action);
+        return switch (block != null ? block : "") {
+            case "filing-info" -> DocSpecDefaultsService.FILING_INFO;
+            case "general-section" -> DocSpecDefaultsService.GENERAL_SECTION;
+            case "summary" -> DocSpecDefaultsService.SUMMARY;
+            case "jurisdiction-section" -> DocSpecDefaultsService.JURISDICTION_SECTION;
+            case "utpr-attribution" -> DocSpecDefaultsService.UTPR_ATTRIBUTION;
+            default -> null;
+        };
+    }
+
+    private GlobeWorkflowStep resolveDocRefSuggestionStep(String action, GlobeWorkflowStep fallbackStep) {
+        String block = getDocRefSuggestionBlock(action);
+        return switch (block != null ? block : "") {
+            case "filing-info" -> GlobeWorkflowStep.FILING_INFO;
+            case "general-section" -> GlobeWorkflowStep.GENERAL_SECTION;
+            case "summary" -> GlobeWorkflowStep.SUMMARY;
+            case "jurisdiction-section" -> GlobeWorkflowStep.JURISDICTION_SECTION;
+            case "utpr-attribution" -> GlobeWorkflowStep.UTPR_ATTRIBUTION;
+            default -> fallbackStep;
+        };
+    }
+
+    private String getDocRefSuggestionBlock(String action) {
+        if ("apply-filing-doc-ref-suggestion".equals(action)) {
+            return "filing-info";
+        }
+        if (action == null || !action.startsWith("apply-doc-ref-suggestion:")) {
+            return null;
+        }
+        String[] parts = action.split(":");
+        return parts.length >= 2 ? parts[1] : null;
+    }
+
+    private int getDocRefSuggestionIndex(String action) {
+        if (action == null || !action.startsWith("apply-doc-ref-suggestion:")) {
+            return -1;
+        }
+        String[] parts = action.split(":");
+        if (parts.length < 3) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(parts[2]);
+        } catch (NumberFormatException exception) {
+            return -1;
+        }
+    }
+
+    private DocSpec ensureSummaryDocSpec(GlobeReturn draft, int index) {
+        Summary summary = getAt(draft.getSummaries(), index);
+        if (summary == null) {
+            return null;
+        }
+        if (summary.getDocSpec() == null) {
+            summary.setDocSpec(new DocSpec());
+        }
+        return summary.getDocSpec();
+    }
+
+    private DocSpec ensureJurisdictionDocSpec(GlobeReturn draft, int index) {
+        JurisdictionSection section = getAt(draft.getJurisdictionSections(), index);
+        if (section == null) {
+            return null;
+        }
+        if (section.getDocSpec() == null) {
+            section.setDocSpec(new DocSpec());
+        }
+        return section.getDocSpec();
+    }
+
+    private DocSpec ensureUtprDocSpec(GlobeReturn draft, int index) {
+        UTPRAttribution attribution = getAt(draft.getUtprAttributions(), index);
+        if (attribution == null) {
+            return null;
+        }
+        if (attribution.getDocSpec() == null) {
+            attribution.setDocSpec(new DocSpec());
+        }
+        return attribution.getDocSpec();
+    }
+
+    private <T> T getAt(List<T> values, int index) {
+        if (values == null || index < 0 || index >= values.size()) {
+            return null;
+        }
+        return values.get(index);
     }
 
     private boolean isGeneralSectionListAction(String action) {

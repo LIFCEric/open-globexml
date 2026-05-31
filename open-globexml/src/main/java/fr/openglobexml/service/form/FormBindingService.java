@@ -131,7 +131,8 @@ public class FormBindingService {
         FilingEntity filingEntity = ensureFilingEntity(filingInfo);
         AccountingInfo accountingInfo = ensureAccountingInfo(filingInfo);
         ReportingPeriod period = ensureReportingPeriod(filingInfo);
-        DocSpec docSpec = ensureFilingDocSpec(filingInfo);
+        bindIntoDocSpec(request, result, ensureFilingDocSpec(filingInfo), "filingInfo.docSpec",
+                "docTypeIndic", "docRefId", "corrDocRefId");
 
         bindString(request, result, filingEntity::setName, FormValueParser::clean,
                 "filingInfo.filingEntity.name", "filingEntityName");
@@ -169,13 +170,6 @@ public class FormBindingService {
         bindLocalDate(request, result, period::setEndDate,
                 "filingInfo.period.endDate", "periodEndDate");
 
-        bindString(request, result, docSpec::setDocTypeIndic, FormValueParser::cleanCode,
-                "filingInfo.docSpec.docTypeIndic", "docTypeIndic");
-        bindString(request, result, docSpec::setDocRefId, FormValueParser::cleanIdentifier,
-                "filingInfo.docSpec.docRefId", "docRefId");
-        bindString(request, result, docSpec::setCorrDocRefId, FormValueParser::cleanIdentifier,
-                "filingInfo.docSpec.corrDocRefId", "corrDocRefId");
-
         return result;
     }
 
@@ -187,13 +181,8 @@ public class FormBindingService {
             return result;
         }
 
-        DocSpec docSpec = ensureGeneralDocSpec(generalSection);
-        bindString(request, result, docSpec::setDocTypeIndic,
-                "generalSection.docSpec.docTypeIndic", "docTypeIndic");
-        bindString(request, result, docSpec::setDocRefId,
-                "generalSection.docSpec.docRefId", "docRefId");
-        bindString(request, result, docSpec::setCorrDocRefId,
-                "generalSection.docSpec.corrDocRefId", "corrDocRefId");
+        bindIntoDocSpec(request, result, ensureGeneralDocSpec(generalSection), "generalSection.docSpec",
+                "docTypeIndic", "docRefId", "corrDocRefId");
         bindCountryCodeList(request, result, generalSection::setRecipientJurisdictionCodes,
                 "generalSection.recipientJurisdictionCodes", "recipientJurisdictionCodes");
         bindBoolean(request, result, generalSection::setUnreportedChangesInCorporateStructure,
@@ -866,6 +855,25 @@ public class FormBindingService {
         docSpec.setDocRefId(FormValueParser.cleanIdentifier(getParameter(request, prefix + ".docRefId")));
         docSpec.setCorrDocRefId(FormValueParser.cleanIdentifier(getParameter(request, prefix + ".corrDocRefId")));
         return docSpec;
+    }
+
+    private void bindIntoDocSpec(
+            HttpServletRequest request,
+            BindingResult result,
+            DocSpec docSpec,
+            String prefix,
+            String docTypeIndicAlias,
+            String docRefIdAlias,
+            String corrDocRefIdAlias) {
+        if (docSpec == null) {
+            return;
+        }
+        bindString(request, result, docSpec::setDocTypeIndic, FormValueParser::cleanCode,
+                prefix + ".docTypeIndic", docTypeIndicAlias);
+        bindString(request, result, docSpec::setDocRefId, FormValueParser::cleanIdentifier,
+                prefix + ".docRefId", docRefIdAlias);
+        bindString(request, result, docSpec::setCorrDocRefId, FormValueParser::cleanIdentifier,
+                prefix + ".corrDocRefId", corrDocRefIdAlias);
     }
 
     private List<Upe> bindUltimateParentEntities(HttpServletRequest request) {
