@@ -1,24 +1,47 @@
 package fr.openglobexml.service.form;
 
 import fr.openglobexml.model.AccountingInfo;
+import fr.openglobexml.model.AdjustedCoveredTaxDifference;
 import fr.openglobexml.model.ConstituentEntity;
+import fr.openglobexml.model.DeMinimisSimplifiedNmceCalculation;
 import fr.openglobexml.model.DocSpec;
 import fr.openglobexml.model.EntityIdentification;
+import fr.openglobexml.model.Etr;
 import fr.openglobexml.model.ExcludedEntity;
+import fr.openglobexml.model.EtrComputation;
+import fr.openglobexml.model.EtrElection;
+import fr.openglobexml.model.EtrException;
+import fr.openglobexml.model.EtrStatus;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GeneralSection;
+import fr.openglobexml.model.GlobeTax;
 import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.IirAllocation;
+import fr.openglobexml.model.InitialInternationalActivity;
+import fr.openglobexml.model.InitialInternationalActivityJurisdiction;
+import fr.openglobexml.model.JurisdictionSection;
+import fr.openglobexml.model.JurisdictionSubgroup;
+import fr.openglobexml.model.JurisdictionTaxingRight;
+import fr.openglobexml.model.LowTaxConstituentEntity;
+import fr.openglobexml.model.LowTaxJurisdiction;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.Ownership;
 import fr.openglobexml.model.OwnershipChange;
+import fr.openglobexml.model.ParentEntityAllocation;
 import fr.openglobexml.model.PreOwnership;
 import fr.openglobexml.model.Qiir;
 import fr.openglobexml.model.QiirException;
 import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.ReportDifference;
+import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Tin;
+import fr.openglobexml.model.TopUpTaxComputation;
+import fr.openglobexml.model.TransitionalCbcrSafeHarbour;
 import fr.openglobexml.model.Upe;
+import fr.openglobexml.model.UtprJurisdiction;
+import fr.openglobexml.model.UtprSafeHarbour;
 import fr.openglobexml.service.workflow.GlobeWorkflowStep;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -277,8 +300,477 @@ public class FormBindingService {
 
     public BindingResult bindJurisdictionSection(HttpServletRequest request, GlobeReturn draft) {
         BindingResult result = new BindingResult();
-        result.addMessage("INFO - Le binding detaille des sections juridiction sera ajoute dans une prochaine etape.");
+        bindJurisdictionSections(request, draft, result);
+        result.markChanged();
         return result;
+    }
+
+    public BindingResult bindJurisdictionSections(HttpServletRequest request, GlobeReturn draft) {
+        BindingResult result = new BindingResult();
+        bindJurisdictionSections(request, draft, result);
+        result.markChanged();
+        return result;
+    }
+
+    public BindingResult applyJurisdictionSectionListAction(
+            HttpServletRequest request,
+            GlobeReturn draft,
+            String action) {
+        BindingResult result = bindJurisdictionSections(request, draft);
+        List<JurisdictionSection> sections = ensureJurisdictionSections(draft);
+        if (sections == null) {
+            result.addMessage("WARNING - La liste JurisdictionSection n'a pas pu etre creee.");
+            return result;
+        }
+
+        String actionName = getActionName(action);
+        List<Integer> indexes = getActionIndexes(action);
+        switch (actionName) {
+            case "add-jurisdiction-section" -> {
+                sections.add(createBlankJurisdictionSection());
+                result.addMessage("INFO - Une section juridiction a ete ajoutee.");
+            }
+            case "remove-jurisdiction-section" -> {
+                removeAt(sections, getIndex(indexes, 0));
+                result.addMessage("INFO - La section juridiction a ete supprimee.");
+            }
+            case "add-jurisdiction-taxing-right" -> {
+                JurisdictionSection section = getAt(sections, getIndex(indexes, 0));
+                if (section != null) {
+                    section.getTaxingRights().add(createBlankTaxingRight());
+                    result.addMessage("INFO - Une juridiction avec droit a taxer a ete ajoutee.");
+                }
+            }
+            case "remove-jurisdiction-taxing-right" -> {
+                JurisdictionSection section = getAt(sections, getIndex(indexes, 0));
+                if (section != null) {
+                    removeAt(section.getTaxingRights(), getIndex(indexes, 1));
+                    result.addMessage("INFO - Le droit a taxer a ete supprime.");
+                }
+            }
+            case "add-jurisdiction-subgroup" -> {
+                JurisdictionTaxingRight taxingRight = getTaxingRight(sections, indexes);
+                if (taxingRight != null) {
+                    taxingRight.getSubgroups().add(createBlankJurisdictionSubgroup());
+                    result.addMessage("INFO - Un sous-groupe a ete ajoute.");
+                }
+            }
+            case "remove-jurisdiction-subgroup" -> {
+                JurisdictionTaxingRight taxingRight = getTaxingRight(sections, indexes);
+                if (taxingRight != null) {
+                    removeAt(taxingRight.getSubgroups(), getIndex(indexes, 2));
+                    result.addMessage("INFO - Le sous-groupe a ete supprime.");
+                }
+            }
+            case "add-etr" -> {
+                JurisdictionSection section = getAt(sections, getIndex(indexes, 0));
+                if (section != null) {
+                    ensureGlobeTax(section).getEtrs().add(createBlankEtr());
+                    result.addMessage("INFO - Une entree ETR a ete ajoutee.");
+                }
+            }
+            case "remove-etr" -> {
+                JurisdictionSection section = getAt(sections, getIndex(indexes, 0));
+                GlobeTax globeTax = section != null ? section.getGlobeTax() : null;
+                if (globeTax != null) {
+                    removeAt(globeTax.getEtrs(), getIndex(indexes, 1));
+                    result.addMessage("INFO - L'entree ETR a ete supprimee.");
+                }
+            }
+            case "add-low-tax-ce" -> {
+                LowTaxJurisdiction lowTaxJurisdiction = ensureLowTaxJurisdiction(
+                        getAt(sections, getIndex(indexes, 0)));
+                if (lowTaxJurisdiction != null) {
+                    lowTaxJurisdiction.getLowTaxConstituentEntities().add(createBlankLowTaxConstituentEntity());
+                    result.addMessage("INFO - Une LTCE a ete ajoutee.");
+                }
+            }
+            case "remove-low-tax-ce" -> {
+                LowTaxJurisdiction lowTaxJurisdiction = getLowTaxJurisdiction(sections, indexes);
+                if (lowTaxJurisdiction != null) {
+                    removeAt(lowTaxJurisdiction.getLowTaxConstituentEntities(), getIndex(indexes, 1));
+                    result.addMessage("INFO - La LTCE a ete supprimee.");
+                }
+            }
+            case "add-iir-allocation" -> {
+                LowTaxConstituentEntity entity = getLowTaxConstituentEntity(sections, indexes);
+                if (entity != null) {
+                    entity.getIirAllocations().add(new IirAllocation());
+                    result.addMessage("INFO - Une allocation IIR a ete ajoutee.");
+                }
+            }
+            case "remove-iir-allocation" -> {
+                LowTaxConstituentEntity entity = getLowTaxConstituentEntity(sections, indexes);
+                if (entity != null) {
+                    removeAt(entity.getIirAllocations(), getIndex(indexes, 2));
+                    result.addMessage("INFO - L'allocation IIR a ete supprimee.");
+                }
+            }
+            case "add-parent-entity-allocation" -> {
+                IirAllocation allocation = getIirAllocation(sections, indexes);
+                if (allocation != null) {
+                    allocation.getParentEntities().add(createBlankParentEntityAllocation());
+                    result.addMessage("INFO - Une allocation ParentEntity a ete ajoutee.");
+                }
+            }
+            case "remove-parent-entity-allocation" -> {
+                IirAllocation allocation = getIirAllocation(sections, indexes);
+                if (allocation != null) {
+                    removeAt(allocation.getParentEntities(), getIndex(indexes, 3));
+                    result.addMessage("INFO - L'allocation ParentEntity a ete supprimee.");
+                }
+            }
+            default -> result.addMessage("WARNING - Action de liste JurisdictionSection ignoree : "
+                    + actionName + ".");
+        }
+        result.markChanged();
+        return result;
+    }
+
+    private void bindJurisdictionSections(
+            HttpServletRequest request,
+            GlobeReturn draft,
+            BindingResult result) {
+        List<JurisdictionSection> targetSections = ensureJurisdictionSections(draft);
+        if (targetSections == null) {
+            result.addMessage("WARNING - La liste JurisdictionSection n'a pas pu etre creee.");
+            return;
+        }
+
+        List<JurisdictionSection> boundSections = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, "jurisdictionSections")) {
+            boundSections.add(bindJurisdictionSection(request, "jurisdictionSections[" + index + "]"));
+        }
+        draft.setJurisdictionSections(boundSections);
+    }
+
+    private JurisdictionSection bindJurisdictionSection(HttpServletRequest request, String prefix) {
+        JurisdictionSection section = new JurisdictionSection();
+        section.setDocSpec(bindDocSpec(request, prefix + ".docSpec"));
+        section.setRecipientJurisdictionCodes(bindUpperCodeList(request, prefix + ".recipientJurisdictionCodes"));
+        section.setJurisdictionCode(FormValueParser.cleanCode(getParameter(request, prefix + ".jurisdictionCode")));
+        section.setTaxingRights(bindJurisdictionTaxingRights(request, prefix + ".taxingRights"));
+        section.setLocalCurrencyCode(FormValueParser.cleanCode(getParameter(request, prefix + ".localCurrencyCode")));
+        section.setSafeHarbourAndExclusion(bindSafeHarbourAndExclusion(request, prefix + ".safeHarbourAndExclusion"));
+        section.setEtrComputation(bindEtrComputation(request, prefix + ".etrComputation"));
+        section.setTopUpTaxComputation(bindTopUpTaxComputation(request, prefix + ".topUpTaxComputation"));
+        section.setGlobeTax(bindGlobeTax(request, prefix + ".globeTax"));
+        section.setLowTaxJurisdiction(bindLowTaxJurisdiction(request, prefix + ".lowTaxJurisdiction"));
+        section.setAdditionalInfo(FormValueParser.clean(getParameter(request, prefix + ".additionalInfo")));
+        return section;
+    }
+
+    private List<JurisdictionTaxingRight> bindJurisdictionTaxingRights(
+            HttpServletRequest request,
+            String prefix) {
+        List<JurisdictionTaxingRight> taxingRights = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            String itemPrefix = prefix + "[" + index + "]";
+            JurisdictionTaxingRight taxingRight = new JurisdictionTaxingRight();
+            taxingRight.setJurisdictionName(FormValueParser.cleanCode(
+                    getParameter(request, itemPrefix + ".jurisdictionName")));
+            taxingRight.setSubgroups(bindJurisdictionSubgroups(request, itemPrefix + ".subgroups"));
+            taxingRight.setReportDifference(bindReportDifference(request, itemPrefix + ".reportDifference"));
+            taxingRights.add(taxingRight);
+        }
+        return taxingRights;
+    }
+
+    private List<JurisdictionSubgroup> bindJurisdictionSubgroups(HttpServletRequest request, String prefix) {
+        List<JurisdictionSubgroup> subgroups = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            subgroups.add(bindJurisdictionSubgroup(request, prefix + "[" + index + "]"));
+        }
+        return subgroups;
+    }
+
+    private JurisdictionSubgroup bindJurisdictionSubgroup(HttpServletRequest request, String prefix) {
+        JurisdictionSubgroup subgroup = new JurisdictionSubgroup();
+        subgroup.setTin(bindTin(request, prefix + ".tin"));
+        subgroup.setTypeOfSubGroups(bindUpperCodeList(request, prefix + ".typeOfSubGroups"));
+        return subgroup;
+    }
+
+    private JurisdictionSubgroup bindOptionalJurisdictionSubgroup(HttpServletRequest request, String prefix) {
+        JurisdictionSubgroup subgroup = bindJurisdictionSubgroup(request, prefix);
+        return subgroup.hasAnyValue() ? subgroup : null;
+    }
+
+    private ReportDifference bindReportDifference(HttpServletRequest request, String prefix) {
+        ReportDifference difference = new ReportDifference();
+        difference.setEtrDifference(parseReadablePercentage(getParameter(request, prefix + ".etrDifference")));
+        difference.setAdjustedCoveredTaxDifference(
+                bindAdjustedCoveredTaxDifference(request, prefix + ".adjustedCoveredTaxDifference"));
+        difference.setNetGlobeDifference(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".netGlobeDifference")));
+        difference.setSbieDifference(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".sbieDifference")));
+        difference.setAdditionalCurrentTopUpTaxDifference(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".additionalCurrentTopUpTaxDifference")));
+        difference.setTopUpTaxDifference(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".topUpTaxDifference")));
+        difference.setElectionsDifference(FormValueParser.clean(
+                getParameter(request, prefix + ".electionsDifference")));
+        difference.setQrtcIncome(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".qrtcIncome")));
+        difference.setExcessNegativeTaxCarryForward(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".excessNegativeTaxCarryForward")));
+        difference.setTransitionDifference(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".transitionDifference")));
+        return difference.hasAnyValue() ? difference : null;
+    }
+
+    private AdjustedCoveredTaxDifference bindAdjustedCoveredTaxDifference(
+            HttpServletRequest request,
+            String prefix) {
+        AdjustedCoveredTaxDifference difference = new AdjustedCoveredTaxDifference();
+        difference.setAggregateCurrentTaxExpense(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".aggregateCurrentTaxExpense")));
+        difference.setQrtcExpense(FormValueParser.parseBigDecimal(getParameter(request, prefix + ".qrtcExpense")));
+        difference.setOtherTaxCredits(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".otherTaxCredits")));
+        difference.setDeferredTaxExpense(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".deferredTaxExpense")));
+        return difference.hasAnyValue() ? difference : null;
+    }
+
+    private GlobeTax bindGlobeTax(HttpServletRequest request, String prefix) {
+        GlobeTax globeTax = new GlobeTax();
+        globeTax.setEtrs(bindEtrs(request, prefix + ".etrs"));
+        globeTax.setInitialInternationalActivity(
+                bindInitialInternationalActivity(request, prefix + ".initialInternationalActivity"));
+        return globeTax;
+    }
+
+    private List<Etr> bindEtrs(HttpServletRequest request, String prefix) {
+        List<Etr> etrs = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            etrs.add(bindEtr(request, prefix + "[" + index + "]"));
+        }
+        return etrs;
+    }
+
+    private Etr bindEtr(HttpServletRequest request, String prefix) {
+        Etr etr = new Etr();
+        etr.setSubgroup(bindOptionalJurisdictionSubgroup(request, prefix + ".subgroup"));
+        etr.setEtrStatus(bindEtrStatus(request, prefix + ".etrStatus"));
+        etr.setElection(bindEtrElection(request, prefix + ".election"));
+        return etr;
+    }
+
+    private EtrStatus bindEtrStatus(HttpServletRequest request, String prefix) {
+        EtrStatus status = new EtrStatus();
+        status.setEtrException(bindEtrException(request, prefix + ".etrException"));
+        status.setEtrComputation(bindEtrComputation(request, prefix + ".etrComputation"));
+        return status.hasAnyValue() ? status : null;
+    }
+
+    private EtrException bindEtrException(HttpServletRequest request, String prefix) {
+        EtrException exception = new EtrException();
+        exception.setDeMinimisSimplifiedNmceCalculation(
+                bindDeMinimisSimplifiedNmceCalculation(
+                        request,
+                        prefix + ".deMinimisSimplifiedNmceCalculation"));
+        exception.setTransitionalCbcrSafeHarbour(
+                bindTransitionalCbcrSafeHarbour(request, prefix + ".transitionalCbcrSafeHarbour"));
+        exception.setUtprSafeHarbour(bindUtprSafeHarbour(request, prefix + ".utprSafeHarbour"));
+        return exception.hasAnyValue() ? exception : null;
+    }
+
+    private DeMinimisSimplifiedNmceCalculation bindDeMinimisSimplifiedNmceCalculation(
+            HttpServletRequest request,
+            String prefix) {
+        DeMinimisSimplifiedNmceCalculation calculation = new DeMinimisSimplifiedNmceCalculation();
+        calculation.setBasis(FormValueParser.cleanCode(getParameter(request, prefix + ".basis")));
+        calculation.setRevenue(FormValueParser.parseBigDecimal(getParameter(request, prefix + ".revenue")));
+        calculation.setGlobeRevenue(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".globeRevenue")));
+        calculation.setNetGlobeIncome(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".netGlobeIncome")));
+        calculation.setFinancialAccountingNetIncomeOrLoss(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".financialAccountingNetIncomeOrLoss")));
+        return calculation.hasAnyValue() ? calculation : null;
+    }
+
+    private TransitionalCbcrSafeHarbour bindTransitionalCbcrSafeHarbour(
+            HttpServletRequest request,
+            String prefix) {
+        TransitionalCbcrSafeHarbour safeHarbour = new TransitionalCbcrSafeHarbour();
+        safeHarbour.setRevenue(FormValueParser.parseBigDecimal(getParameter(request, prefix + ".revenue")));
+        safeHarbour.setProfit(FormValueParser.parseBigDecimal(getParameter(request, prefix + ".profit")));
+        safeHarbour.setIncomeTax(FormValueParser.parseBigDecimal(getParameter(request, prefix + ".incomeTax")));
+        return safeHarbour.hasAnyValue() ? safeHarbour : null;
+    }
+
+    private UtprSafeHarbour bindUtprSafeHarbour(HttpServletRequest request, String prefix) {
+        UtprSafeHarbour safeHarbour = new UtprSafeHarbour();
+        safeHarbour.setCitRate(parseReadablePercentage(getParameter(request, prefix + ".citRate")));
+        return safeHarbour.hasAnyValue() ? safeHarbour : null;
+    }
+
+    private EtrElection bindEtrElection(HttpServletRequest request, String prefix) {
+        EtrElection election = new EtrElection();
+        election.setSimplifiedReporting(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".simplifiedReporting")));
+        election.setElectionDetails(FormValueParser.clean(getParameter(request, prefix + ".electionDetails")));
+        return election.hasAnyValue() ? election : null;
+    }
+
+    private InitialInternationalActivity bindInitialInternationalActivity(
+            HttpServletRequest request,
+            String prefix) {
+        InitialInternationalActivity activity = new InitialInternationalActivity();
+        activity.setStartDate(FormValueParser.parseLocalDate(getParameter(request, prefix + ".startDate")));
+        activity.setReferenceJurisdictionCode(FormValueParser.cleanCode(
+                getParameter(request, prefix + ".referenceJurisdictionCode")));
+        activity.setReferenceTangibleAssetValue(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".referenceTangibleAssetValue")));
+        activity.setOtherJurisdictions(bindInitialInternationalActivityJurisdictions(
+                request,
+                prefix + ".otherJurisdictions"));
+        activity.setNumberOfJurisdictions(parseInteger(getParameter(request, prefix + ".numberOfJurisdictions")));
+        activity.setSumTangibleAssetValue(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".sumTangibleAssetValue")));
+        return activity.hasAnyValue() ? activity : null;
+    }
+
+    private List<InitialInternationalActivityJurisdiction> bindInitialInternationalActivityJurisdictions(
+            HttpServletRequest request,
+            String prefix) {
+        List<InitialInternationalActivityJurisdiction> jurisdictions = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            String itemPrefix = prefix + "[" + index + "]";
+            InitialInternationalActivityJurisdiction jurisdiction =
+                    new InitialInternationalActivityJurisdiction();
+            jurisdiction.setJurisdictionCode(FormValueParser.cleanCode(
+                    getParameter(request, itemPrefix + ".jurisdictionCode")));
+            jurisdiction.setTangibleAssetValue(FormValueParser.parseBigDecimal(
+                    getParameter(request, itemPrefix + ".tangibleAssetValue")));
+            if (jurisdiction.hasAnyValue()) {
+                jurisdictions.add(jurisdiction);
+            }
+        }
+        return jurisdictions;
+    }
+
+    private LowTaxJurisdiction bindLowTaxJurisdiction(HttpServletRequest request, String prefix) {
+        LowTaxJurisdiction lowTaxJurisdiction = new LowTaxJurisdiction();
+        lowTaxJurisdiction.setTopUpTaxAmount(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".topUpTaxAmount")));
+        lowTaxJurisdiction.setLowTaxConstituentEntities(
+                bindLowTaxConstituentEntities(request, prefix + ".lowTaxConstituentEntities"));
+        lowTaxJurisdiction.setUtpr(bindUtprJurisdiction(request, prefix + ".utpr"));
+        return lowTaxJurisdiction.hasAnyValue() ? lowTaxJurisdiction : null;
+    }
+
+    private List<LowTaxConstituentEntity> bindLowTaxConstituentEntities(
+            HttpServletRequest request,
+            String prefix) {
+        List<LowTaxConstituentEntity> entities = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            String itemPrefix = prefix + "[" + index + "]";
+            LowTaxConstituentEntity entity = new LowTaxConstituentEntity();
+            entity.setTin(bindTin(request, itemPrefix + ".tin"));
+            entity.setIirAllocations(bindIirAllocations(request, itemPrefix + ".iirAllocations"));
+            entities.add(entity);
+        }
+        return entities;
+    }
+
+    private List<IirAllocation> bindIirAllocations(HttpServletRequest request, String prefix) {
+        List<IirAllocation> allocations = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            String itemPrefix = prefix + "[" + index + "]";
+            IirAllocation allocation = new IirAllocation();
+            allocation.setNetGlobeIncome(FormValueParser.parseBigDecimal(
+                    getParameter(request, itemPrefix + ".netGlobeIncome")));
+            allocation.setTopUpTax(FormValueParser.parseBigDecimal(getParameter(request, itemPrefix + ".topUpTax")));
+            allocation.setParentEntities(bindParentEntityAllocations(request, itemPrefix + ".parentEntities"));
+            allocations.add(allocation);
+        }
+        return allocations;
+    }
+
+    private List<ParentEntityAllocation> bindParentEntityAllocations(HttpServletRequest request, String prefix) {
+        List<ParentEntityAllocation> allocations = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            String itemPrefix = prefix + "[" + index + "]";
+            ParentEntityAllocation allocation = new ParentEntityAllocation();
+            allocation.setTin(bindTin(request, itemPrefix + ".tin"));
+            allocation.setResidenceCountryCode(FormValueParser.cleanCode(
+                    getParameter(request, itemPrefix + ".residenceCountryCode")));
+            allocation.setOtherOwnershipAllocation(FormValueParser.parseBigDecimal(
+                    getParameter(request, itemPrefix + ".otherOwnershipAllocation")));
+            allocation.setInclusionRatio(parseReadablePercentage(
+                    getParameter(request, itemPrefix + ".inclusionRatio")));
+            allocation.setTopUpTaxShare(FormValueParser.parseBigDecimal(
+                    getParameter(request, itemPrefix + ".topUpTaxShare")));
+            allocation.setIirOffset(FormValueParser.parseBigDecimal(
+                    getParameter(request, itemPrefix + ".iirOffset")));
+            allocation.setTopUpTax(FormValueParser.parseBigDecimal(getParameter(request, itemPrefix + ".topUpTax")));
+            allocations.add(allocation);
+        }
+        return allocations;
+    }
+
+    private UtprJurisdiction bindUtprJurisdiction(HttpServletRequest request, String prefix) {
+        UtprJurisdiction utpr = new UtprJurisdiction();
+        utpr.setMode(FormValueParser.cleanUpper(getParameter(request, prefix + ".mode")));
+        utpr.setCitRate(parseReadablePercentage(getParameter(request, prefix + ".citRate")));
+        utpr.setTotalUtprTopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".totalUtprTopUpTax")));
+        utpr.setArticle251TopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".article251TopUpTax")));
+        return utpr.hasAnyValue() ? utpr : null;
+    }
+
+    private SafeHarbourAndExclusion bindSafeHarbourAndExclusion(HttpServletRequest request, String prefix) {
+        SafeHarbourAndExclusion safeHarbour = new SafeHarbourAndExclusion();
+        safeHarbour.setSelectedSafeHarbour(FormValueParser.cleanCode(
+                getParameter(request, prefix + ".selectedSafeHarbour")));
+        safeHarbour.setDeMinimisElection(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".deMinimisElection")));
+        safeHarbour.setTransitionalCbcrSafeHarbour(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".transitionalCbcrSafeHarbour")));
+        safeHarbour.setTransitionalUtprSafeHarbour(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".transitionalUtprSafeHarbour")));
+        safeHarbour.setQdmttSafeHarbour(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".qdmttSafeHarbour")));
+        safeHarbour.setInitialPhaseOfInternationalActivity(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".initialPhaseOfInternationalActivity")));
+        return hasSafeHarbourValue(safeHarbour) ? safeHarbour : null;
+    }
+
+    private EtrComputation bindEtrComputation(HttpServletRequest request, String prefix) {
+        EtrComputation computation = new EtrComputation();
+        computation.setFinancialAccountingNetIncomeOrLoss(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".financialAccountingNetIncomeOrLoss")));
+        computation.setGlobeIncomeOrLoss(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".globeIncomeOrLoss")));
+        computation.setAdjustedCoveredTaxes(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".adjustedCoveredTaxes")));
+        computation.setEffectiveTaxRate(parseReadablePercentage(
+                getParameter(request, prefix + ".effectiveTaxRate")));
+        computation.setSubstanceBasedIncomeExclusion(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".substanceBasedIncomeExclusion")));
+        computation.setAdditionalTopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".additionalTopUpTax")));
+        return hasEtrComputationValue(computation) ? computation : null;
+    }
+
+    private TopUpTaxComputation bindTopUpTaxComputation(HttpServletRequest request, String prefix) {
+        TopUpTaxComputation computation = new TopUpTaxComputation();
+        computation.setQdmttTopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".qdmttTopUpTax")));
+        computation.setGlobeTopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".globeTopUpTax")));
+        computation.setDomesticTopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".domesticTopUpTax")));
+        computation.setAllocatedTopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".allocatedTopUpTax")));
+        computation.setResidualTopUpTax(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".residualTopUpTax")));
+        return hasTopUpTaxComputationValue(computation) ? computation : null;
     }
 
     public BindingResult bindUtprAttribution(HttpServletRequest request, GlobeReturn draft) {
@@ -356,6 +848,24 @@ public class FormBindingService {
             generalSection.setDocSpec(new DocSpec());
         }
         return generalSection.getDocSpec();
+    }
+
+    private List<JurisdictionSection> ensureJurisdictionSections(GlobeReturn draft) {
+        if (draft == null) {
+            return null;
+        }
+        if (draft.getJurisdictionSections() == null) {
+            draft.setJurisdictionSections(new ArrayList<>());
+        }
+        return draft.getJurisdictionSections();
+    }
+
+    private DocSpec bindDocSpec(HttpServletRequest request, String prefix) {
+        DocSpec docSpec = new DocSpec();
+        docSpec.setDocTypeIndic(FormValueParser.cleanCode(getParameter(request, prefix + ".docTypeIndic")));
+        docSpec.setDocRefId(FormValueParser.cleanIdentifier(getParameter(request, prefix + ".docRefId")));
+        docSpec.setCorrDocRefId(FormValueParser.cleanIdentifier(getParameter(request, prefix + ".corrDocRefId")));
+        return docSpec;
     }
 
     private List<Upe> bindUltimateParentEntities(HttpServletRequest request) {
@@ -523,6 +1033,18 @@ public class FormBindingService {
         return percentage.divide(BigDecimal.valueOf(100), 10, RoundingMode.HALF_UP).stripTrailingZeros();
     }
 
+    private Integer parseInteger(String value) {
+        String cleanValue = FormValueParser.clean(value);
+        if (cleanValue == null) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(cleanValue);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
     private Upe createBlankUpe() {
         Upe upe = new Upe();
         upe.setIdentification(new EntityIdentification());
@@ -548,9 +1070,118 @@ public class FormBindingService {
         return ownership;
     }
 
+    private JurisdictionSection createBlankJurisdictionSection() {
+        JurisdictionSection section = new JurisdictionSection();
+        section.setDocSpec(new DocSpec());
+        section.setGlobeTax(new GlobeTax());
+        return section;
+    }
+
+    private JurisdictionTaxingRight createBlankTaxingRight() {
+        JurisdictionTaxingRight taxingRight = new JurisdictionTaxingRight();
+        return taxingRight;
+    }
+
+    private JurisdictionSubgroup createBlankJurisdictionSubgroup() {
+        JurisdictionSubgroup subgroup = new JurisdictionSubgroup();
+        subgroup.setTin(new Tin());
+        return subgroup;
+    }
+
+    private Etr createBlankEtr() {
+        Etr etr = new Etr();
+        etr.setEtrStatus(new EtrStatus());
+        return etr;
+    }
+
+    private LowTaxConstituentEntity createBlankLowTaxConstituentEntity() {
+        LowTaxConstituentEntity entity = new LowTaxConstituentEntity();
+        entity.setTin(new Tin());
+        return entity;
+    }
+
+    private ParentEntityAllocation createBlankParentEntityAllocation() {
+        ParentEntityAllocation allocation = new ParentEntityAllocation();
+        allocation.setTin(new Tin());
+        return allocation;
+    }
+
     private OwnershipChange getOwnershipChange(GeneralSection generalSection, List<Integer> indexes) {
         ConstituentEntity entity = getAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
         return entity != null ? getAt(entity.getOwnershipChanges(), getIndex(indexes, 1)) : null;
+    }
+
+    private GlobeTax ensureGlobeTax(JurisdictionSection section) {
+        if (section == null) {
+            return null;
+        }
+        if (section.getGlobeTax() == null) {
+            section.setGlobeTax(new GlobeTax());
+        }
+        return section.getGlobeTax();
+    }
+
+    private LowTaxJurisdiction ensureLowTaxJurisdiction(JurisdictionSection section) {
+        if (section == null) {
+            return null;
+        }
+        if (section.getLowTaxJurisdiction() == null) {
+            section.setLowTaxJurisdiction(new LowTaxJurisdiction());
+        }
+        return section.getLowTaxJurisdiction();
+    }
+
+    private JurisdictionTaxingRight getTaxingRight(List<JurisdictionSection> sections, List<Integer> indexes) {
+        JurisdictionSection section = getAt(sections, getIndex(indexes, 0));
+        return section != null ? getAt(section.getTaxingRights(), getIndex(indexes, 1)) : null;
+    }
+
+    private LowTaxJurisdiction getLowTaxJurisdiction(List<JurisdictionSection> sections, List<Integer> indexes) {
+        JurisdictionSection section = getAt(sections, getIndex(indexes, 0));
+        return section != null ? section.getLowTaxJurisdiction() : null;
+    }
+
+    private LowTaxConstituentEntity getLowTaxConstituentEntity(
+            List<JurisdictionSection> sections,
+            List<Integer> indexes) {
+        LowTaxJurisdiction lowTaxJurisdiction = getLowTaxJurisdiction(sections, indexes);
+        return lowTaxJurisdiction != null
+                ? getAt(lowTaxJurisdiction.getLowTaxConstituentEntities(), getIndex(indexes, 1))
+                : null;
+    }
+
+    private IirAllocation getIirAllocation(List<JurisdictionSection> sections, List<Integer> indexes) {
+        LowTaxConstituentEntity entity = getLowTaxConstituentEntity(sections, indexes);
+        return entity != null ? getAt(entity.getIirAllocations(), getIndex(indexes, 2)) : null;
+    }
+
+    private boolean hasSafeHarbourValue(SafeHarbourAndExclusion safeHarbour) {
+        return safeHarbour != null
+                && (safeHarbour.getSelectedSafeHarbour() != null
+                        || safeHarbour.getDeMinimisElection() != null
+                        || safeHarbour.getTransitionalCbcrSafeHarbour() != null
+                        || safeHarbour.getTransitionalUtprSafeHarbour() != null
+                        || safeHarbour.getQdmttSafeHarbour() != null
+                        || safeHarbour.getInitialPhaseOfInternationalActivity() != null);
+    }
+
+    private boolean hasEtrComputationValue(EtrComputation computation) {
+        return computation != null
+                && (computation.getFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getGlobeIncomeOrLoss() != null
+                        || computation.getAdjustedCoveredTaxes() != null
+                        || computation.getEffectiveTaxRate() != null
+                        || computation.getSubstanceBasedIncomeExclusion() != null
+                        || computation.getAdditionalTopUpTax() != null);
+    }
+
+    private boolean hasTopUpTaxComputationValue(TopUpTaxComputation computation) {
+        return computation != null
+                && (computation.getQdmttTopUpTax() != null
+                        || computation.getGlobeTopUpTax() != null
+                        || computation.getDomesticTopUpTax() != null
+                        || computation.getAllocatedTopUpTax() != null
+                        || computation.getResidualTopUpTax() != null);
     }
 
     private <T> T getAt(List<T> values, int index) {

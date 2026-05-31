@@ -165,6 +165,60 @@ public class ReferenceDataService {
             option("GIR1409", "250 millions EUR ou plus")
     );
 
+    private static final List<ReferenceOption> TYPE_OF_SUBGROUP_OPTIONS = List.of(
+            option("GIR1101", "Constituent Entities"),
+            option("GIR1102", "Minority-Owned Subgroup"),
+            option("GIR1103", "Standalone MOCEs"),
+            option("GIR1104", "Investment Entities"),
+            option("GIR1105", "JV Group"),
+            option("GIR1106", "Stateless Constituent Entity")
+    );
+
+    private static final List<ReferenceOption> ETR_TYPE_OF_SUBGROUP_OPTIONS = List.of(
+            option("GIR1601", "Constituent Entities"),
+            option("GIR1602", "Minority-Owned Subgroup"),
+            option("GIR1603", "Standalone MOCEs"),
+            option("GIR1604", "Investment Entities"),
+            option("GIR1605", "JV Group"),
+            option("GIR1606", "Stateless Constituent Entity"),
+            option("GIR1607", "Transitional CbCR Safe Harbour - Constituent Entities"),
+            option("GIR1608", "Transitional CbCR Safe Harbour - JV Group"),
+            option("GIR1609", "Transitional UTPR Safe Harbour")
+    );
+
+    private static final List<ReferenceOption> DE_MINIMIS_SIMPLE_BASIS_OPTIONS = List.of(
+            option("GIR2901", "De minimis election"),
+            option("GIR2902", "Simplified Calculation for Non-material Constituent Entities")
+    );
+
+    // TODO: the XSD lists are long. Expose the most common values first and keep free text/datalist entry enabled.
+    private static final List<ReferenceOption> ADJUSTMENT_ITEM_OPTIONS = List.of(
+            option("GIR2001", "Net Taxes Expense - Article 3.2.1(a)"),
+            option("GIR2002", "Excluded Dividends - Article 3.2.1(b)"),
+            option("GIR2003", "Excluded Equity Gain or Loss - Article 3.2.1(c)"),
+            option("GIR2004", "Included Revaluation Method Gain or Loss - Article 3.2.1(d)"),
+            option("GIR2005", "Gain or loss from disposition under Article 6.3"),
+            option("GIR2006", "Asymmetric Foreign Currency Gains or Losses")
+    );
+
+    private static final List<ReferenceOption> CURRENT_ADJUSTED_TAX_OPTIONS = List.of(
+            option("GIR2401", "Covered Tax accrued as an expense"),
+            option("GIR2402", "Uncertain tax position from prior year"),
+            option("GIR2403", "Refundable / transferable tax credits"),
+            option("GIR2404", "Qualified Flow-through Tax Benefits"),
+            option("GIR2405", "Current tax expense on excluded income"),
+            option("GIR2406", "Other tax credits not reducing current tax expense")
+    );
+
+    private static final List<ReferenceOption> DEFERRED_ADJUSTED_TAX_OPTIONS = List.of(
+            option("GIR2501", "Deferred tax expense on excluded items"),
+            option("GIR2502", "Deferred tax expense on Disallowed Accruals"),
+            option("GIR2503", "Deferred tax expense on Unclaimed Accruals"),
+            option("GIR2504", "Valuation adjustment on deferred tax asset"),
+            option("GIR2505", "Deferred tax expense from tax rate change"),
+            option("GIR2506", "Deferred tax expense from tax credits")
+    );
+
     private static final List<ReferenceOption> COMMON_COUNTRY_CODES = List.of(
             option("FR", "France"),
             option("DE", "Allemagne"),
@@ -243,6 +297,30 @@ public class ReferenceDataService {
 
     public List<ReferenceOption> getTopUpTaxRangeOptions() {
         return TOP_UP_TAX_RANGE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getTypeOfSubGroupOptions() {
+        return TYPE_OF_SUBGROUP_OPTIONS;
+    }
+
+    public List<ReferenceOption> getEtrTypeOfSubGroupOptions() {
+        return ETR_TYPE_OF_SUBGROUP_OPTIONS;
+    }
+
+    public List<ReferenceOption> getDeMinimisSimpleBasisOptions() {
+        return DE_MINIMIS_SIMPLE_BASIS_OPTIONS;
+    }
+
+    public List<ReferenceOption> getAdjustmentItemOptions() {
+        return ADJUSTMENT_ITEM_OPTIONS;
+    }
+
+    public List<ReferenceOption> getCurrentAdjustedTaxOptions() {
+        return CURRENT_ADJUSTED_TAX_OPTIONS;
+    }
+
+    public List<ReferenceOption> getDeferredAdjustedTaxOptions() {
+        return DEFERRED_ADJUSTED_TAX_OPTIONS;
     }
 
     public List<ReferenceOption> getCommonCountryCodes() {

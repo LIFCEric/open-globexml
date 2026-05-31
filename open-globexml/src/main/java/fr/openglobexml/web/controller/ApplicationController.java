@@ -150,6 +150,18 @@ public class ApplicationController extends HttpServlet {
             setFlashMessage(request, "La structure du bloc GeneralSection a ete mise a jour.");
 
             targetStep = GlobeWorkflowStep.GENERAL_SECTION;
+        } else if (isJurisdictionSectionListAction(action)) {
+            BindingResult bindingResult =
+                    formBindingService.applyJurisdictionSectionListAction(request, draft, action);
+            sessionManager.setDraft(request, draft);
+
+            ValidationResult validationResult = validationService.validateJurisdictionSections(
+                    draft != null ? draft.getJurisdictionSections() : null);
+            addBindingMessages(validationResult, bindingResult);
+            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            setFlashMessage(request, "La structure du bloc JurisdictionSection a ete mise a jour.");
+
+            targetStep = GlobeWorkflowStep.JURISDICTION_SECTION;
         } else if (RequestParamUtils.isAction(request, "save-step")) {
             BindingResult bindingResult = formBindingService.bindStep(request, draft, currentStep);
             sessionManager.setDraft(request, draft);
@@ -223,6 +235,8 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getMessageSpec() : null);
             case GENERAL_SECTION -> validationService.validateGeneralSection(
                     draft != null ? draft.getGeneralSection() : null);
+            case JURISDICTION_SECTION -> validationService.validateJurisdictionSections(
+                    draft != null ? draft.getJurisdictionSections() : null);
             case REVIEW, EXPORT -> validationService.validateDraft(draft);
             default -> validationService.validateDraft(draft);
         };
@@ -277,6 +291,34 @@ public class ApplicationController extends HttpServlet {
                     "remove-pre-ownership",
                     "add-excluded-entity",
                     "remove-excluded-entity" -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isJurisdictionSectionListAction(String action) {
+        if (action == null || action.isBlank()) {
+            return false;
+        }
+        String actionName = action;
+        int separatorIndex = action.indexOf(':');
+        if (separatorIndex >= 0) {
+            actionName = action.substring(0, separatorIndex);
+        }
+        return switch (actionName) {
+            case "add-jurisdiction-section",
+                    "remove-jurisdiction-section",
+                    "add-jurisdiction-taxing-right",
+                    "remove-jurisdiction-taxing-right",
+                    "add-jurisdiction-subgroup",
+                    "remove-jurisdiction-subgroup",
+                    "add-etr",
+                    "remove-etr",
+                    "add-low-tax-ce",
+                    "remove-low-tax-ce",
+                    "add-iir-allocation",
+                    "remove-iir-allocation",
+                    "add-parent-entity-allocation",
+                    "remove-parent-entity-allocation" -> true;
             default -> false;
         };
     }

@@ -2,29 +2,43 @@ package fr.openglobexml.service.validation;
 
 import fr.openglobexml.model.AccountingInfo;
 import fr.openglobexml.model.AdditionalDataPoint;
+import fr.openglobexml.model.DeMinimisSimplifiedNmceCalculation;
 import fr.openglobexml.model.ConstituentEntity;
 import fr.openglobexml.model.DocSpec;
 import fr.openglobexml.model.EntityIdentification;
+import fr.openglobexml.model.Etr;
 import fr.openglobexml.model.EtrComputation;
+import fr.openglobexml.model.EtrException;
+import fr.openglobexml.model.EtrStatus;
 import fr.openglobexml.model.ExcludedEntity;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GeneralSection;
+import fr.openglobexml.model.GlobeTax;
 import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.IirAllocation;
 import fr.openglobexml.model.JurisdictionSection;
+import fr.openglobexml.model.JurisdictionSubgroup;
+import fr.openglobexml.model.JurisdictionTaxingRight;
+import fr.openglobexml.model.LowTaxConstituentEntity;
+import fr.openglobexml.model.LowTaxJurisdiction;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.Ownership;
 import fr.openglobexml.model.OwnershipChange;
+import fr.openglobexml.model.ParentEntityAllocation;
 import fr.openglobexml.model.PreOwnership;
 import fr.openglobexml.model.Qiir;
 import fr.openglobexml.model.QiirException;
 import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.ReportDifference;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.Tin;
 import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.UTPRAttribution;
 import fr.openglobexml.model.Upe;
+import fr.openglobexml.model.UtprJurisdiction;
+import fr.openglobexml.model.UtprSafeHarbour;
 import fr.openglobexml.model.UtprAttributionLine;
 
 import java.math.BigDecimal;
@@ -64,18 +78,7 @@ public class GlobeReturnValidationService {
             }
         }
 
-        if (draft.getJurisdictionSections() == null || draft.getJurisdictionSections().isEmpty()) {
-            result.addWarning(
-                    "jurisdictionSections",
-                    "jurisdictionSection.missing",
-                    "Aucune section juridiction n'est encore renseignee.");
-        } else {
-            for (int i = 0; i < draft.getJurisdictionSections().size(); i++) {
-                result.addAll(validateJurisdictionSection(
-                        draft.getJurisdictionSections().get(i),
-                        "jurisdictionSections[" + i + "]"));
-            }
-        }
+        result.addAll(validateJurisdictionSections(draft.getJurisdictionSections()));
 
         if (draft.getUtprAttributions() != null) {
             for (int i = 0; i < draft.getUtprAttributions().size(); i++) {
@@ -191,6 +194,23 @@ public class GlobeReturnValidationService {
         return validateJurisdictionSection(jurisdictionSection, "jurisdictionSection");
     }
 
+    public ValidationResult validateJurisdictionSections(List<JurisdictionSection> jurisdictionSections) {
+        ValidationResult result = new ValidationResult();
+        if (jurisdictionSections == null || jurisdictionSections.isEmpty()) {
+            result.addError(
+                    "jurisdictionSections",
+                    "jurisdictionSection.required",
+                    "Au moins une section juridiction est attendue lorsque cette etape est renseignee.");
+            return result;
+        }
+        for (int i = 0; i < jurisdictionSections.size(); i++) {
+            result.addAll(validateJurisdictionSection(
+                    jurisdictionSections.get(i),
+                    "jurisdictionSections[" + i + "]"));
+        }
+        return result;
+    }
+
     public ValidationResult validateUtprAttribution(UTPRAttribution utprAttribution) {
         return validateUtprAttribution(utprAttribution, "utprAttribution");
     }
@@ -234,13 +254,236 @@ public class GlobeReturnValidationService {
                 "jurisdictionSection.jurisdictionCode.required", "La juridiction est obligatoire.");
         checkCountryCode(result, path + ".jurisdictionCode", jurisdictionSection.getJurisdictionCode());
         checkCurrencyCode(result, path + ".localCurrencyCode", jurisdictionSection.getLocalCurrencyCode());
+        validateJurisdictionTaxingRights(result, path + ".taxingRights", jurisdictionSection.getTaxingRights());
+        validateGlobeTax(result, path + ".globeTax", jurisdictionSection.getGlobeTax());
         validateEtrComputation(result, path + ".etrComputation", jurisdictionSection.getEtrComputation());
         validateTopUpTaxComputation(result, path + ".topUpTaxComputation",
                 jurisdictionSection.getTopUpTaxComputation());
+        validateLowTaxJurisdiction(result, path + ".lowTaxJurisdiction",
+                jurisdictionSection.getLowTaxJurisdiction());
         validateAdditionalDataPoints(result, path + ".additionalDataPoints",
                 jurisdictionSection.getAdditionalDataPoints());
 
         return result;
+    }
+
+    private void validateJurisdictionTaxingRights(
+            ValidationResult result,
+            String path,
+            List<JurisdictionTaxingRight> taxingRights) {
+        if (taxingRights == null) {
+            return;
+        }
+        for (int i = 0; i < taxingRights.size(); i++) {
+            JurisdictionTaxingRight taxingRight = taxingRights.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (taxingRight == null) {
+                result.addWarning(itemPath, "jurisdictionTaxingRight.empty",
+                        "Un droit a taxer vide sera ignore lors d'un futur export XML.");
+                continue;
+            }
+            requireText(result, itemPath + ".jurisdictionName", taxingRight.getJurisdictionName(),
+                    "jurisdictionTaxingRight.jurisdictionName.required",
+                    "La juridiction disposant d'un droit a taxer est obligatoire.");
+            checkCountryCode(result, itemPath + ".jurisdictionName", taxingRight.getJurisdictionName());
+            validateJurisdictionSubgroups(result, itemPath + ".subgroups", taxingRight.getSubgroups());
+            validateReportDifference(result, itemPath + ".reportDifference", taxingRight.getReportDifference());
+        }
+    }
+
+    private void validateJurisdictionSubgroups(
+            ValidationResult result,
+            String path,
+            List<JurisdictionSubgroup> subgroups) {
+        if (subgroups == null) {
+            return;
+        }
+        for (int i = 0; i < subgroups.size(); i++) {
+            validateJurisdictionSubgroup(result, path + "[" + i + "]", subgroups.get(i), true);
+        }
+    }
+
+    private void validateJurisdictionSubgroup(
+            ValidationResult result,
+            String path,
+            JurisdictionSubgroup subgroup,
+            boolean requireType) {
+        if (subgroup == null) {
+            result.addWarning(path, "jurisdictionSubgroup.empty",
+                    "Un sous-groupe vide sera ignore lors d'un futur export XML.");
+            return;
+        }
+        validateTin(result, path + ".tin", subgroup.getTin());
+        if (requireType && !hasTextValue(subgroup.getTypeOfSubGroups())) {
+            result.addError(path + ".typeOfSubGroups", "jurisdictionSubgroup.type.required",
+                    "Au moins un TypeofSubGroup est obligatoire pour un sous-groupe.");
+        }
+    }
+
+    private void validateReportDifference(ValidationResult result, String path, ReportDifference difference) {
+        if (difference == null) {
+            return;
+        }
+        checkUnitPercentage(result, path + ".etrDifference", difference.getEtrDifference());
+    }
+
+    private void validateGlobeTax(ValidationResult result, String path, GlobeTax globeTax) {
+        if (globeTax == null) {
+            result.addError(path, "globeTax.required",
+                    "Le bloc GLoBETax doit exister, meme s'il reste vide dans cette version.");
+            return;
+        }
+        if (globeTax.getEtrs() != null) {
+            for (int i = 0; i < globeTax.getEtrs().size(); i++) {
+                validateEtr(result, path + ".etrs[" + i + "]", globeTax.getEtrs().get(i));
+            }
+        }
+    }
+
+    private void validateEtr(ValidationResult result, String path, Etr etr) {
+        if (etr == null) {
+            result.addWarning(path, "etr.empty", "Une entree ETR vide sera ignoree lors d'un futur export XML.");
+            return;
+        }
+        if (etr.getSubgroup() != null) {
+            validateJurisdictionSubgroup(result, path + ".subgroup", etr.getSubgroup(), false);
+        }
+        validateEtrStatus(result, path + ".etrStatus", etr.getEtrStatus());
+        if (etr.getElection() != null && etr.getElection().hasAnyValue()) {
+            result.addWarning(path + ".election", "etrElection.synthetic",
+                    "Les elections ETR sont saisies en mode synthetique ; le mapping XSD complet reste a finaliser.");
+        }
+    }
+
+    private void validateEtrStatus(ValidationResult result, String path, EtrStatus status) {
+        if (status == null) {
+            result.addWarning(path, "etrStatus.partial",
+                    "ETRStatus est obligatoire dans le XSD ; ajouter une exception ou un calcul si l'ETR est applicable.");
+            return;
+        }
+        validateEtrException(result, path + ".etrException", status.getEtrException());
+        validateEtrComputation(result, path + ".etrComputation", status.getEtrComputation());
+    }
+
+    private void validateEtrException(ValidationResult result, String path, EtrException exception) {
+        if (exception == null) {
+            return;
+        }
+        DeMinimisSimplifiedNmceCalculation deMinimis =
+                exception.getDeMinimisSimplifiedNmceCalculation();
+        if (deMinimis != null && deMinimis.hasAnyValue() && !hasText(deMinimis.getBasis())) {
+            result.addWarning(path + ".deMinimisSimplifiedNmceCalculation.basis",
+                    "etrException.deMinimis.basis.recommended",
+                    "La base De minimis / NMCE simplifiee est recommandee lorsque ce bloc est renseigne.");
+        }
+        UtprSafeHarbour utprSafeHarbour = exception.getUtprSafeHarbour();
+        if (utprSafeHarbour != null) {
+            checkUnitPercentage(result, path + ".utprSafeHarbour.citRate", utprSafeHarbour.getCitRate());
+        }
+    }
+
+    private void validateLowTaxJurisdiction(
+            ValidationResult result,
+            String path,
+            LowTaxJurisdiction lowTaxJurisdiction) {
+        if (lowTaxJurisdiction == null || !lowTaxJurisdiction.hasAnyValue()) {
+            return;
+        }
+        if (lowTaxJurisdiction.getTopUpTaxAmount() == null) {
+            result.addError(path + ".topUpTaxAmount", "lowTaxJurisdiction.topUpTaxAmount.required",
+                    "TopUpTaxAmount est obligatoire lorsqu'un bloc LowTaxJurisdiction est renseigne.");
+        }
+        if (lowTaxJurisdiction.getLowTaxConstituentEntities() != null) {
+            for (int i = 0; i < lowTaxJurisdiction.getLowTaxConstituentEntities().size(); i++) {
+                validateLowTaxConstituentEntity(
+                        result,
+                        path + ".lowTaxConstituentEntities[" + i + "]",
+                        lowTaxJurisdiction.getLowTaxConstituentEntities().get(i));
+            }
+        }
+        validateUtprJurisdiction(result, path + ".utpr", lowTaxJurisdiction.getUtpr());
+    }
+
+    private void validateLowTaxConstituentEntity(
+            ValidationResult result,
+            String path,
+            LowTaxConstituentEntity entity) {
+        if (entity == null) {
+            result.addError(path, "lowTaxConstituentEntity.required", "La LTCE ne doit pas etre vide.");
+            return;
+        }
+        validateTin(result, path + ".tin", entity.getTin());
+        if (entity.getIirAllocations() != null) {
+            for (int i = 0; i < entity.getIirAllocations().size(); i++) {
+                validateIirAllocation(result, path + ".iirAllocations[" + i + "]",
+                        entity.getIirAllocations().get(i));
+            }
+        }
+    }
+
+    private void validateIirAllocation(ValidationResult result, String path, IirAllocation allocation) {
+        if (allocation == null) {
+            result.addError(path, "iirAllocation.required", "L'allocation IIR ne doit pas etre vide.");
+            return;
+        }
+        if (allocation.getTopUpTax() == null) {
+            result.addError(path + ".topUpTax", "iirAllocation.topUpTax.required",
+                    "TopUpTax est obligatoire pour chaque IIR.");
+        }
+        if (allocation.getParentEntities() != null) {
+            for (int i = 0; i < allocation.getParentEntities().size(); i++) {
+                validateParentEntityAllocation(result, path + ".parentEntities[" + i + "]",
+                        allocation.getParentEntities().get(i));
+            }
+        }
+    }
+
+    private void validateParentEntityAllocation(
+            ValidationResult result,
+            String path,
+            ParentEntityAllocation allocation) {
+        if (allocation == null) {
+            result.addWarning(path, "parentEntityAllocation.empty",
+                    "Une allocation ParentEntity vide sera ignoree lors d'un futur export XML.");
+            return;
+        }
+        validateTin(result, path + ".tin", allocation.getTin());
+        checkCountryCode(result, path + ".residenceCountryCode", allocation.getResidenceCountryCode());
+        checkUnitPercentage(result, path + ".inclusionRatio", allocation.getInclusionRatio());
+    }
+
+    private void validateUtprJurisdiction(ValidationResult result, String path, UtprJurisdiction utpr) {
+        if (utpr == null || !utpr.hasAnyValue()) {
+            return;
+        }
+        String mode = utpr.getMode();
+        if (!hasText(mode)) {
+            result.addError(path + ".mode", "utprJurisdiction.mode.required",
+                    "Le mode UTPR doit etre SAFE_HARBOUR ou CALCULATION lorsque le bloc UTPR est renseigne.");
+            return;
+        }
+        if (!UtprJurisdiction.MODE_SAFE_HARBOUR.equals(mode)
+                && !UtprJurisdiction.MODE_CALCULATION.equals(mode)) {
+            result.addError(path + ".mode", "utprJurisdiction.mode.invalid",
+                    "Le mode UTPR doit etre SAFE_HARBOUR ou CALCULATION.");
+        }
+        if (UtprJurisdiction.MODE_SAFE_HARBOUR.equals(mode) && utpr.getCitRate() == null) {
+            result.addError(path + ".citRate", "utprJurisdiction.citRate.required",
+                    "CITRate est obligatoire en mode SAFE_HARBOUR.");
+        }
+        if (UtprJurisdiction.MODE_CALCULATION.equals(mode)) {
+            if (utpr.getTotalUtprTopUpTax() == null) {
+                result.addError(path + ".totalUtprTopUpTax",
+                        "utprJurisdiction.totalUtprTopUpTax.required",
+                        "TotalUTPRTopUpTax est obligatoire en mode CALCULATION.");
+            }
+            if (utpr.getArticle251TopUpTax() == null) {
+                result.addError(path + ".article251TopUpTax",
+                        "utprJurisdiction.article251TopUpTax.required",
+                        "Article2.5.1TopUpTax est obligatoire en mode CALCULATION.");
+            }
+        }
+        checkUnitPercentage(result, path + ".citRate", utpr.getCitRate());
     }
 
     private ValidationResult validateUtprAttribution(UTPRAttribution utprAttribution, String path) {
@@ -610,7 +853,7 @@ public class GlobeReturnValidationService {
         if (computation == null) {
             return;
         }
-        checkNonNegativePercentage(result, path + ".effectiveTaxRate", computation.getEffectiveTaxRate());
+        checkUnitPercentage(result, path + ".effectiveTaxRate", computation.getEffectiveTaxRate());
     }
 
     private void validateTopUpTaxComputation(

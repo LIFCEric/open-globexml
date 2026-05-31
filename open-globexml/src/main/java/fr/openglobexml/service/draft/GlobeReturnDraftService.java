@@ -9,11 +9,17 @@ import fr.openglobexml.model.ExcludedEntity;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GeneralSection;
+import fr.openglobexml.model.GlobeTax;
 import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.IirAllocation;
 import fr.openglobexml.model.JurisdictionSection;
+import fr.openglobexml.model.JurisdictionTaxingRight;
+import fr.openglobexml.model.LowTaxConstituentEntity;
+import fr.openglobexml.model.LowTaxJurisdiction;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.Ownership;
 import fr.openglobexml.model.OwnershipChange;
+import fr.openglobexml.model.ParentEntityAllocation;
 import fr.openglobexml.model.PreOwnership;
 import fr.openglobexml.model.Qiir;
 import fr.openglobexml.model.QiirException;
@@ -387,14 +393,58 @@ public class GlobeReturnDraftService {
                 section != null && (hasDocSpecData(section.getDocSpec())
                         || hasTextValue(section.getRecipientJurisdictionCodes())
                         || hasText(section.getJurisdictionCode())
-                        || hasText(section.getSubgroupType())
-                        || hasText(section.getSubgroupTin())
+                        || hasTaxingRightData(section.getTaxingRights())
                         || hasText(section.getLocalCurrencyCode())
                         || section.getSafeHarbourAndExclusion() != null
                         || section.getEtrComputation() != null
                         || section.getTopUpTaxComputation() != null
+                        || hasGlobeTaxData(section.getGlobeTax())
+                        || hasLowTaxJurisdictionData(section.getLowTaxJurisdiction())
                         || hasText(section.getAdditionalInfo())
                         || hasAdditionalDataPointData(section.getAdditionalDataPoints())));
+    }
+
+    private boolean hasTaxingRightData(List<JurisdictionTaxingRight> taxingRights) {
+        if (taxingRights == null) {
+            return false;
+        }
+        return taxingRights.stream().anyMatch(item -> item != null && item.hasAnyValue());
+    }
+
+    private boolean hasGlobeTaxData(GlobeTax globeTax) {
+        return globeTax != null && globeTax.hasAnyValue();
+    }
+
+    private boolean hasLowTaxJurisdictionData(LowTaxJurisdiction lowTaxJurisdiction) {
+        if (lowTaxJurisdiction == null) {
+            return false;
+        }
+        return lowTaxJurisdiction.hasAnyValue()
+                || hasLowTaxConstituentEntityData(lowTaxJurisdiction.getLowTaxConstituentEntities());
+    }
+
+    private boolean hasLowTaxConstituentEntityData(List<LowTaxConstituentEntity> entities) {
+        if (entities == null) {
+            return false;
+        }
+        return entities.stream().anyMatch(entity ->
+                entity != null && (entity.hasAnyValue() || hasIirAllocationData(entity.getIirAllocations())));
+    }
+
+    private boolean hasIirAllocationData(List<IirAllocation> allocations) {
+        if (allocations == null) {
+            return false;
+        }
+        return allocations.stream().anyMatch(allocation ->
+                allocation != null && (allocation.hasAnyValue()
+                        || hasParentEntityAllocationData(allocation.getParentEntities())));
+    }
+
+    private boolean hasParentEntityAllocationData(List<ParentEntityAllocation> allocations) {
+        if (allocations == null) {
+            return false;
+        }
+        return allocations.stream().anyMatch(allocation -> allocation != null && allocation.hasAnyValue());
     }
 
     private boolean hasStartedUtprAttributions(List<UTPRAttribution> attributions) {

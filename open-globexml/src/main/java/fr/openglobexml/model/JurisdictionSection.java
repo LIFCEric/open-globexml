@@ -32,23 +32,26 @@ public class JurisdictionSection {
     @XsdElementMapping(name = "Jurisdiction", namespace = "urn:oecd:ties:globe:v2", required = true)
     private String jurisdictionCode;
 
-    // TODO verify exact XSD mapping: JurWithTaxingRights/Subgroup is repeatable.
-    private String subgroupType;
-
-    // TODO verify exact XSD mapping before replacing this simplified value with Tin.
-    private String subgroupTin;
+    @XsdElementMapping(name = "JurWithTaxingRights", namespace = "urn:oecd:ties:globe:v2", repeatable = true)
+    private List<JurisdictionTaxingRight> taxingRights;
 
     @XsdElementMapping(name = "LocalCurrency", namespace = "urn:oecd:ties:globe:v2")
     private String localCurrencyCode;
 
-    // TODO verify exact XSD mapping: this is a simplified view of ETR exceptions and safe harbours.
+    // Facade simplifiee conservee pour la saisie progressive des regimes et exclusions.
     private SafeHarbourAndExclusion safeHarbourAndExclusion;
 
-    // TODO verify exact XSD mapping: this is a simplified view of GLoBETax/ETR.
+    // Facade simplifiee conservee pour le calcul ETR synthetique.
     private EtrComputation etrComputation;
 
-    // TODO verify exact XSD mapping: this is a simplified view of LowTaxJurisdiction and TopUpTax.
+    // Facade simplifiee conservee pour le calcul d'impot complementaire synthetique.
     private TopUpTaxComputation topUpTaxComputation;
+
+    @XsdElementMapping(name = "GLoBETax", namespace = "urn:oecd:ties:globe:v2", required = true)
+    private GlobeTax globeTax;
+
+    @XsdElementMapping(name = "LowTaxJurisdiction", namespace = "urn:oecd:ties:globe:v2")
+    private LowTaxJurisdiction lowTaxJurisdiction;
 
     // TODO verify exact XSD mapping: use AdditionalDataPoint for XML export.
     private String additionalInfo;
@@ -58,6 +61,8 @@ public class JurisdictionSection {
 
     public JurisdictionSection() {
         this.recipientJurisdictionCodes = new ArrayList<>();
+        this.taxingRights = new ArrayList<>();
+        this.globeTax = new GlobeTax();
         this.additionalDataPoints = new ArrayList<>();
     }
 
@@ -65,21 +70,20 @@ public class JurisdictionSection {
         return docSpec != null && docSpec.isComplete()
                 && recipientJurisdictionCodes != null && !recipientJurisdictionCodes.isEmpty()
                 && hasText(jurisdictionCode)
-                && (safeHarbourAndExclusion == null || safeHarbourAndExclusion.isComplete())
-                && (etrComputation == null || etrComputation.isComplete())
-                && (topUpTaxComputation == null || topUpTaxComputation.isComplete())
+                && globeTax != null
                 && additionalDataPoints.stream().allMatch(point -> point != null && point.isComplete());
     }
 
     public String getDisplayName() {
-        if (hasText(jurisdictionCode) && hasText(subgroupTin)) {
-            return jurisdictionCode + " - " + subgroupTin;
+        String primaryTin = getSubgroupTin();
+        if (hasText(jurisdictionCode) && hasText(primaryTin)) {
+            return jurisdictionCode + " - " + primaryTin;
         }
         if (hasText(jurisdictionCode)) {
             return jurisdictionCode;
         }
-        if (hasText(subgroupTin)) {
-            return subgroupTin;
+        if (hasText(primaryTin)) {
+            return primaryTin;
         }
         return "";
     }
@@ -108,20 +112,54 @@ public class JurisdictionSection {
         this.jurisdictionCode = jurisdictionCode;
     }
 
+    public List<JurisdictionTaxingRight> getTaxingRights() {
+        return taxingRights;
+    }
+
+    public void setTaxingRights(List<JurisdictionTaxingRight> taxingRights) {
+        this.taxingRights = taxingRights != null ? taxingRights : new ArrayList<>();
+    }
+
+    /**
+     * Legacy accessor kept while older screens migrate away from the flat subgroup fields.
+     */
     public String getSubgroupType() {
-        return subgroupType;
+        JurisdictionSubgroup subgroup = getPrimaryTaxingRightSubgroup();
+        if (subgroup == null || subgroup.getTypeOfSubGroups() == null || subgroup.getTypeOfSubGroups().isEmpty()) {
+            return null;
+        }
+        return subgroup.getTypeOfSubGroups().get(0);
     }
 
+    /**
+     * Legacy mutator kept as a facade over the first taxing-right subgroup.
+     */
     public void setSubgroupType(String subgroupType) {
-        this.subgroupType = subgroupType;
+        JurisdictionSubgroup subgroup = ensurePrimaryTaxingRightSubgroup();
+        subgroup.getTypeOfSubGroups().clear();
+        if (hasText(subgroupType)) {
+            subgroup.getTypeOfSubGroups().add(subgroupType);
+        }
     }
 
+    /**
+     * Legacy accessor kept while older screens migrate away from the flat subgroup fields.
+     */
     public String getSubgroupTin() {
-        return subgroupTin;
+        JurisdictionSubgroup subgroup = getPrimaryTaxingRightSubgroup();
+        Tin tin = subgroup != null ? subgroup.getTin() : null;
+        return tin != null ? tin.getValue() : null;
     }
 
+    /**
+     * Legacy mutator kept as a facade over the first taxing-right subgroup.
+     */
     public void setSubgroupTin(String subgroupTin) {
-        this.subgroupTin = subgroupTin;
+        JurisdictionSubgroup subgroup = ensurePrimaryTaxingRightSubgroup();
+        if (subgroup.getTin() == null) {
+            subgroup.setTin(new Tin());
+        }
+        subgroup.getTin().setValue(subgroupTin);
     }
 
     public String getLocalCurrencyCode() {
@@ -156,6 +194,22 @@ public class JurisdictionSection {
         this.topUpTaxComputation = topUpTaxComputation;
     }
 
+    public GlobeTax getGlobeTax() {
+        return globeTax;
+    }
+
+    public void setGlobeTax(GlobeTax globeTax) {
+        this.globeTax = globeTax;
+    }
+
+    public LowTaxJurisdiction getLowTaxJurisdiction() {
+        return lowTaxJurisdiction;
+    }
+
+    public void setLowTaxJurisdiction(LowTaxJurisdiction lowTaxJurisdiction) {
+        this.lowTaxJurisdiction = lowTaxJurisdiction;
+    }
+
     public String getAdditionalInfo() {
         return additionalInfo;
     }
@@ -170,6 +224,45 @@ public class JurisdictionSection {
 
     public void setAdditionalDataPoints(List<AdditionalDataPoint> additionalDataPoints) {
         this.additionalDataPoints = additionalDataPoints != null ? additionalDataPoints : new ArrayList<>();
+    }
+
+    private JurisdictionSubgroup getPrimaryTaxingRightSubgroup() {
+        if (taxingRights == null || taxingRights.isEmpty()) {
+            return null;
+        }
+        JurisdictionTaxingRight taxingRight = taxingRights.get(0);
+        if (taxingRight == null
+                || taxingRight.getSubgroups() == null
+                || taxingRight.getSubgroups().isEmpty()) {
+            return null;
+        }
+        return taxingRight.getSubgroups().get(0);
+    }
+
+    private JurisdictionSubgroup ensurePrimaryTaxingRightSubgroup() {
+        if (taxingRights == null) {
+            taxingRights = new ArrayList<>();
+        }
+        if (taxingRights.isEmpty()) {
+            taxingRights.add(new JurisdictionTaxingRight());
+        }
+        JurisdictionTaxingRight taxingRight = taxingRights.get(0);
+        if (taxingRight == null) {
+            taxingRight = new JurisdictionTaxingRight();
+            taxingRights.set(0, taxingRight);
+        }
+        if (taxingRight.getSubgroups() == null) {
+            taxingRight.setSubgroups(new ArrayList<>());
+        }
+        if (taxingRight.getSubgroups().isEmpty()) {
+            taxingRight.getSubgroups().add(new JurisdictionSubgroup());
+        }
+        JurisdictionSubgroup subgroup = taxingRight.getSubgroups().get(0);
+        if (subgroup == null) {
+            subgroup = new JurisdictionSubgroup();
+            taxingRight.getSubgroups().set(0, subgroup);
+        }
+        return subgroup;
     }
 
     private boolean hasText(String value) {

@@ -183,8 +183,15 @@ public class FormModelService {
         model.put("safeHarbourOptions", referenceDataService.getSafeHarbourOptions());
         model.put("etrRangeOptions", referenceDataService.getEtrRangeOptions());
         model.put("topUpTaxRangeOptions", referenceDataService.getTopUpTaxRangeOptions());
+        model.put("typeOfSubGroupOptions", referenceDataService.getTypeOfSubGroupOptions());
+        model.put("etrTypeOfSubGroupOptions", referenceDataService.getEtrTypeOfSubGroupOptions());
+        model.put("deMinimisSimpleBasisOptions", referenceDataService.getDeMinimisSimpleBasisOptions());
+        model.put("adjustmentItemOptions", referenceDataService.getAdjustmentItemOptions());
+        model.put("currentAdjustedTaxOptions", referenceDataService.getCurrentAdjustedTaxOptions());
+        model.put("deferredAdjustedTaxOptions", referenceDataService.getDeferredAdjustedTaxOptions());
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
         model.put("commonCurrencyCodes", referenceDataService.getCommonCurrencyCodes());
+        model.put("tinTypeOptions", referenceDataService.getTinTypeOptions());
         return model;
     }
 
@@ -284,15 +291,7 @@ public class FormModelService {
             result.addBlocking("draft", "draft.missing", "Aucun brouillon de declaration n'est disponible.");
             return result;
         }
-        if (draft.getJurisdictionSections() == null || draft.getJurisdictionSections().isEmpty()) {
-            result.addInfo("jurisdictionSections", "jurisdictionSection.empty",
-                    "Aucune section juridiction n'est encore creee.");
-            return result;
-        }
-        for (JurisdictionSection section : draft.getJurisdictionSections()) {
-            result.addAll(validationService.validateJurisdictionSection(section));
-        }
-        return result;
+        return validationService.validateJurisdictionSections(draft.getJurisdictionSections());
     }
 
     private ValidationResult validateUtprAttributions(GlobeReturn draft) {
