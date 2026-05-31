@@ -258,6 +258,30 @@ public class GlobeReturnValidationService {
         return validateUtprAttribution(utprAttribution, "utprAttribution", null, null);
     }
 
+    public ValidationResult validateUtprAttributions(List<UTPRAttribution> utprAttributions) {
+        return validateUtprAttributions(utprAttributions, null, null);
+    }
+
+    public ValidationResult validateUtprAttributions(
+            List<UTPRAttribution> utprAttributions,
+            MessageSpec messageSpec,
+            FilingInfo filingInfo) {
+        ValidationResult result = new ValidationResult();
+        if (utprAttributions == null || utprAttributions.isEmpty()) {
+            result.addInfo("utprAttributions", "utprAttribution.empty",
+                    "Aucun bloc UTPRAttribution n'est encore cree.");
+            return result;
+        }
+        for (int i = 0; i < utprAttributions.size(); i++) {
+            result.addAll(validateUtprAttribution(
+                    utprAttributions.get(i),
+                    "utprAttributions[" + i + "]",
+                    filingInfo,
+                    messageSpec));
+        }
+        return result;
+    }
+
     private ValidationResult validateSummary(
             Summary summary,
             String path,
@@ -941,26 +965,44 @@ public class GlobeReturnValidationService {
                     "utprAttributionLine.utprTopUpTaxCarryForward.required",
                     "Le report d'impot complementaire UTPR entrant est obligatoire.");
         }
+        checkIntegerWarning(result, path + ".utprTopUpTaxCarryForward", line.getUtprTopUpTaxCarryForward(),
+                "utprAttributionLine.utprTopUpTaxCarryForward.integer",
+                "UTPRTopUpTaxCarryForward est un entier dans le schema XML.");
+        checkIntegerWarning(result, path + ".employees", line.getEmployees(),
+                "utprAttributionLine.employees.integer",
+                "Employees est un entier dans le schema XML.");
+        checkIntegerWarning(result, path + ".tangibleAssetValue", line.getTangibleAssetValue(),
+                "utprAttributionLine.tangibleAssetValue.integer",
+                "TangibleAssetValue est un entier dans le schema XML.");
         if (line.getUtprPercentage() == null) {
             result.addError(path + ".utprPercentage", "utprAttributionLine.utprPercentage.required",
                     "Le pourcentage UTPR est obligatoire.");
         }
-        checkNonNegativePercentage(result, path + ".utprPercentage", line.getUtprPercentage());
+        checkUnitPercentage(result, path + ".utprPercentage", line.getUtprPercentage());
         if (line.getAllocatedTopUpTaxAmount() == null) {
             result.addError(path + ".allocatedTopUpTaxAmount",
                     "utprAttributionLine.allocatedTopUpTaxAmount.required",
                     "Le montant d'impot complementaire attribue est obligatoire.");
         }
+        checkIntegerWarning(result, path + ".allocatedTopUpTaxAmount", line.getAllocatedTopUpTaxAmount(),
+                "utprAttributionLine.allocatedTopUpTaxAmount.integer",
+                "UTPRTopUpTaxAttributed est un entier dans le schema XML.");
         if (line.getAdditionalCashTaxExpense() == null) {
             result.addError(path + ".additionalCashTaxExpense",
                     "utprAttributionLine.additionalCashTaxExpense.required",
                     "La charge d'impot additionnelle est obligatoire.");
         }
+        checkIntegerWarning(result, path + ".additionalCashTaxExpense", line.getAdditionalCashTaxExpense(),
+                "utprAttributionLine.additionalCashTaxExpense.integer",
+                "AddCashTaxExpense est un entier dans le schema XML.");
         if (line.getUtprTopUpTaxCarriedForward() == null) {
             result.addError(path + ".utprTopUpTaxCarriedForward",
                     "utprAttributionLine.utprTopUpTaxCarriedForward.required",
                     "Le report d'impot complementaire UTPR sortant est obligatoire.");
         }
+        checkIntegerWarning(result, path + ".utprTopUpTaxCarriedForward", line.getUtprTopUpTaxCarriedForward(),
+                "utprAttributionLine.utprTopUpTaxCarriedForward.integer",
+                "UTPRTopUpTaxCarriedForward est un entier dans le schema XML.");
     }
 
     private void validateAdditionalDataPoints(ValidationResult result, String path, List<AdditionalDataPoint> points) {
@@ -975,7 +1017,15 @@ public class GlobeReturnValidationService {
                         "Un point de donnees additionnelles vide sera ignore.");
                 continue;
             }
-            checkNonNegativePercentage(result, itemPath + ".percentage", point.getPercentage());
+            if (!point.hasAnyValue()) {
+                result.addWarning(itemPath, "additionalDataPoint.empty",
+                        "Un point de donnees additionnelles vide sera ignore.");
+                continue;
+            }
+            checkIntegerWarning(result, itemPath + ".amount", point.getAmount(),
+                    "additionalDataPoint.amount.integer",
+                    "Amount est un entier dans le schema XML.");
+            checkUnitPercentage(result, itemPath + ".percentage", point.getPercentage());
         }
     }
 
@@ -1129,6 +1179,17 @@ public class GlobeReturnValidationService {
         if (value != null && value.compareTo(BigDecimal.ONE) > 0) {
             result.addError(fieldPath, "percentage.tooHigh",
                     "Le pourcentage stocke doit etre compris entre 0 et 1.");
+        }
+    }
+
+    private void checkIntegerWarning(
+            ValidationResult result,
+            String fieldPath,
+            BigDecimal value,
+            String code,
+            String message) {
+        if (value != null && value.stripTrailingZeros().scale() > 0) {
+            result.addWarning(fieldPath, code, message);
         }
     }
 

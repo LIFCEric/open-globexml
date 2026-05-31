@@ -2,6 +2,7 @@ package fr.openglobexml.service.form;
 
 import fr.openglobexml.model.AccountingInfo;
 import fr.openglobexml.model.AdjustedCoveredTaxDifference;
+import fr.openglobexml.model.AdditionalDataPoint;
 import fr.openglobexml.model.ConstituentEntity;
 import fr.openglobexml.model.DeMinimisSimplifiedNmceCalculation;
 import fr.openglobexml.model.DocSpec;
@@ -39,7 +40,9 @@ import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Tin;
 import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.TransitionalCbcrSafeHarbour;
+import fr.openglobexml.model.UTPRAttribution;
 import fr.openglobexml.model.Upe;
+import fr.openglobexml.model.UtprAttributionLine;
 import fr.openglobexml.model.UtprJurisdiction;
 import fr.openglobexml.model.UtprSafeHarbour;
 import fr.openglobexml.service.workflow.GlobeWorkflowStep;
@@ -764,8 +767,142 @@ public class FormBindingService {
 
     public BindingResult bindUtprAttribution(HttpServletRequest request, GlobeReturn draft) {
         BindingResult result = new BindingResult();
-        result.addMessage("INFO - Le binding detaille de l'attribution UTPR sera ajoute dans une prochaine etape.");
+        bindUtprAttributions(request, draft, result);
+        result.markChanged();
         return result;
+    }
+
+    public BindingResult bindUtprAttributions(HttpServletRequest request, GlobeReturn draft) {
+        BindingResult result = new BindingResult();
+        bindUtprAttributions(request, draft, result);
+        result.markChanged();
+        return result;
+    }
+
+    public BindingResult applyUtprAttributionListAction(
+            HttpServletRequest request,
+            GlobeReturn draft,
+            String action) {
+        BindingResult result = bindUtprAttributions(request, draft);
+        List<UTPRAttribution> attributions = ensureUtprAttributions(draft);
+        if (attributions == null) {
+            result.addMessage("WARNING - La liste UTPRAttribution n'a pas pu etre creee.");
+            return result;
+        }
+
+        String actionName = getActionName(action);
+        List<Integer> indexes = getActionIndexes(action);
+        switch (actionName) {
+            case "add-utpr-attribution" -> {
+                attributions.add(createBlankUtprAttribution());
+                result.addMessage("INFO - Un bloc UTPRAttribution a ete ajoute.");
+            }
+            case "remove-utpr-attribution" -> {
+                removeAt(attributions, getIndex(indexes, 0));
+                result.addMessage("INFO - Le bloc UTPRAttribution a ete supprime.");
+            }
+            case "add-utpr-attribution-line" -> {
+                UTPRAttribution attribution = getUtprAttribution(attributions, indexes);
+                if (attribution != null) {
+                    attribution.getAttributionLines().add(createBlankUtprAttributionLine());
+                    result.addMessage("INFO - Une ligne d'attribution UTPR a ete ajoutee.");
+                }
+            }
+            case "remove-utpr-attribution-line" -> {
+                UTPRAttribution attribution = getUtprAttribution(attributions, indexes);
+                if (attribution != null) {
+                    removeAt(attribution.getAttributionLines(), getIndex(indexes, 1));
+                    result.addMessage("INFO - La ligne d'attribution UTPR a ete supprimee.");
+                }
+            }
+            case "add-utpr-additional-data-point" -> {
+                UTPRAttribution attribution = getUtprAttribution(attributions, indexes);
+                if (attribution != null) {
+                    attribution.getAdditionalDataPoints().add(new AdditionalDataPoint());
+                    result.addMessage("INFO - Un AdditionalDataPoint UTPR a ete ajoute.");
+                }
+            }
+            case "remove-utpr-additional-data-point" -> {
+                UTPRAttribution attribution = getUtprAttribution(attributions, indexes);
+                if (attribution != null) {
+                    removeAt(attribution.getAdditionalDataPoints(), getIndex(indexes, 1));
+                    result.addMessage("INFO - L'AdditionalDataPoint UTPR a ete supprime.");
+                }
+            }
+            default -> result.addMessage("WARNING - Action de liste UTPRAttribution ignoree : "
+                    + actionName + ".");
+        }
+        result.markChanged();
+        return result;
+    }
+
+    private void bindUtprAttributions(
+            HttpServletRequest request,
+            GlobeReturn draft,
+            BindingResult result) {
+        List<UTPRAttribution> targetAttributions = ensureUtprAttributions(draft);
+        if (targetAttributions == null) {
+            result.addMessage("WARNING - La liste UTPRAttribution n'a pas pu etre creee.");
+            return;
+        }
+
+        List<UTPRAttribution> boundAttributions = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, "utprAttributions")) {
+            boundAttributions.add(bindUtprAttribution(request, "utprAttributions[" + index + "]"));
+        }
+        draft.setUtprAttributions(boundAttributions);
+    }
+
+    private UTPRAttribution bindUtprAttribution(HttpServletRequest request, String prefix) {
+        UTPRAttribution attribution = new UTPRAttribution();
+        attribution.setDocSpec(bindDocSpec(request, prefix + ".docSpec"));
+        attribution.setRecipientJurisdictionCodes(bindUpperCodeList(
+                request,
+                prefix + ".recipientJurisdictionCodes"));
+        attribution.setAttributionLines(bindUtprAttributionLines(request, prefix + ".attributionLines"));
+        attribution.setAdditionalDataPoints(bindAdditionalDataPoints(request, prefix + ".additionalDataPoints"));
+        return attribution;
+    }
+
+    private List<UtprAttributionLine> bindUtprAttributionLines(HttpServletRequest request, String prefix) {
+        List<UtprAttributionLine> lines = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            lines.add(bindUtprAttributionLine(request, prefix + "[" + index + "]"));
+        }
+        return lines;
+    }
+
+    private UtprAttributionLine bindUtprAttributionLine(HttpServletRequest request, String prefix) {
+        UtprAttributionLine line = new UtprAttributionLine();
+        line.setJurisdictionCode(FormValueParser.cleanCode(getParameter(request, prefix + ".jurisdictionCode")));
+        line.setUtprTopUpTaxCarryForward(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".utprTopUpTaxCarryForward")));
+        line.setEmployees(FormValueParser.parseBigDecimal(getParameter(request, prefix + ".employees")));
+        line.setTangibleAssetValue(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".tangibleAssetValue")));
+        line.setUtprPercentage(parseReadablePercentage(getParameter(request, prefix + ".utprPercentage")));
+        line.setAllocatedTopUpTaxAmount(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".allocatedTopUpTaxAmount")));
+        line.setAdditionalCashTaxExpense(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".additionalCashTaxExpense")));
+        line.setUtprTopUpTaxCarriedForward(FormValueParser.parseBigDecimal(
+                getParameter(request, prefix + ".utprTopUpTaxCarriedForward")));
+        return line;
+    }
+
+    private List<AdditionalDataPoint> bindAdditionalDataPoints(HttpServletRequest request, String prefix) {
+        List<AdditionalDataPoint> points = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            String itemPrefix = prefix + "[" + index + "]";
+            AdditionalDataPoint point = new AdditionalDataPoint();
+            point.setDescription(FormValueParser.clean(getParameter(request, itemPrefix + ".description")));
+            point.setAmount(FormValueParser.parseBigDecimal(getParameter(request, itemPrefix + ".amount")));
+            point.setPercentage(parseReadablePercentage(getParameter(request, itemPrefix + ".percentage")));
+            point.setText(FormValueParser.clean(getParameter(request, itemPrefix + ".text")));
+            point.setBooleanValue(FormValueParser.parseBoolean(getParameter(request, itemPrefix + ".booleanValue")));
+            points.add(point);
+        }
+        return points;
     }
 
     private BindingResult bindNonEditableStep(GlobeWorkflowStep step) {
@@ -847,6 +984,16 @@ public class FormBindingService {
             draft.setJurisdictionSections(new ArrayList<>());
         }
         return draft.getJurisdictionSections();
+    }
+
+    private List<UTPRAttribution> ensureUtprAttributions(GlobeReturn draft) {
+        if (draft == null) {
+            return null;
+        }
+        if (draft.getUtprAttributions() == null) {
+            draft.setUtprAttributions(new ArrayList<>());
+        }
+        return draft.getUtprAttributions();
     }
 
     private DocSpec bindDocSpec(HttpServletRequest request, String prefix) {
@@ -1114,6 +1261,16 @@ public class FormBindingService {
         return allocation;
     }
 
+    private UTPRAttribution createBlankUtprAttribution() {
+        UTPRAttribution attribution = new UTPRAttribution();
+        attribution.setDocSpec(new DocSpec());
+        return attribution;
+    }
+
+    private UtprAttributionLine createBlankUtprAttributionLine() {
+        return new UtprAttributionLine();
+    }
+
     private OwnershipChange getOwnershipChange(GeneralSection generalSection, List<Integer> indexes) {
         ConstituentEntity entity = getAt(generalSection.getConstituentEntities(), getIndex(indexes, 0));
         return entity != null ? getAt(entity.getOwnershipChanges(), getIndex(indexes, 1)) : null;
@@ -1161,6 +1318,10 @@ public class FormBindingService {
     private IirAllocation getIirAllocation(List<JurisdictionSection> sections, List<Integer> indexes) {
         LowTaxConstituentEntity entity = getLowTaxConstituentEntity(sections, indexes);
         return entity != null ? getAt(entity.getIirAllocations(), getIndex(indexes, 2)) : null;
+    }
+
+    private UTPRAttribution getUtprAttribution(List<UTPRAttribution> attributions, List<Integer> indexes) {
+        return getAt(attributions, getIndex(indexes, 0));
     }
 
     private boolean hasSafeHarbourValue(SafeHarbourAndExclusion safeHarbour) {

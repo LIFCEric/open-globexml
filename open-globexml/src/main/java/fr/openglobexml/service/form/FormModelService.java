@@ -237,6 +237,7 @@ public class FormModelService {
         model.put("docTypeIndicOptions", referenceDataService.getDocTypeIndicOptions());
         model.put("utprDocSpecForms", buildUtprDocSpecForms(draft));
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
+        model.put("utprAttributionHelp", buildUtprAttributionHelp());
         return model;
     }
 
@@ -369,6 +370,20 @@ public class FormModelService {
         return models;
     }
 
+    private Map<String, String> buildUtprAttributionHelp() {
+        Map<String, String> help = new LinkedHashMap<>();
+        help.put("RecJurCode", "Juridictions destinataires du bloc 3.4.3.");
+        help.put("ResCountryCode", "Juridiction a laquelle la ligne d'attribution se rapporte.");
+        help.put("UTPRTopUpTaxCarryForward", "Report entrant.");
+        help.put("Employees", "Nombre de salaries, optionnel selon le schema.");
+        help.put("TangibleAssetValue", "Valeur des actifs corporels, optionnelle selon le schema.");
+        help.put("UTPRPercentage", "Pourcentage d'attribution UTPR.");
+        help.put("UTPRTopUpTaxAttributed", "Montant attribue.");
+        help.put("AddCashTaxExpense", "Charge d'impot additionnelle.");
+        help.put("UTPRTopUpTaxCarriedForward", "Report sortant.");
+        return help;
+    }
+
     private ValidationResult validateSummaries(GlobeReturn draft) {
         ValidationResult result = new ValidationResult();
         if (draft == null) {
@@ -403,14 +418,9 @@ public class FormModelService {
             result.addBlocking("draft", "draft.missing", "Aucun brouillon de declaration n'est disponible.");
             return result;
         }
-        if (draft.getUtprAttributions() == null || draft.getUtprAttributions().isEmpty()) {
-            result.addInfo("utprAttributions", "utprAttribution.empty",
-                    "Aucun bloc UTPR n'est encore cree.");
-            return result;
-        }
-        for (UTPRAttribution attribution : draft.getUtprAttributions()) {
-            result.addAll(validationService.validateUtprAttribution(attribution));
-        }
-        return result;
+        return validationService.validateUtprAttributions(
+                draft.getUtprAttributions(),
+                draft.getMessageSpec(),
+                draft.getFilingInfo());
     }
 }

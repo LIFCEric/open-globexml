@@ -40,7 +40,7 @@ public class UtprAttributionLine {
     @XsdElementMapping(name = "UTPRTopUpTaxCarriedForward", namespace = "urn:oecd:ties:globe:v2", required = true)
     private BigDecimal utprTopUpTaxCarriedForward;
 
-    // TODO verify exact XSD mapping: Attribution has no direct Comment element.
+    // Internal note only: Attribution has no direct Comment element in the GLOBE XML schema.
     private String comment;
 
     public UtprAttributionLine() {

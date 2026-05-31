@@ -1,4 +1,5 @@
 <%@ page import="fr.openglobexml.model.AccountingInfo" %>
+<%@ page import="fr.openglobexml.model.AdditionalDataPoint" %>
 <%@ page import="fr.openglobexml.model.ConstituentEntity" %>
 <%@ page import="fr.openglobexml.model.DeMinimisSimplifiedNmceCalculation" %>
 <%@ page import="fr.openglobexml.model.DocSpec" %>
@@ -35,7 +36,9 @@
 <%@ page import="fr.openglobexml.model.Tin" %>
 <%@ page import="fr.openglobexml.model.TopUpTaxComputation" %>
 <%@ page import="fr.openglobexml.model.TransitionalCbcrSafeHarbour" %>
+<%@ page import="fr.openglobexml.model.UTPRAttribution" %>
 <%@ page import="fr.openglobexml.model.Upe" %>
+<%@ page import="fr.openglobexml.model.UtprAttributionLine" %>
 <%@ page import="fr.openglobexml.model.UtprJurisdiction" %>
 <%@ page import="fr.openglobexml.model.UtprSafeHarbour" %>
 <%@ page import="fr.openglobexml.service.docspec.DocSpecFormModel" %>
@@ -347,6 +350,14 @@
     if (jurisdictionSections == null) {
         jurisdictionSections = Collections.emptyList();
     }
+    List<UTPRAttribution> utprAttributions =
+            (List<UTPRAttribution>) request.getAttribute("utprAttributions");
+    if (utprAttributions == null && draft != null) {
+        utprAttributions = draft.getUtprAttributions();
+    }
+    if (utprAttributions == null) {
+        utprAttributions = Collections.emptyList();
+    }
 
     List<ReferenceOption> messageTypeIndicOptions =
             (List<ReferenceOption>) request.getAttribute("messageTypeIndicOptions");
@@ -356,6 +367,8 @@
     DocSpecFormModel generalDocSpecForm = (DocSpecFormModel) request.getAttribute("generalDocSpecForm");
     List<DocSpecFormModel> jurisdictionDocSpecForms =
             (List<DocSpecFormModel>) request.getAttribute("jurisdictionDocSpecForms");
+    List<DocSpecFormModel> utprDocSpecForms =
+            (List<DocSpecFormModel>) request.getAttribute("utprDocSpecForms");
     List<ReferenceOption> commonCountryCodes =
             (List<ReferenceOption>) request.getAttribute("commonCountryCodes");
     List<ReferenceOption> commonCurrencyCodes =
@@ -382,6 +395,7 @@
     if (messageTypeIndicOptions == null) messageTypeIndicOptions = Collections.emptyList();
     if (docTypeIndicOptions == null) docTypeIndicOptions = Collections.emptyList();
     if (jurisdictionDocSpecForms == null) jurisdictionDocSpecForms = Collections.emptyList();
+    if (utprDocSpecForms == null) utprDocSpecForms = Collections.emptyList();
     if (commonCountryCodes == null) commonCountryCodes = Collections.emptyList();
     if (commonCurrencyCodes == null) commonCurrencyCodes = Collections.emptyList();
     if (tinTypeOptions == null) tinTypeOptions = Collections.emptyList();
@@ -396,6 +410,9 @@
     if (excludedEntityTypeOptions == null) excludedEntityTypeOptions = Collections.emptyList();
     if (popeIpeOptions == null) popeIpeOptions = Collections.emptyList();
     if (preGlobeStatusOptions == null) preGlobeStatusOptions = Collections.emptyList();
+    Map<String, String> utprAttributionHelp =
+            (Map<String, String>) request.getAttribute("utprAttributionHelp");
+    if (utprAttributionHelp == null) utprAttributionHelp = Collections.emptyMap();
 
     int summaryCount = draft != null && draft.getSummaries() != null ? draft.getSummaries().size() : 0;
     int jurisdictionCount = draft != null && draft.getJurisdictionSections() != null ? draft.getJurisdictionSections().size() : 0;

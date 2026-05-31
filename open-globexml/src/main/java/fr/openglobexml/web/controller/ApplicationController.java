@@ -176,6 +176,20 @@ public class ApplicationController extends HttpServlet {
             setFlashMessage(request, "La structure du bloc JurisdictionSection a ete mise a jour.");
 
             targetStep = GlobeWorkflowStep.JURISDICTION_SECTION;
+        } else if (isUtprAttributionListAction(action)) {
+            BindingResult bindingResult =
+                    formBindingService.applyUtprAttributionListAction(request, draft, action);
+            sessionManager.setDraft(request, draft);
+
+            ValidationResult validationResult = validationService.validateUtprAttributions(
+                    draft != null ? draft.getUtprAttributions() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
+            addBindingMessages(validationResult, bindingResult);
+            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            setFlashMessage(request, "La structure du bloc UTPRAttribution a ete mise a jour.");
+
+            targetStep = GlobeWorkflowStep.UTPR_ATTRIBUTION;
         } else if (RequestParamUtils.isAction(request, "save-step")) {
             BindingResult bindingResult = formBindingService.bindStep(request, draft, currentStep);
             sessionManager.setDraft(request, draft);
@@ -253,6 +267,10 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getFilingInfo() : null);
             case JURISDICTION_SECTION -> validationService.validateJurisdictionSections(
                     draft != null ? draft.getJurisdictionSections() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
+            case UTPR_ATTRIBUTION -> validationService.validateUtprAttributions(
+                    draft != null ? draft.getUtprAttributions() : null,
                     draft != null ? draft.getMessageSpec() : null,
                     draft != null ? draft.getFilingInfo() : null);
             case REVIEW, EXPORT -> validationService.validateDraft(draft);
@@ -478,6 +496,26 @@ public class ApplicationController extends HttpServlet {
                     "remove-iir-allocation",
                     "add-parent-entity-allocation",
                     "remove-parent-entity-allocation" -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isUtprAttributionListAction(String action) {
+        if (action == null || action.isBlank()) {
+            return false;
+        }
+        String actionName = action;
+        int separatorIndex = action.indexOf(':');
+        if (separatorIndex >= 0) {
+            actionName = action.substring(0, separatorIndex);
+        }
+        return switch (actionName) {
+            case "add-utpr-attribution",
+                    "remove-utpr-attribution",
+                    "add-utpr-attribution-line",
+                    "remove-utpr-attribution-line",
+                    "add-utpr-additional-data-point",
+                    "remove-utpr-additional-data-point" -> true;
             default -> false;
         };
     }

@@ -1,4 +1,99 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-                    <div class="field-grid">
-                        <div class="field-item"><strong>Attribution RBII / UTPR</strong><br><span class="muted">Le formulaire detaille sera ajoute dans une prochaine iteration.</span></div>
-                    </div>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <datalist id="utpr-country-options"><% for (ReferenceOption option : commonCountryCodes) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <div class="accordion-controls">
+                            <button class="button button-secondary" type="button" data-open-all="utpr-accordions">Tout ouvrir</button>
+                            <button class="button button-secondary" type="button" data-close-all="utpr-accordions">Tout replier</button>
+                            <button class="button button-secondary" type="submit" name="action" value="add-utpr-attribution">Ajouter un bloc UTPRAttribution</button>
+                        </div>
+                        <div id="utpr-accordions" class="accordion-stack">
+                            <details class="accordion" open data-keep-open="true">
+                                <summary class="accordion-summary"><span><span class="accordion-title">Attribution UTPR / RBII</span><span class="accordion-subtitle"><%= html(countLabel("bloc", "blocs", size(utprAttributions))) %></span></span><span><%= validationBadge(validationResult, "utprAttributions", !utprAttributions.isEmpty()) %></span></summary>
+                                <div class="accordion-body">
+                                    <% if (utprAttributions.isEmpty()) { %>
+                                        <div class="empty">Aucun bloc UTPRAttribution n'est encore cree.</div>
+                                    <% } else { for (int i = 0; i < utprAttributions.size(); i++) {
+                                        UTPRAttribution attribution = utprAttributions.get(i);
+                                        String attributionPrefix = "utprAttributions[" + i + "]";
+                                        DocSpecFormModel docSpecForm = i < utprDocSpecForms.size() ? utprDocSpecForms.get(i) : null;
+                                        List<String> recJurCodes = attribution != null ? attribution.getRecipientJurisdictionCodes() : Collections.emptyList();
+                                        List<UtprAttributionLine> attributionLines = attribution != null ? attribution.getAttributionLines() : Collections.emptyList();
+                                        List<AdditionalDataPoint> additionalDataPoints = attribution != null ? attribution.getAdditionalDataPoints() : Collections.emptyList();
+                                        boolean complete = attribution != null && attribution.isComplete();
+                                    %>
+                                        <details class="accordion accordion-nested" <%= detailsOpen(!complete) %>>
+                                            <summary class="accordion-summary">
+                                                <span><span class="accordion-title">UTPRAttribution <%= i + 1 %> - <%= html(countLabel("destinataire", "destinataires", size(recJurCodes))) %></span><span class="accordion-subtitle"><%= html(countLabel("ligne Attribution", "lignes Attribution", size(attributionLines))) %> - <%= html(countLabel("AdditionalDataPoint", "AdditionalDataPoint", size(additionalDataPoints))) %></span></span>
+                                                <span><%= validationBadge(validationResult, attributionPrefix, complete) %></span>
+                                            </summary>
+                                            <div class="accordion-actions"><button class="button button-danger" type="submit" name="action" value="remove-utpr-attribution:<%= i %>">Supprimer le bloc UTPRAttribution</button></div>
+                                            <div class="accordion-body">
+                                                <%= renderDocSpecFields(docSpecForm, validationResult) %>
+                                                <details class="accordion accordion-nested" open>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Juridictions destinataires</span><span class="accordion-subtitle">RecJurCode</span></span><span><%= validationBadge(validationResult, attributionPrefix + ".recipientJurisdictionCodes", recJurCodes != null && !recJurCodes.isEmpty()) %></span></summary>
+                                                    <div class="accordion-body">
+                                                        <div class="mini-grid">
+                                                            <div class="field field-full"><label title="<%= html(utprAttributionHelp.get("RecJurCode")) %>">RecJurCode <span class="required">*</span></label><input name="<%= attributionPrefix %>.recipientJurisdictionCodes" value="<%= html(commaSeparated(recJurCodes)) %>" list="utpr-country-options"></div>
+                                                        </div>
+                                                    </div>
+                                                </details>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(attributionLines == null || attributionLines.isEmpty()) %>>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Attribution</span><span class="accordion-subtitle"><%= html(countLabel("ligne", "lignes", size(attributionLines))) %></span></span><span><%= validationBadge(validationResult, attributionPrefix + ".attributionLines", attributionLines != null && !attributionLines.isEmpty()) %></span></summary>
+                                                    <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-utpr-attribution-line:<%= i %>">Ajouter une ligne d'attribution</button></div>
+                                                    <div class="accordion-body">
+                                                        <% if (attributionLines == null || attributionLines.isEmpty()) { %>
+                                                            <div class="empty">Aucune ligne Attribution n'est encore creee.</div>
+                                                        <% } else { for (int j = 0; j < attributionLines.size(); j++) {
+                                                            UtprAttributionLine line = attributionLines.get(j);
+                                                            String linePrefix = attributionPrefix + ".attributionLines[" + j + "]";
+                                                            boolean lineComplete = line != null && line.isComplete();
+                                                        %>
+                                                            <details class="accordion accordion-nested" open>
+                                                                <summary class="accordion-summary"><span><span class="accordion-title">Attribution <%= j + 1 %> - <%= html(displayValue(line != null ? line.getJurisdictionCode() : null)) %></span><span class="accordion-subtitle">UTPRPercentage <%= html(percentageDisplay(line != null ? line.getUtprPercentage() : null)) %>%</span></span><span><%= validationBadge(validationResult, linePrefix, lineComplete) %></span></summary>
+                                                                <div class="accordion-actions"><button class="button button-danger" type="submit" name="action" value="remove-utpr-attribution-line:<%= i %>:<%= j %>">Supprimer la ligne</button></div>
+                                                                <div class="accordion-body">
+                                                                    <div class="mini-grid">
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("ResCountryCode")) %>">ResCountryCode <span class="required">*</span></label><input name="<%= linePrefix %>.jurisdictionCode" maxlength="2" value="<%= html(line != null ? line.getJurisdictionCode() : null) %>" list="utpr-country-options"></div>
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("UTPRTopUpTaxCarryForward")) %>">UTPRTopUpTaxCarryForward <span class="required">*</span></label><input type="number" step="1" name="<%= linePrefix %>.utprTopUpTaxCarryForward" value="<%= html(decimalDisplay(line != null ? line.getUtprTopUpTaxCarryForward() : null)) %>"></div>
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("Employees")) %>">Employees <span class="badge muted">Optionnel</span></label><input type="number" step="1" name="<%= linePrefix %>.employees" value="<%= html(decimalDisplay(line != null ? line.getEmployees() : null)) %>"></div>
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("TangibleAssetValue")) %>">TangibleAssetValue <span class="badge muted">Optionnel</span></label><input type="number" step="1" name="<%= linePrefix %>.tangibleAssetValue" value="<%= html(decimalDisplay(line != null ? line.getTangibleAssetValue() : null)) %>"></div>
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("UTPRPercentage")) %>">UTPRPercentage (%) <span class="required">*</span></label><input type="number" step="0.0001" name="<%= linePrefix %>.utprPercentage" value="<%= html(percentageDisplay(line != null ? line.getUtprPercentage() : null)) %>"></div>
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("UTPRTopUpTaxAttributed")) %>">UTPRTopUpTaxAttributed <span class="required">*</span></label><input type="number" step="1" name="<%= linePrefix %>.allocatedTopUpTaxAmount" value="<%= html(decimalDisplay(line != null ? line.getAllocatedTopUpTaxAmount() : null)) %>"></div>
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("AddCashTaxExpense")) %>">AddCashTaxExpense <span class="required">*</span></label><input type="number" step="1" name="<%= linePrefix %>.additionalCashTaxExpense" value="<%= html(decimalDisplay(line != null ? line.getAdditionalCashTaxExpense() : null)) %>"></div>
+                                                                        <div class="field"><label title="<%= html(utprAttributionHelp.get("UTPRTopUpTaxCarriedForward")) %>">UTPRTopUpTaxCarriedForward <span class="required">*</span></label><input type="number" step="1" name="<%= linePrefix %>.utprTopUpTaxCarriedForward" value="<%= html(decimalDisplay(line != null ? line.getUtprTopUpTaxCarriedForward() : null)) %>"></div>
+                                                                    </div>
+                                                                </div>
+                                                            </details>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(additionalDataPoints != null && !additionalDataPoints.isEmpty()) %>>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">AdditionalDataPoint</span><span class="accordion-subtitle"><%= html(countLabel("point", "points", size(additionalDataPoints))) %></span></span><span><%= optionalBadge(additionalDataPoints != null && !additionalDataPoints.isEmpty()) %></span></summary>
+                                                    <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-utpr-additional-data-point:<%= i %>">Ajouter un AdditionalDataPoint</button></div>
+                                                    <div class="accordion-body">
+                                                        <% if (additionalDataPoints == null || additionalDataPoints.isEmpty()) { %>
+                                                            <div class="empty">Aucun AdditionalDataPoint n'est renseigne.</div>
+                                                        <% } else { for (int j = 0; j < additionalDataPoints.size(); j++) {
+                                                            AdditionalDataPoint point = additionalDataPoints.get(j);
+                                                            String pointPrefix = attributionPrefix + ".additionalDataPoints[" + j + "]";
+                                                        %>
+                                                            <div class="field-grid">
+                                                                <div class="field"><label>Description</label><input maxlength="170" name="<%= pointPrefix %>.description" value="<%= html(point != null ? point.getDescription() : null) %>"></div>
+                                                                <div class="field"><label>Amount</label><input type="number" step="1" name="<%= pointPrefix %>.amount" value="<%= html(decimalDisplay(point != null ? point.getAmount() : null)) %>"></div>
+                                                                <div class="field"><label>Percentage (%)</label><input type="number" step="0.0001" name="<%= pointPrefix %>.percentage" value="<%= html(percentageDisplay(point != null ? point.getPercentage() : null)) %>"></div>
+                                                                <div class="field"><label>Boolean</label><select name="<%= pointPrefix %>.booleanValue"><option value="">Non renseigne</option><option value="true" <%= selected(point != null ? point.getBooleanValue() : null, true) %>>true</option><option value="false" <%= selected(point != null ? point.getBooleanValue() : null, false) %>>false</option></select></div>
+                                                                <div class="field field-full"><label>Text</label><textarea maxlength="4000" name="<%= pointPrefix %>.text"><%= html(point != null ? point.getText() : null) %></textarea></div>
+                                                                <div class="field"><label>&nbsp;</label><button class="button button-danger" type="submit" name="action" value="remove-utpr-additional-data-point:<%= i %>:<%= j %>">Supprimer l'AdditionalDataPoint</button></div>
+                                                            </div>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+                                            </div>
+                                        </details>
+                                    <% } } %>
+                                </div>
+                            </details>
+                        </div>
+                        <div class="form-actions"><button class="button button-primary" type="submit" name="action" value="save-step">Enregistrer ce bloc</button></div>
+                    </form>
