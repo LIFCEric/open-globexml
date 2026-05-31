@@ -1,22 +1,134 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%
+    List<ReferenceOption> filingEntityRoleOptions =
+            (List<ReferenceOption>) request.getAttribute("filingEntityRoleOptions");
+    if (filingEntityRoleOptions == null) filingEntityRoleOptions = Collections.emptyList();
+    List<ReferenceOption> cfsOfUpeOptions = (List<ReferenceOption>) request.getAttribute("cfsOfUpeOptions");
+    if (cfsOfUpeOptions == null) cfsOfUpeOptions = Collections.emptyList();
+    Map<String, String> filingInfoHelp = (Map<String, String>) request.getAttribute("filingInfoHelp");
+    if (filingInfoHelp == null) filingInfoHelp = Collections.emptyMap();
+
+    String filingEntityTinIssuedByValue = filingEntity != null ? filingEntity.getTinIssuedBy() : null;
+    if (!hasText(filingEntityTinIssuedByValue)) filingEntityTinIssuedByValue = "FR";
+    String filingEntityResidenceCountryCodeValue = filingEntity != null ? filingEntity.getResidenceCountryCode() : null;
+    if (!hasText(filingEntityResidenceCountryCodeValue)) filingEntityResidenceCountryCodeValue = "FR";
+    String filingEntityTinTypeValue = filingEntity != null ? filingEntity.getTinType() : null;
+    if (!hasText(filingEntityTinTypeValue)) filingEntityTinTypeValue = "GIR3001";
+    String accountingCurrencyValue = accountingInfo != null ? accountingInfo.getCurrencyCode() : null;
+    if (!hasText(accountingCurrencyValue)) accountingCurrencyValue = "EUR";
+    String filingEntityRoleValue = filingEntity != null ? filingEntity.getRole() : null;
+    String cfsOfUpeValue = accountingInfo != null
+            ? accountingInfo.getConsolidatedFinancialStatementType()
+            : null;
+%>
                     <form class="block-form" action="<%= html(appAction) %>" method="post">
                         <input type="hidden" name="action" value="save-step">
                         <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <datalist id="common-country-codes"><% for (ReferenceOption option : commonCountryCodes) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <datalist id="common-currency-codes"><% for (ReferenceOption option : commonCurrencyCodes) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+
+                        <div class="form-intro">
+                            <div class="help-card">
+                                <h3>Aide à la saisie — Informations déclarant et groupe</h3>
+                                <p>Cette section correspond aux parties 1.1 et 1.2 de la déclaration 2259-SD / GIR. Elle identifie l'entité déclarante, le groupe, les informations comptables et l'exercice déclaré.</p>
+                                <p>Les champs marqués <span class="required">*</span> sont nécessaires à la génération d'un XML valide. Pour un dépôt français, les valeurs FR, GIR3001 et EUR sont proposées par défaut mais restent modifiables lorsque le cas le justifie.</p>
+                            </div>
+                            <div class="quick-defaults" aria-label="Valeurs proposées pour un dépôt français">
+                                <strong>Valeurs proposées pour un dépôt français</strong>
+                                <span class="quick-default-item">ResCountryCode <code>FR</code></span>
+                                <span class="quick-default-item">TIN issuedBy <code>FR</code></span>
+                                <span class="quick-default-item">TypeOfTIN <code>GIR3001</code></span>
+                                <span class="quick-default-item">Currency <code>EUR</code></span>
+                            </div>
+                        </div>
+
                         <%= renderDocSpecFields(filingDocSpecForm, validationResult) %>
+                        <% if (hasText(filingInfoHelp.get("DocRefId"))) { %>
+                            <small class="field-help docspec-help"><%= html(filingInfoHelp.get("DocRefId")) %></small>
+                        <% } %>
+
                         <div class="mini-grid">
-                            <div class="field"><label>Name <span class="required">*</span></label><input name="filingInfo.filingEntity.name" value="<%= html(filingEntity != null ? filingEntity.getName() : null) %>"></div>
-                            <div class="field"><label>TIN <span class="required">*</span></label><input name="filingInfo.filingEntity.tin" value="<%= html(filingEntity != null ? filingEntity.getTin() : null) %>"></div>
-                            <div class="field"><label>TIN issuedBy</label><input name="filingInfo.filingEntity.tinIssuedBy" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getTinIssuedBy() : null) %>"></div>
-                            <div class="field"><label>TypeOfTIN</label><input name="filingInfo.filingEntity.tinType" value="<%= html(filingEntity != null ? filingEntity.getTinType() : null) %>"></div>
-                            <div class="field"><label>ResCountryCode <span class="required">*</span></label><input name="filingInfo.filingEntity.residenceCountryCode" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getResidenceCountryCode() : null) %>"></div>
-                            <div class="field"><label>Role <span class="required">*</span></label><input name="filingInfo.filingEntity.role" value="<%= html(filingEntity != null ? filingEntity.getRole() : null) %>"></div>
-                            <div class="field"><label>NameMNE <span class="required">*</span></label><input name="filingInfo.mneGroupName" value="<%= html(filingInfo != null ? filingInfo.getMneGroupName() : null) %>"></div>
-                            <div class="field"><label>CFSofUPE <span class="required">*</span></label><input name="filingInfo.accountingInfo.consolidatedFinancialStatementType" value="<%= html(accountingInfo != null ? accountingInfo.getConsolidatedFinancialStatementType() : null) %>"></div>
-                            <div class="field"><label>FAS <span class="required">*</span></label><input name="filingInfo.accountingInfo.financialAccountingStandard" value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>"></div>
-                            <div class="field"><label>Currency <span class="required">*</span></label><input name="filingInfo.accountingInfo.currencyCode" maxlength="3" value="<%= html(accountingInfo != null ? accountingInfo.getCurrencyCode() : null) %>"></div>
-                            <div class="field"><label>Period Start</label><input type="date" name="filingInfo.period.startDate" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getStartDate() : null)) %>"></div>
-                            <div class="field"><label>Period End</label><input type="date" name="filingInfo.period.endDate" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getEndDate() : null)) %>"></div>
-                            <div class="field field-full"><label>AdditionalInfo</label><textarea name="filingInfo.additionalInfo"><%= html(filingInfo != null ? filingInfo.getAdditionalInfo() : null) %></textarea></div>
+                            <div class="field">
+                                <label>Name <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("FilingCE Name")) %>" data-tooltip="<%= html(filingInfoHelp.get("FilingCE Name")) %>">?</span></label>
+                                <input name="filingInfo.filingEntity.name" value="<%= html(filingEntity != null ? filingEntity.getName() : null) %>">
+                            </div>
+                            <div class="field">
+                                <label>TIN <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("TIN")) %>" data-tooltip="<%= html(filingInfoHelp.get("TIN")) %>">?</span></label>
+                                <input name="filingInfo.filingEntity.tin" value="<%= html(filingEntity != null ? filingEntity.getTin() : null) %>">
+                                <small class="field-help">Pour une entité française, saisir prioritairement le SIREN ou l'IDSP.</small>
+                            </div>
+                            <div class="field">
+                                <label>TIN issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("TIN issuedBy")) %>" data-tooltip="<%= html(filingInfoHelp.get("TIN issuedBy")) %>">?</span></label>
+                                <input name="filingInfo.filingEntity.tinIssuedBy" maxlength="2" list="common-country-codes" value="<%= html(filingEntityTinIssuedByValue) %>">
+                            </div>
+                            <div class="field">
+                                <label>TypeOfTIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("TypeOfTIN")) %>" data-tooltip="<%= html(filingInfoHelp.get("TypeOfTIN")) %>">?</span></label>
+                                <select name="filingInfo.filingEntity.tinType">
+                                    <option value="">Non renseigné</option>
+                                    <% if (hasText(filingEntityTinTypeValue) && !containsOption(tinTypeOptions, filingEntityTinTypeValue)) { %>
+                                        <option value="<%= html(filingEntityTinTypeValue) %>" selected><%= html(filingEntityTinTypeValue) %></option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : tinTypeOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingEntityTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <small class="field-help">GIR3001 uniquement pour un SIREN ou IDSP français ; GIR3002 pour un équivalent fonctionnel.</small>
+                            </div>
+                            <div class="field">
+                                <label>ResCountryCode <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("ResCountryCode")) %>" data-tooltip="<%= html(filingInfoHelp.get("ResCountryCode")) %>">?</span></label>
+                                <input name="filingInfo.filingEntity.residenceCountryCode" maxlength="2" list="common-country-codes" value="<%= html(filingEntityResidenceCountryCodeValue) %>">
+                                <small class="field-help">Pour le dépôt français, la valeur attendue est FR.</small>
+                            </div>
+                            <div class="field">
+                                <label>Role <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("Role")) %>" data-tooltip="<%= html(filingInfoHelp.get("Role")) %>">?</span></label>
+                                <select name="filingInfo.filingEntity.role">
+                                    <option value="">Non renseigné</option>
+                                    <% if (hasText(filingEntityRoleValue) && !containsOption(filingEntityRoleOptions, filingEntityRoleValue)) { %>
+                                        <option value="<%= html(filingEntityRoleValue) %>" selected><%= html(filingEntityRoleValue) %></option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : filingEntityRoleOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(filingEntityRoleValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                                <small class="field-help">GIR403, GIR404 ou GIR405 correspondent à un dépôt local.</small>
+                            </div>
+                            <div class="field">
+                                <label>NameMNE <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("NameMNE")) %>" data-tooltip="<%= html(filingInfoHelp.get("NameMNE")) %>">?</span></label>
+                                <input name="filingInfo.mneGroupName" value="<%= html(filingInfo != null ? filingInfo.getMneGroupName() : null) %>">
+                            </div>
+                            <div class="field">
+                                <label>CFSofUPE <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("CFSofUPE")) %>" data-tooltip="<%= html(filingInfoHelp.get("CFSofUPE")) %>">?</span></label>
+                                <select name="filingInfo.accountingInfo.consolidatedFinancialStatementType">
+                                    <option value="">Non renseigné</option>
+                                    <% if (hasText(cfsOfUpeValue) && !containsOption(cfsOfUpeOptions, cfsOfUpeValue)) { %>
+                                        <option value="<%= html(cfsOfUpeValue) %>" selected><%= html(cfsOfUpeValue) %></option>
+                                    <% } %>
+                                    <% for (ReferenceOption option : cfsOfUpeOptions) { %>
+                                        <option value="<%= html(option.getCode()) %>" <%= selected(cfsOfUpeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                    <% } %>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>FAS <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("FAS")) %>" data-tooltip="<%= html(filingInfoHelp.get("FAS")) %>">?</span></label>
+                                <input name="filingInfo.accountingInfo.financialAccountingStandard" placeholder="IFRS, US GAAP, French GAAP, Local GAAP..." value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>">
+                            </div>
+                            <div class="field">
+                                <label>Currency <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("Accounting Currency")) %>" data-tooltip="<%= html(filingInfoHelp.get("Accounting Currency")) %>">?</span></label>
+                                <input name="filingInfo.accountingInfo.currencyCode" maxlength="3" list="common-currency-codes" value="<%= html(accountingCurrencyValue) %>">
+                            </div>
+                            <div class="field">
+                                <label>Period Start <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("Period Start/End")) %>" data-tooltip="<%= html(filingInfoHelp.get("Period Start/End")) %>">?</span></label>
+                                <input type="date" name="filingInfo.period.startDate" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getStartDate() : null)) %>">
+                            </div>
+                            <div class="field">
+                                <label>Period End <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("Period Start/End")) %>" data-tooltip="<%= html(filingInfoHelp.get("Period Start/End")) %>">?</span></label>
+                                <input type="date" name="filingInfo.period.endDate" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getEndDate() : null)) %>">
+                                <small class="field-help">La fin d'exercice doit rester cohérente avec MessageSpec/ReportingPeriod.</small>
+                            </div>
+                            <div class="field field-full">
+                                <label>AdditionalInfo</label>
+                                <textarea name="filingInfo.additionalInfo"><%= html(filingInfo != null ? filingInfo.getAdditionalInfo() : null) %></textarea>
+                            </div>
                         </div>
                         <div class="form-actions"><button class="button button-primary" type="submit">Enregistrer ce bloc</button></div>
                     </form>
