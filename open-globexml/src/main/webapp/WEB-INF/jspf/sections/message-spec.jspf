@@ -1,0 +1,23 @@
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="save-step">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <div class="mini-grid">
+                            <div class="field"><label>TransmittingCountry <span class="required">*</span></label><input name="messageSpec.transmittingCountry" maxlength="2" value="<%= html(messageSpec != null ? messageSpec.getTransmittingCountry() : null) %>"></div>
+                            <div class="field"><label>ReceivingCountry <span class="required">*</span></label><input name="messageSpec.receivingCountry" maxlength="2" value="<%= html(messageSpec != null ? messageSpec.getReceivingCountry() : null) %>"></div>
+                            <div class="field"><label>MessageType <span class="required">*</span></label><input name="messageSpec.messageType" value="<%= html(messageSpec != null ? messageSpec.getMessageType() : null) %>"></div>
+                            <div class="field"><label>MessageTypeIndic <span class="required">*</span></label><select name="messageSpec.messageTypeIndic">
+                                <option value="">Non renseigne</option>
+                                <% String messageTypeIndic = messageSpec != null ? messageSpec.getMessageTypeIndic() : null;
+                                for (ReferenceOption option : messageTypeIndicOptions) { %>
+                                    <option value="<%= html(option.getCode()) %>" <%= selected(messageTypeIndic, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                <% } %>
+                            </select></div>
+                            <div class="field"><label>MessageRefId <span class="required">*</span></label><input name="messageSpec.messageRefId" maxlength="200" value="<%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %>"></div>
+                            <div class="field"><label>ReportingPeriod <span class="required">*</span></label><input type="date" name="messageSpec.reportingPeriod" value="<%= html(dateValue(messageSpec != null ? messageSpec.getReportingPeriod() : null)) %>"></div>
+                            <div class="field"><label>Timestamp <span class="required">*</span></label><input type="datetime-local" name="messageSpec.timestamp" value="<%= html(dateTimeLocalValue(messageSpec != null ? messageSpec.getTimestamp() : null)) %>"></div>
+                            <div class="field"><label>SendingEntityIN</label><input name="messageSpec.sendingEntityIn" value="<%= html(messageSpec != null ? messageSpec.getSendingEntityIn() : null) %>"></div>
+                            <div class="field field-full"><label>Contact</label><textarea name="messageSpec.contact"><%= html(messageSpec != null ? messageSpec.getContact() : null) %></textarea></div>
+                            <div class="field field-full"><label>Warning</label><textarea name="messageSpec.warning"><%= html(messageSpec != null ? messageSpec.getWarning() : null) %></textarea></div>
+                        </div>
+                        <div class="form-actions"><button class="button button-primary" type="submit">Enregistrer ce bloc</button></div>
+                    </form>

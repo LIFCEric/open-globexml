@@ -1,0 +1,4 @@
+                    <div class="field-grid">
+                        <div class="field-item"><strong>Brouillon</strong><br><span class="muted">Creez ou poursuivez une declaration en session.</span></div>
+                        <div class="field-item"><strong>Sections</strong><br><span class="muted"><%= summaryCount %> syntheses, <%= jurisdictionCount %> juridictions, <%= utprCount %> UTPR.</span></div>
+                    </div>

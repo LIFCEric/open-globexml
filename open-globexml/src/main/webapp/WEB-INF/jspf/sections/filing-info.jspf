@@ -1,0 +1,21 @@
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="save-step">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <%= renderDocSpecFields(filingDocSpecForm, validationResult) %>
+                        <div class="mini-grid">
+                            <div class="field"><label>Name <span class="required">*</span></label><input name="filingInfo.filingEntity.name" value="<%= html(filingEntity != null ? filingEntity.getName() : null) %>"></div>
+                            <div class="field"><label>TIN <span class="required">*</span></label><input name="filingInfo.filingEntity.tin" value="<%= html(filingEntity != null ? filingEntity.getTin() : null) %>"></div>
+                            <div class="field"><label>TIN issuedBy</label><input name="filingInfo.filingEntity.tinIssuedBy" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getTinIssuedBy() : null) %>"></div>
+                            <div class="field"><label>TypeOfTIN</label><input name="filingInfo.filingEntity.tinType" value="<%= html(filingEntity != null ? filingEntity.getTinType() : null) %>"></div>
+                            <div class="field"><label>ResCountryCode <span class="required">*</span></label><input name="filingInfo.filingEntity.residenceCountryCode" maxlength="2" value="<%= html(filingEntity != null ? filingEntity.getResidenceCountryCode() : null) %>"></div>
+                            <div class="field"><label>Role <span class="required">*</span></label><input name="filingInfo.filingEntity.role" value="<%= html(filingEntity != null ? filingEntity.getRole() : null) %>"></div>
+                            <div class="field"><label>NameMNE <span class="required">*</span></label><input name="filingInfo.mneGroupName" value="<%= html(filingInfo != null ? filingInfo.getMneGroupName() : null) %>"></div>
+                            <div class="field"><label>CFSofUPE <span class="required">*</span></label><input name="filingInfo.accountingInfo.consolidatedFinancialStatementType" value="<%= html(accountingInfo != null ? accountingInfo.getConsolidatedFinancialStatementType() : null) %>"></div>
+                            <div class="field"><label>FAS <span class="required">*</span></label><input name="filingInfo.accountingInfo.financialAccountingStandard" value="<%= html(accountingInfo != null ? accountingInfo.getFinancialAccountingStandard() : null) %>"></div>
+                            <div class="field"><label>Currency <span class="required">*</span></label><input name="filingInfo.accountingInfo.currencyCode" maxlength="3" value="<%= html(accountingInfo != null ? accountingInfo.getCurrencyCode() : null) %>"></div>
+                            <div class="field"><label>Period Start</label><input type="date" name="filingInfo.period.startDate" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getStartDate() : null)) %>"></div>
+                            <div class="field"><label>Period End</label><input type="date" name="filingInfo.period.endDate" value="<%= html(dateValue(filingPeriod != null ? filingPeriod.getEndDate() : null)) %>"></div>
+                            <div class="field field-full"><label>AdditionalInfo</label><textarea name="filingInfo.additionalInfo"><%= html(filingInfo != null ? filingInfo.getAdditionalInfo() : null) %></textarea></div>
+                        </div>
+                        <div class="form-actions"><button class="button button-primary" type="submit">Enregistrer ce bloc</button></div>
+                    </form>

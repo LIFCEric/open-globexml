@@ -1,0 +1,18 @@
+            <section class="messages-panel">
+                <h2>Messages de validation</h2>
+                <% if (validationResult == null || !validationResult.hasMessages()) { %>
+                    <div class="empty">Aucun message de validation pour le bloc courant.</div>
+                <% } else { %>
+                    <ul class="messages-list">
+                        <% for (ValidationMessage message : validationResult.getMessages()) { %>
+                            <li class="validation-message <%= validationClass(message.getSeverity()) %>">
+                                <span class="message-severity"><%= html(message.getSeverity()) %></span>
+                                <p class="message-text"><%= html(message.getMessage()) %></p>
+                                <% if (message.getFieldPath() != null && !message.getFieldPath().isBlank()) { %>
+                                    <div class="message-path"><%= html(message.getFieldPath()) %></div>
+                                <% } %>
+                            </li>
+                        <% } %>
+                    </ul>
+                <% } %>
+            </section>

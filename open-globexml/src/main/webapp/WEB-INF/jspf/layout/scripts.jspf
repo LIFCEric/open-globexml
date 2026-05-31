@@ -1,0 +1,18 @@
+<script>
+(() => {
+    document.querySelectorAll('[data-open-all]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const root = document.getElementById(button.dataset.openAll);
+            if (root) root.querySelectorAll('details').forEach((item) => { item.open = true; });
+        });
+    });
+    document.querySelectorAll('[data-close-all]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const root = document.getElementById(button.dataset.closeAll);
+            if (root) root.querySelectorAll('details').forEach((item) => { item.open = item.dataset.keepOpen === 'true'; });
+        });
+    });
+})();
+</script>
+</body>
+</html>
