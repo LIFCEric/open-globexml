@@ -1,3 +1,4 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
                     <form class="block-form" action="<%= html(appAction) %>" method="post">
                         <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
                         <datalist id="jur-country-options"><% for (ReferenceOption option : commonCountryCodes) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
