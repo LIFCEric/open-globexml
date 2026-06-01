@@ -742,6 +742,8 @@ public class GlobeReturnValidationService {
                 result.addError(itemPath, "upe.required", "L'entite UPE ne doit pas etre vide.");
                 continue;
             }
+            // TODO: verify whether ExcludedUPE identification can be relaxed under OECD guidance.
+            // The form keeps the current strict validation until the business rule is confirmed.
             validateEntityIdentification(result, itemPath + ".identification", entity.getIdentification());
             checkCountryCode(result, itemPath + ".article1035JurisdictionCode",
                     entity.getArticle1035JurisdictionCode());

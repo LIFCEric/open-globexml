@@ -30,22 +30,124 @@
                                 <summary class="accordion-summary"><span><span class="accordion-title">Entites meres ultimes</span><span class="accordion-subtitle"><%= html(countLabel("UPE", "UPE", size(upes))) %></span></span><span><%= validationBadge(validationResult, "generalSection.ultimateParentEntities", upes != null && !upes.isEmpty()) %></span></summary>
                                 <div class="accordion-actions"><button class="button button-secondary" name="action" value="add-upe" type="submit">Ajouter une UPE</button></div>
                                 <div class="accordion-body">
-                                    <% if (upes == null || upes.isEmpty()) { %><div class="empty">Aucune UPE.</div><% } else { for (int i = 0; i < upes.size(); i++) { Upe upe = upes.get(i); EntityIdentification id = upe != null ? upe.getIdentification() : null; Tin tin = primaryTin(id); String prefix = "generalSection.ultimateParentEntities[" + i + "]"; %>
+                                    <div class="form-intro">
+                                        <div class="help-card">
+                                            <h3>Identification des entités mères ultimes</h3>
+                                            <p>Cette zone permet de déclarer chaque UPE du groupe. Une UPE doit être saisie comme OtherUPE, sauf lorsqu'elle constitue une entité exclue au sens des règles GloBE. Dans ce cas, sélectionner ExcludedUPE et renseigner le statut d'exclusion.</p>
+                                        </div>
+                                        <div class="help-card">
+                                            <h3>Note de pré-saisie</h3>
+                                            <p>Pour une UPE française, les valeurs FR et GIR3001 sont proposées afin de faciliter la saisie, mais elles doivent être adaptées si l'identifiant ou la juridiction diffère.</p>
+                                        </div>
+                                    </div>
+                                    <% if (upes == null || upes.isEmpty()) { %><div class="empty">Aucune UPE.</div><% } else { for (int i = 0; i < upes.size(); i++) {
+                                        Upe upe = upes.get(i);
+                                        EntityIdentification id = upe != null ? upe.getIdentification() : null;
+                                        Tin tin = primaryTin(id);
+                                        String prefix = "generalSection.ultimateParentEntities[" + i + "]";
+                                        String excludedUpeStatusValue = upe != null ? upe.getExcludedUpeStatus() : null;
+                                        String upeResidenceCountryCodesValue = commaSeparated(id != null ? id.getResidenceCountryCodes() : null);
+                                        if (!hasText(upeResidenceCountryCodesValue)) upeResidenceCountryCodesValue = "FR";
+                                        String upeTinIssuedByValue = tinIssuedBy(tin);
+                                        if (!hasText(upeTinIssuedByValue)) upeTinIssuedByValue = "FR";
+                                        String upeTinTypeValue = tinType(tin);
+                                        String upeResidenceCountryCodesForMatch = "," + upeResidenceCountryCodesValue.replace(" ", "").toUpperCase(java.util.Locale.ROOT) + ",";
+                                        if (!hasText(upeTinTypeValue)
+                                                && (upeResidenceCountryCodesForMatch.contains(",FR,")
+                                                || "FR".equalsIgnoreCase(upeTinIssuedByValue))) {
+                                            upeTinTypeValue = "GIR3001";
+                                        }
+                                        Boolean upeTinUnknownValue = tin != null ? tin.getUnknown() : null;
+                                    %>
                                         <details class="accordion accordion-nested" open>
                                             <summary class="accordion-summary"><span><span class="accordion-title">UPE <%= i + 1 %> - <%= html(displayValue(id != null ? id.getName() : null)) %></span><span class="accordion-subtitle"><%= html(tinSummary(tin)) %></span></span><span><%= validationBadge(validationResult, prefix, upe != null && upe.isComplete()) %></span></summary>
                                             <div class="accordion-actions"><button class="button button-danger" name="action" value="remove-upe:<%= i %>" type="submit">Supprimer</button></div>
-                                            <div class="accordion-body"><div class="mini-grid">
-                                                <div class="field"><label>Type UPE</label><select name="<%= prefix %>.excludedEntity"><option value="">Non renseigne</option><option value="false" <%= selected(upe != null ? upe.getExcludedEntity() : null, false) %>>OtherUPE</option><option value="true" <%= selected(upe != null ? upe.getExcludedEntity() : null, true) %>>ExcludedUPE</option></select></div>
-                                                <div class="field"><label>ExcludedUPEStatus</label><input name="<%= prefix %>.excludedUpeStatus" value="<%= html(upe != null ? upe.getExcludedUpeStatus() : null) %>"></div>
-                                                <div class="field"><label>Art10.3.5</label><input name="<%= prefix %>.article1035JurisdictionCode" value="<%= html(upe != null ? upe.getArticle1035JurisdictionCode() : null) %>" list="country-options"></div>
-                                                <div class="field"><label>Name</label><input name="<%= prefix %>.identification.name" value="<%= html(id != null ? id.getName() : null) %>"></div>
-                                                <div class="field"><label>ResCountryCode</label><input name="<%= prefix %>.identification.residenceCountryCodes" value="<%= html(commaSeparated(id != null ? id.getResidenceCountryCodes() : null)) %>" list="country-options"></div>
-                                                <div class="field"><label>TIN</label><input name="<%= prefix %>.identification.tins[0].value" value="<%= html(tinValue(tin)) %>"></div>
-                                                <div class="field"><label>TIN issuedBy</label><input name="<%= prefix %>.identification.tins[0].issuedBy" value="<%= html(tinIssuedBy(tin)) %>" list="country-options"></div>
-                                                <div class="field"><label>TypeOfTIN</label><input name="<%= prefix %>.identification.tins[0].typeOfTin" value="<%= html(tinType(tin)) %>" list="tin-type-options"></div>
-                                                <div class="field"><label>Rules</label><input name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options"></div>
-                                                <div class="field"><label>GlobeStatus</label><input name="<%= prefix %>.identification.globeStatuses" value="<%= html(commaSeparated(id != null ? id.getGlobeStatuses() : null)) %>" list="globe-status-options"></div>
-                                            </div></div>
+                                            <div class="accordion-body">
+                                                <div class="quick-defaults" aria-label="Pré-saisie France pour cette UPE">
+                                                    <strong>Pré-saisie France</strong>
+                                                    <span class="quick-default-item">ResCountryCode <code class="code-hint">FR</code></span>
+                                                    <span class="quick-default-item">TIN issuedBy <code class="code-hint">FR</code></span>
+                                                    <span class="quick-default-item">TypeOfTIN <code class="code-hint">GIR3001</code></span>
+                                                    <span class="quick-default-item">TIN <code class="code-hint">SIREN ou IDSP</code></span>
+                                                </div>
+                                                <div class="mini-grid">
+                                                    <div class="field">
+                                                        <label>Type UPE <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Type UPE") %>" data-tooltip="<%= html("Choisir OtherUPE sauf si l'UPE est une entité exclue.") %>">?</span></label>
+                                                        <select name="<%= prefix %>.excludedEntity">
+                                                            <option value="false" <%= !Boolean.TRUE.equals(upe != null ? upe.getExcludedEntity() : null) ? "selected" : "" %>>OtherUPE - Entité mère ultime non exclue</option>
+                                                            <option value="true" <%= selected(upe != null ? upe.getExcludedEntity() : null, true) %>>ExcludedUPE - Entité mère ultime exclue</option>
+                                                        </select>
+                                                        <small class="field-help choice-note">Le XSD impose un choix unique entre OtherUPE et ExcludedUPE. OtherUPE est le cas général. ExcludedUPE doit être sélectionné uniquement pour une entité exclue.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>ExcludedUPEStatus <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide ExcludedUPEStatus") %>" data-tooltip="<%= html("Obligatoire uniquement si Type UPE = ExcludedUPE.") %>">?</span></label>
+                                                        <select name="<%= prefix %>.excludedUpeStatus">
+                                                            <option value="">Non renseigné</option>
+                                                            <% if (hasText(excludedUpeStatusValue) && !containsOption(excludedUpeStatusOptions, excludedUpeStatusValue)) { %>
+                                                                <option value="<%= html(excludedUpeStatusValue) %>" selected><%= html(excludedUpeStatusValue) %></option>
+                                                            <% } %>
+                                                            <% for (ReferenceOption option : excludedUpeStatusOptions) { %>
+                                                                <option value="<%= html(option.getCode()) %>" <%= selected(excludedUpeStatusValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                            <% } %>
+                                                        </select>
+                                                        <small class="field-help">À renseigner seulement si l'UPE est exclue.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>Art10.3.5 <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Art10.3.5") %>" data-tooltip="<%= html("Juridiction imposant à une entité mère d'appliquer une QIIR en application de l'article 10.3.5.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.article1035JurisdictionCode" maxlength="2" value="<%= html(upe != null ? upe.getArticle1035JurisdictionCode() : null) %>" list="country-options">
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>Name <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Name") %>" data-tooltip="<%= html("Dénomination sociale complète de l'UPE.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.name" value="<%= html(id != null ? id.getName() : null) %>">
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>ResCountryCode <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide ResCountryCode") %>" data-tooltip="<%= html("Code ISO 3166-1 alpha-2 de la juridiction de l'UPE. Pour une UPE française : FR.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.residenceCountryCodes" value="<%= html(upeResidenceCountryCodesValue) %>" list="country-options">
+                                                        <small class="field-help">Si plusieurs juridictions sont nécessaires, séparer les codes par des virgules.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN") %>" data-tooltip="<%= html("Numéro d'identification fiscale ou équivalent fonctionnel. Pour une entité française : SIREN ou IDSP en priorité.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.tins[0].value" value="<%= html(tinValue(tin)) %>">
+                                                        <small class="field-help">Pour une entité française : saisir le SIREN ou l'IDSP sans espace.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TIN issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN issuedBy") %>" data-tooltip="<%= html("Juridiction ayant émis l'identifiant fiscal. Pour un SIREN français : FR.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.tins[0].issuedBy" maxlength="2" value="<%= html(upeTinIssuedByValue) %>" list="country-options">
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TypeOfTIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TypeOfTIN") %>" data-tooltip="<%= html("GIR3001 pour un SIREN ou IDSP ; GIR3002 pour un équivalent fonctionnel ; GIR3003 pour un numéro GIR désigné ; GIR3004 si NOTIN.") %>">?</span></label>
+                                                        <select name="<%= prefix %>.identification.tins[0].typeOfTin">
+                                                            <option value="">Non renseigné</option>
+                                                            <% if (hasText(upeTinTypeValue) && !containsOption(tinTypeOptions, upeTinTypeValue)) { %>
+                                                                <option value="<%= html(upeTinTypeValue) %>" selected><%= html(upeTinTypeValue) %></option>
+                                                            <% } %>
+                                                            <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                <option value="<%= html(option.getCode()) %>" <%= selected(upeTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                            <% } %>
+                                                        </select>
+                                                        <small class="field-help">Pour un SIREN ou IDSP français : GIR3001.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TIN unknown <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN unknown") %>" data-tooltip="<%= html("À utiliser uniquement lorsque le TIN n'est pas disponible. Dans ce cas, la valeur attendue est généralement NOTIN avec TypeOfTIN = GIR3004.") %>">?</span></label>
+                                                        <select name="<%= prefix %>.identification.tins[0].unknown">
+                                                            <option value="">Non renseigné</option>
+                                                            <option value="false" <%= selected(upeTinUnknownValue, false) %>>Non</option>
+                                                            <option value="true" <%= selected(upeTinUnknownValue, true) %>>Oui - TIN indisponible</option>
+                                                        </select>
+                                                        <small class="field-help">Si unknown = true, le couple attendu est généralement : TIN = NOTIN, TypeOfTIN = GIR3004, issuedBy non renseigné.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>Rules <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Rules") %>" data-tooltip="<%= html("Indiquer les règles applicables dans la juridiction de l'UPE : QIIR, QUTPR, QDMTT ou non applicable. Plusieurs codes peuvent être saisis.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options">
+                                                        <small class="field-help">Exemples : <span class="code-hint">GIR201</span>, <span class="code-hint">GIR202</span>, <span class="code-hint">GIR203</span>, <span class="code-hint">GIR204</span> ou <span class="code-hint">GIR205</span>. Plusieurs valeurs peuvent être séparées par des virgules.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>GlobeStatus <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide GlobeStatus") %>" data-tooltip="<%= html("Indiquer la qualification GloBE de l'UPE. Plusieurs statuts peuvent être saisis lorsque le cas le justifie.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.globeStatuses" value="<%= html(commaSeparated(id != null ? id.getGlobeStatuses() : null)) %>" list="globe-status-options">
+                                                        <small class="field-help">Exemple courant : <span class="code-hint">GIR301</span> - Constituent Entity. Adapter selon la qualification réelle de l'UPE.</small>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </details>
                                     <% } } %>
                                 </div>
