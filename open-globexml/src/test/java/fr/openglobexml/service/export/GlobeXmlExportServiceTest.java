@@ -44,6 +44,7 @@ public class GlobeXmlExportServiceTest {
         assertMessageSpecOrder(xml);
         assertWellFormed(xml);
         assertXsdValidation(xml);
+        assertMessageRefIdLengthValidation();
         assertSummarySimpleExport();
         assertSummaryWithSubgroupExport();
         assertRepeatedSummaryForDistinctSubgroups();
@@ -175,6 +176,15 @@ public class GlobeXmlExportServiceTest {
         invalidRanges.setSbieNotApplicable(Boolean.FALSE);
         invalidRanges.setSbieNoTopUpTax(Boolean.FALSE);
         assertHasValidationCode(validationService.validateSummary(invalidRanges), "enum.invalid");
+    }
+
+    private static void assertMessageRefIdLengthValidation() {
+        GlobeReturn draft = minimalDraft();
+        draft.getMessageSpec().setMessageRefId("FR2024FR" + "A".repeat(163));
+
+        assertHasValidationCode(
+                new GlobeReturnValidationService().validateMessageSpec(draft.getMessageSpec()),
+                "messageSpec.messageRefId.tooLong");
     }
 
     private static Summary summary(

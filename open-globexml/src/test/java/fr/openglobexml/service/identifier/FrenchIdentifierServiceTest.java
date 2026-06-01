@@ -67,6 +67,11 @@ public class FrenchIdentifierServiceTest {
                 .buildSuggestedFrenchMessageRefId(messageSpec, new FilingInfo()));
         assertEquals(null, new DocSpecDefaultsService()
                 .buildSuggestedDocRefId(messageSpec, new FilingInfo(), DocSpecDefaultsService.FILING_INFO));
+
+        String longMessageRefId = new MessageSpecDefaultsService()
+                .buildSuggestedFrenchMessageRefId(messageSpec, filingInfo("IDSP" + "A".repeat(220)));
+        assertTrue(longMessageRefId.length() <= 170);
+        assertStartsWith("FR2024FRIDSP", longMessageRefId);
     }
 
     private static void assertNoSirenXmlElement() {

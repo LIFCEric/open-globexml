@@ -14,7 +14,7 @@ public class MessageSpecDefaultsService {
 
     private static final String GIR_MESSAGE_TYPE = "GIR";
     private static final String NEW_DATA_MESSAGE_TYPE_INDIC = "GIR101";
-    private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
+    private static final int MESSAGE_REF_ID_MAX_LENGTH = 170;
     private static final DateTimeFormatter MESSAGE_REF_SUFFIX_FORMATTER =
             DateTimeFormatter.ofPattern("'D'yyyyMMddHHmmss");
 

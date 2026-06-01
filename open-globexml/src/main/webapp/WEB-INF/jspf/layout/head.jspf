@@ -112,6 +112,29 @@
         .quick-default-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; color: var(--muted); font-size: 0.86rem; }
         .quick-default-item code, .code-hint { border: 1px solid #cfe5dc; border-radius: 4px; padding: 1px 6px; background: #fff; color: #17644f; }
         .code-hint { display: inline-flex; align-items: center; min-height: 20px; font-family: Consolas, monospace; font-size: 0.78rem; font-weight: 700; }
+        .suggestion-card {
+            display: grid; gap: 10px; border: 1px solid var(--line); border-left: 4px solid var(--line);
+            border-radius: 8px; background: var(--panel); padding: 12px 14px;
+        }
+        .suggestion-card h3, .suggestion-card p { margin: 0; }
+        .suggestion-card p { color: var(--muted); line-height: 1.45; }
+        .suggestion-card-available { border-left-color: var(--accent); }
+        .suggestion-card-unavailable { border-left-color: var(--warning); }
+        .message-ref-preview {
+            font-family: Consolas, monospace; font-weight: 700; color: var(--accent);
+            background: var(--panel); overflow-wrap: anywhere;
+        }
+        .format-example { display: grid; gap: 4px; color: var(--muted); font-size: 0.84rem; line-height: 1.4; }
+        .format-example strong { color: var(--ink); font-size: 0.86rem; }
+        .format-example code {
+            border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px;
+            background: var(--panel); color: var(--accent);
+        }
+        .checklist-help { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.45; }
+        .checklist-help li { margin: 2px 0; }
+        .suggestion-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .copy-feedback { color: var(--accent); font-size: 0.8rem; line-height: 1.35; }
+        .copy-feedback:empty { display: none; }
         .input-with-help { display: grid; gap: 6px; }
         .form-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
         .accordion-stack { display: grid; gap: 12px; }

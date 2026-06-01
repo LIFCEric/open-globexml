@@ -84,7 +84,7 @@ Elle recalcule la suggestion, renseigne `messageSpec.messageRefId` si possible, 
 | `ReceivingCountry` | Oui | `FR` si bloc vide | Pour un depot en France, la valeur attendue est FR. | 2 caracteres, majuscules pour `MessageSpec`; warning France si incoherent avec `TransmittingCountry`. |
 | `MessageType` | Oui | `GIR` si bloc vide | La seule valeur attendue pour une declaration GIR est GIR. | Doit valoir exactement `GIR`. |
 | `MessageTypeIndic` | Oui | `GIR101` si bloc vide | GIR101 pour nouvelles donnees, GIR102 pour correction/suppression, GIR103 pour absence de donnees. | Doit etre `GIR101`, `GIR102` ou `GIR103`. |
-| `MessageRefId` | Oui | Aucune | Identifiant unique du message. Pour la France : FRYYYYFRSIRENX. | Obligatoire, warnings si plus de 200 caracteres, caracteres non alphanumeriques, tiret, underscore, espace ou prefixe France incoherent. |
+| `MessageRefId` | Oui | Aucune | Identifiant unique du message. Pour la France : FR + annee ReportingPeriod + FR + SIREN/IDSP declarant + DyyyyMMddHHmmss. | Obligatoire, warnings si plus de 170 caracteres, caracteres non alphanumeriques, tiret, underscore, espace ou prefixe France incoherent. |
 | `ReportingPeriod` | Oui | Aucune | Dernier jour de l'exercice declare. | Obligatoire, warning si l'annee est manifestement trop future. |
 | `Timestamp` | Oui | Maintenant si bloc vide | Date et heure de constitution du message. | Obligatoire. |
 | `SendingEntityIN` | Non | Aucune | Identifiant technique de l'entite emettrice lorsque disponible. | Nettoyage simple. |

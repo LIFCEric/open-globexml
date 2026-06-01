@@ -32,7 +32,7 @@ import java.util.Map;
  */
 public class FormModelService {
 
-    private static final String MESSAGE_REF_ID_FORMAT = "FRYYYYFRSIRENX";
+    private static final String MESSAGE_REF_ID_FORMAT = "FR + YYYY + FR + SIREN/IDSP + DyyyyMMddHHmmss";
     private static final String MESSAGE_REF_ID_EXAMPLE = "FR2024FR123456789D20260529143015";
 
     private final GlobeWorkflowService workflowService;
@@ -281,7 +281,8 @@ public class FormModelService {
         help.put("MessageType", "La seule valeur attendue pour une declaration GIR est GIR.");
         help.put("MessageTypeIndic",
                 "GIR101 pour de nouvelles donnees, GIR102 pour correction/suppression, GIR103 pour absence de donnees.");
-        help.put("MessageRefId", "Identifiant unique du message. Pour la France : FRYYYYFRSIRENX, avec un SIREN ou IDSP declarant.");
+        help.put("MessageRefId",
+                "Identifiant unique du message. Pour la France : FR + annee ReportingPeriod + FR + SIREN/IDSP declarant + DyyyyMMddHHmmss. La reference doit etre alphanumerique, sans espace, sans tiret et sans underscore.");
         help.put("ReportingPeriod", "Dernier jour de l'exercice declare.");
         help.put("Timestamp", "Date et heure de constitution du message.");
         help.put("Contact", "Contact utile pour l'administration ou le suivi du depot.");

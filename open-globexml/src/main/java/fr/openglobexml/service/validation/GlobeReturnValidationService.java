@@ -55,7 +55,7 @@ import java.util.Locale;
  */
 public class GlobeReturnValidationService {
 
-    private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
+    private static final int MESSAGE_REF_ID_MAX_LENGTH = 170;
     private static final int FINANCIAL_ACCOUNTING_STANDARD_MAX_LENGTH = 200;
 
     private final DocSpecValidationService docSpecValidationService;
@@ -1329,7 +1329,7 @@ public class GlobeReturnValidationService {
         String cleanValue = messageRefId.trim();
         if (cleanValue.length() > MESSAGE_REF_ID_MAX_LENGTH) {
             result.addWarning("messageSpec.messageRefId", "messageSpec.messageRefId.tooLong",
-                    "La reference du message ne devrait pas depasser 200 caracteres.");
+                    "La reference du message ne devrait pas depasser 170 caracteres.");
         }
         if (containsWhitespace(cleanValue)) {
             result.addWarning("messageSpec.messageRefId", "messageSpec.messageRefId.space",

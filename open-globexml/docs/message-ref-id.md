@@ -11,7 +11,7 @@ Cette etape ne genere pas encore le XML final : elle aide seulement l'utilisateu
 Pour un depot en France, le format attendu est :
 
 ```text
-FRYYYYFRSIRENX
+FR + YYYY + FR + SIREN/IDSP + DyyyyMMddHHmmss
 ```
 
 Exemple :
@@ -26,7 +26,7 @@ FR2024FR123456789D20260529143015
 | YYYY | Annee de ReportingPeriod | 2024 |
 | FR | Constante pays destinataire | FR |
 | SIREN / IDSP | Champ applicatif declarant, mappe vers `FilingCE/TIN` | 123456789 |
-| X | Suffixe unique genere | D20260529143015 |
+| DyyyyMMddHHmmss | Suffixe unique genere | D20260529143015 |
 
 ## Origine des donnees
 
@@ -54,7 +54,7 @@ Cette action peut ecraser la valeur existante uniquement parce que l'utilisateur
 
 La validation reste pedagogique et ajoute des warnings si `MessageRefId` :
 
-- depasse 200 caracteres ;
+- depasse 170 caracteres ;
 - contient un espace ;
 - contient `_` ;
 - contient `-` ;

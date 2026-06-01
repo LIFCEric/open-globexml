@@ -12,6 +12,19 @@
             if (root) root.querySelectorAll('details').forEach((item) => { item.open = item.dataset.keepOpen === 'true'; });
         });
     });
+    document.querySelectorAll('[data-fill-target][data-fill-value]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const target = button.dataset.fillTarget;
+            const field = document.getElementsByName(target)[0] || document.getElementById(target);
+            if (!field) return;
+            field.value = button.dataset.fillValue;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            field.focus();
+
+            const feedback = document.getElementById(button.dataset.fillFeedback);
+            if (feedback) feedback.textContent = 'Suggestion copiée dans le champ';
+        });
+    });
 })();
 </script>
 </body>
