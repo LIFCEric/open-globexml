@@ -100,6 +100,13 @@
         .tooltip-trigger:hover::after, .tooltip-trigger:focus::after { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
         .tooltip-trigger:focus { outline: 2px solid rgba(36, 87, 197, 0.28); outline-offset: 2px; }
         .quick-defaults { display: grid; gap: 8px; border-left: 4px solid var(--accent); background: #f2fbf7; }
+        .entity-defaults { margin-bottom: 4px; }
+        .subsection-help {
+            display: grid; gap: 8px; border: 1px solid var(--line); border-left: 4px solid var(--primary);
+            border-radius: 8px; background: #fbfcff; padding: 12px 14px;
+        }
+        .subsection-help p { margin: 0; color: var(--muted); line-height: 1.45; }
+        .percent-help { width: fit-content; }
         .quick-default-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; color: var(--muted); font-size: 0.86rem; }
         .quick-default-item code, .code-hint { border: 1px solid #cfe5dc; border-radius: 4px; padding: 1px 6px; background: #fff; color: #17644f; }
         .code-hint { display: inline-flex; align-items: center; min-height: 20px; font-family: Consolas, monospace; font-size: 0.78rem; font-weight: 700; }

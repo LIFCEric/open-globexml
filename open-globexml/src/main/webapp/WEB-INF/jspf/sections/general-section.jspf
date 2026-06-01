@@ -5,6 +5,7 @@
                         <datalist id="tin-type-options"><% for (ReferenceOption option : tinTypeOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
                         <datalist id="rules-options"><% for (ReferenceOption option : rulesOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
                         <datalist id="globe-status-options"><% for (ReferenceOption option : globeStatusOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <datalist id="pre-globe-status-options"><% for (ReferenceOption option : preGlobeStatusOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
                         <datalist id="ownership-type-options"><% for (ReferenceOption option : ownershipTypeOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
                         <datalist id="excluded-type-options"><% for (ReferenceOption option : excludedEntityTypeOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
                         <div class="accordion-controls">
@@ -156,33 +157,174 @@
                                 <summary class="accordion-summary"><span><span class="accordion-title">Entites constitutives</span><span class="accordion-subtitle"><%= html(countLabel("CE", "CE", size(ces))) %></span></span><span><%= validationBadge(validationResult, "generalSection.constituentEntities", ces != null) %></span></summary>
                                 <div class="accordion-actions"><button class="button button-secondary" name="action" value="add-ce" type="submit">Ajouter une CE</button></div>
                                 <div class="accordion-body">
-                                    <% if (ces == null || ces.isEmpty()) { %><div class="empty">Aucune CE.</div><% } else { for (int i = 0; i < ces.size(); i++) { ConstituentEntity ce = ces.get(i); EntityIdentification id = ce != null ? ce.getIdentification() : null; Tin tin = primaryTin(id); String prefix = "generalSection.constituentEntities[" + i + "]"; List<Ownership> ownerships = ce != null ? ce.getOwnerships() : Collections.emptyList(); List<OwnershipChange> changes = ce != null ? ce.getOwnershipChanges() : Collections.emptyList(); Qiir qiir = ce != null ? ce.getQiir() : null; QiirException qiirException = qiir != null ? qiir.getException() : null; Qutpr qutpr = ce != null ? ce.getQutpr() : null; %>
+                                    <div class="form-intro">
+                                        <div class="help-card">
+                                            <h3>Identification des entités constitutives</h3>
+                                            <p>Cette zone permet de déclarer les entités constitutives du groupe et leur rattachement dans la structure de détention. Chaque CE doit être identifiée par sa dénomination, sa juridiction de résidence, au moins un identifiant fiscal, les règles applicables et sa qualification GloBE.</p>
+                                        </div>
+                                        <div class="help-card">
+                                            <h3>Note de pré-saisie</h3>
+                                            <p>Pour une entité française disposant d'un SIREN ou d'un IDSP, les valeurs FR et GIR3001 sont proposées à titre d'aide à la saisie. Elles doivent être adaptées lorsque l'entité, l'identifiant ou la juridiction diffère.</p>
+                                        </div>
+                                    </div>
+                                    <% if (ces == null || ces.isEmpty()) { %><div class="empty">Aucune CE.</div><% } else { for (int i = 0; i < ces.size(); i++) {
+                                        ConstituentEntity ce = ces.get(i);
+                                        EntityIdentification id = ce != null ? ce.getIdentification() : null;
+                                        Tin tin = primaryTin(id);
+                                        String prefix = "generalSection.constituentEntities[" + i + "]";
+                                        List<Ownership> ownerships = ce != null ? ce.getOwnerships() : Collections.emptyList();
+                                        List<OwnershipChange> changes = ce != null ? ce.getOwnershipChanges() : Collections.emptyList();
+                                        Qiir qiir = ce != null ? ce.getQiir() : null;
+                                        QiirException qiirException = qiir != null ? qiir.getException() : null;
+                                        Tin qiirExceptionTin = qiirException != null ? qiirException.getTin() : null;
+                                        Qutpr qutpr = ce != null ? ce.getQutpr() : null;
+                                        String ceResidenceCountryCodesValue = commaSeparated(id != null ? id.getResidenceCountryCodes() : null);
+                                        if (!hasText(ceResidenceCountryCodesValue)) ceResidenceCountryCodesValue = "FR";
+                                        String ceTinIssuedByValue = tinIssuedBy(tin);
+                                        if (!hasText(ceTinIssuedByValue)) ceTinIssuedByValue = "FR";
+                                        String ceTinTypeValue = tinType(tin);
+                                        String ceResidenceCountryCodesForMatch = "," + ceResidenceCountryCodesValue.replace(" ", "").toUpperCase(java.util.Locale.ROOT) + ",";
+                                        if (!hasText(ceTinTypeValue)
+                                                && (ceResidenceCountryCodesForMatch.contains(",FR,")
+                                                || "FR".equalsIgnoreCase(ceTinIssuedByValue))) {
+                                            ceTinTypeValue = "GIR3001";
+                                        }
+                                        Boolean ceTinUnknownValue = tin != null ? tin.getUnknown() : null;
+                                        String qiirPopeIpeValue = qiir != null ? qiir.getPopeIpe() : null;
+                                        String qiirExceptionRuleValue = qiirException != null ? qiirException.getExceptionRule() : null;
+                                        boolean knownQiirExceptionRule = "ART_2_1_3".equals(qiirExceptionRuleValue)
+                                                || "ART_2_1_5".equals(qiirExceptionRuleValue);
+                                        String qiirExceptionTinTypeValue = tinType(qiirExceptionTin);
+                                        Boolean qiirExceptionTinUnknownValue = qiirExceptionTin != null ? qiirExceptionTin.getUnknown() : null;
+                                    %>
                                         <details class="accordion accordion-nested" open>
                                             <summary class="accordion-summary"><span><span class="accordion-title">CE <%= i + 1 %> - <%= html(displayValue(id != null ? id.getName() : null)) %></span><span class="accordion-subtitle"><%= html(tinSummary(tin)) %></span></span><span><%= validationBadge(validationResult, prefix, ce != null && ce.isComplete()) %></span></summary>
                                             <div class="accordion-actions"><button class="button button-danger" name="action" value="remove-ce:<%= i %>" type="submit">Supprimer</button></div>
                                             <div class="accordion-body">
+                                                <div class="quick-defaults entity-defaults" aria-label="Pré-saisie France pour cette CE">
+                                                    <strong>Pré-saisie France</strong>
+                                                    <span class="quick-default-item">ResCountryCode <code class="code-hint">FR</code></span>
+                                                    <span class="quick-default-item">TIN issuedBy <code class="code-hint">FR</code></span>
+                                                    <span class="quick-default-item">TypeOfTIN <code class="code-hint">GIR3001</code></span>
+                                                    <span class="quick-default-item">TIN <code class="code-hint">SIREN ou IDSP</code></span>
+                                                </div>
                                                 <div class="mini-grid">
-                                                    <div class="field"><label>Name</label><input name="<%= prefix %>.identification.name" value="<%= html(id != null ? id.getName() : null) %>"></div>
-                                                    <div class="field"><label>ResCountryCode</label><input name="<%= prefix %>.identification.residenceCountryCodes" value="<%= html(commaSeparated(id != null ? id.getResidenceCountryCodes() : null)) %>" list="country-options"></div>
-                                                    <div class="field"><label>TIN</label><input name="<%= prefix %>.identification.tins[0].value" value="<%= html(tinValue(tin)) %>"></div>
-                                                    <div class="field"><label>TIN issuedBy</label><input name="<%= prefix %>.identification.tins[0].issuedBy" value="<%= html(tinIssuedBy(tin)) %>" list="country-options"></div>
-                                                    <div class="field"><label>TypeOfTIN</label><input name="<%= prefix %>.identification.tins[0].typeOfTin" value="<%= html(tinType(tin)) %>" list="tin-type-options"></div>
-                                                    <div class="field"><label>Rules</label><input name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options"></div>
-                                                    <div class="field"><label>GlobeStatus</label><input name="<%= prefix %>.identification.globeStatuses" value="<%= html(commaSeparated(id != null ? id.getGlobeStatuses() : null)) %>" list="globe-status-options"></div>
+                                                    <div class="field">
+                                                        <label>Name <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Name") %>" data-tooltip="<%= html("Dénomination sociale complète de l'entité constitutive.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.name" value="<%= html(id != null ? id.getName() : null) %>">
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>ResCountryCode <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide ResCountryCode") %>" data-tooltip="<%= html("Code ISO 3166-1 alpha-2 de la juridiction de résidence de la CE. Pour une entité française : FR. Plusieurs codes peuvent être séparés par des virgules.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.residenceCountryCodes" value="<%= html(ceResidenceCountryCodesValue) %>" list="country-options">
+                                                        <small class="field-help">Si plusieurs juridictions sont nécessaires, séparer les codes par des virgules.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN") %>" data-tooltip="<%= html("Numéro d'identification fiscale ou équivalent fonctionnel. Pour une entité française : SIREN ou IDSP en priorité.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.tins[0].value" value="<%= html(tinValue(tin)) %>">
+                                                        <small class="field-help">Pour une entité française : saisir le SIREN ou l'IDSP sans espace.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TIN issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN issuedBy") %>" data-tooltip="<%= html("Juridiction ayant émis l'identifiant fiscal. Pour un SIREN français : FR.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.tins[0].issuedBy" maxlength="2" value="<%= html(ceTinIssuedByValue) %>" list="country-options">
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TypeOfTIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TypeOfTIN") %>" data-tooltip="<%= html("GIR3001 pour un SIREN ou IDSP ; GIR3002 pour un équivalent fonctionnel ; GIR3003 pour un numéro GIR désigné ; GIR3004 si NOTIN.") %>">?</span></label>
+                                                        <select name="<%= prefix %>.identification.tins[0].typeOfTin">
+                                                            <option value="">Non renseigné</option>
+                                                            <% if (hasText(ceTinTypeValue) && !containsOption(tinTypeOptions, ceTinTypeValue)) { %>
+                                                                <option value="<%= html(ceTinTypeValue) %>" selected><%= html(ceTinTypeValue) %></option>
+                                                            <% } %>
+                                                            <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                <option value="<%= html(option.getCode()) %>" <%= selected(ceTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                            <% } %>
+                                                        </select>
+                                                        <small class="field-help">Pour un SIREN ou IDSP français : GIR3001.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>TIN unknown <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN unknown") %>" data-tooltip="<%= html("À utiliser uniquement lorsque le TIN n'est pas disponible. Dans ce cas, la valeur attendue est généralement NOTIN avec TypeOfTIN = GIR3004.") %>">?</span></label>
+                                                        <select name="<%= prefix %>.identification.tins[0].unknown">
+                                                            <option value="">Non renseigné</option>
+                                                            <option value="false" <%= selected(ceTinUnknownValue, false) %>>Non</option>
+                                                            <option value="true" <%= selected(ceTinUnknownValue, true) %>>Oui - TIN indisponible</option>
+                                                        </select>
+                                                        <small class="field-help">Si unknown = true, le couple attendu est généralement : TIN = NOTIN, TypeOfTIN = GIR3004, issuedBy non renseigné.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>Rules <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Rules") %>" data-tooltip="<%= html("Règles applicables dans la juridiction de l'entité : QIIR, QUTPR, QDMTT ou non applicable. Plusieurs codes peuvent être saisis.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options">
+                                                        <small class="field-help">Exemples : <span class="code-hint">GIR201</span>, <span class="code-hint">GIR202</span>, <span class="code-hint">GIR203</span>, <span class="code-hint">GIR204</span> ou <span class="code-hint">GIR205</span>. Plusieurs valeurs peuvent être séparées par des virgules.</small>
+                                                    </div>
+                                                    <div class="field">
+                                                        <label>GlobeStatus <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide GlobeStatus") %>" data-tooltip="<%= html("Qualification GloBE de l'entité constitutive : entité constitutive, établissement stable, JV, filiale de JV, entité exclue, etc.") %>">?</span></label>
+                                                        <input name="<%= prefix %>.identification.globeStatuses" value="<%= html(commaSeparated(id != null ? id.getGlobeStatuses() : null)) %>" list="globe-status-options">
+                                                        <small class="field-help">Exemples : <span class="code-hint">GIR301</span> pour une entité constitutive, <span class="code-hint">GIR305</span> pour un établissement stable, <span class="code-hint">GIR313</span> pour une JV, <span class="code-hint">GIR314</span> pour une filiale de JV.</small>
+                                                    </div>
                                                 </div>
                                                 <details class="accordion accordion-nested" open>
                                                     <summary class="accordion-summary"><span><span class="accordion-title">Detentions</span><span class="accordion-subtitle"><%= html(countLabel("detention", "detentions", size(ownerships))) %></span></span></summary>
                                                     <div class="accordion-actions"><button class="button button-secondary" name="action" value="add-ownership:<%= i %>" type="submit">Ajouter une detention</button></div>
                                                     <div class="accordion-body">
-                                                        <% if (ownerships != null) { for (int j = 0; j < ownerships.size(); j++) { Ownership ownership = ownerships.get(j); Tin ownerTin = ownership != null ? ownership.getOwnerTinDetail() : null; String ownershipPrefix = prefix + ".ownerships[" + j + "]"; %>
+                                                        <div class="subsection-help">
+                                                            <p>Les détentions permettent d'indiquer quelles entités détiennent la CE et selon quel pourcentage. Le XSD exige au moins une détention pour chaque CE.</p>
+                                                            <span class="badge muted percent-help">Le pourcentage est saisi en pourcentage lisible, par exemple 100 pour 100 %.</span>
+                                                        </div>
+                                                        <% if (ownerships != null) { for (int j = 0; j < ownerships.size(); j++) {
+                                                            Ownership ownership = ownerships.get(j);
+                                                            Tin ownerTin = ownership != null ? ownership.getOwnerTinDetail() : null;
+                                                            String ownershipPrefix = prefix + ".ownerships[" + j + "]";
+                                                            String ownershipTypeValue = ownership != null ? ownership.getOwnershipType() : null;
+                                                            String ownerTinTypeValue = tinType(ownerTin);
+                                                            Boolean ownerTinUnknownValue = ownerTin != null ? ownerTin.getUnknown() : null;
+                                                        %>
                                                             <details class="accordion accordion-nested" open>
                                                                 <summary class="accordion-summary"><span><span class="accordion-title">Detention <%= j + 1 %></span><span class="accordion-subtitle"><%= html(displayValue(ownership != null ? ownership.getOwnershipType() : null)) %></span></span></summary>
                                                                 <div class="accordion-actions"><button class="button button-danger" name="action" value="remove-ownership:<%= i %>:<%= j %>" type="submit">Supprimer</button></div>
                                                                 <div class="accordion-body"><div class="mini-grid">
-                                                                    <div class="field"><label>OwnershipType</label><input name="<%= ownershipPrefix %>.ownershipType" value="<%= html(ownership != null ? ownership.getOwnershipType() : null) %>" list="ownership-type-options"></div>
-                                                                    <div class="field"><label>Owner TIN</label><input name="<%= ownershipPrefix %>.ownerTinDetail.value" value="<%= html(tinValue(ownerTin)) %>"></div>
-                                                                    <div class="field"><label>Owner issuedBy</label><input name="<%= ownershipPrefix %>.ownerTinDetail.issuedBy" value="<%= html(tinIssuedBy(ownerTin)) %>" list="country-options"></div>
-                                                                    <div class="field"><label>OwnershipPercentage (%)</label><input type="number" step="0.0001" name="<%= ownershipPrefix %>.ownershipPercentage" value="<%= html(percentageDisplay(ownership != null ? ownership.getOwnershipPercentage() : null)) %>"></div>
+                                                                    <div class="field">
+                                                                        <label>OwnershipType <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide OwnershipType") %>" data-tooltip="<%= html("Nature du détenteur : UPE, entité constitutive, JV, filiale de JV, entités exclues agrégées ou non membres agrégés.") %>">?</span></label>
+                                                                        <select name="<%= ownershipPrefix %>.ownershipType">
+                                                                            <option value="">Non renseigné</option>
+                                                                            <% if (hasText(ownershipTypeValue) && !containsOption(ownershipTypeOptions, ownershipTypeValue)) { %>
+                                                                                <option value="<%= html(ownershipTypeValue) %>" selected><%= html(ownershipTypeValue) %></option>
+                                                                            <% } %>
+                                                                            <% for (ReferenceOption option : ownershipTypeOptions) { %>
+                                                                                <option value="<%= html(option.getCode()) %>" <%= selected(ownershipTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                            <% } %>
+                                                                        </select>
+                                                                    </div>
+                                                                    <div class="field">
+                                                                        <label>Owner TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Owner TIN") %>" data-tooltip="<%= html("TIN de l'entité qui détient une participation dans la CE.") %>">?</span></label>
+                                                                        <input name="<%= ownershipPrefix %>.ownerTinDetail.value" value="<%= html(tinValue(ownerTin)) %>">
+                                                                    </div>
+                                                                    <div class="field">
+                                                                        <label>Owner issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Owner issuedBy") %>" data-tooltip="<%= html("Juridiction ayant émis le TIN du détenteur.") %>">?</span></label>
+                                                                        <input name="<%= ownershipPrefix %>.ownerTinDetail.issuedBy" maxlength="2" value="<%= html(tinIssuedBy(ownerTin)) %>" list="country-options">
+                                                                    </div>
+                                                                    <div class="field">
+                                                                        <label>Owner TypeOfTIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Owner TypeOfTIN") %>" data-tooltip="<%= html("Type de l'identifiant fiscal du détenteur.") %>">?</span></label>
+                                                                        <select name="<%= ownershipPrefix %>.ownerTinDetail.typeOfTin">
+                                                                            <option value="">Non renseigné</option>
+                                                                            <% if (hasText(ownerTinTypeValue) && !containsOption(tinTypeOptions, ownerTinTypeValue)) { %>
+                                                                                <option value="<%= html(ownerTinTypeValue) %>" selected><%= html(ownerTinTypeValue) %></option>
+                                                                            <% } %>
+                                                                            <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                                <option value="<%= html(option.getCode()) %>" <%= selected(ownerTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                            <% } %>
+                                                                        </select>
+                                                                    </div>
+                                                                    <div class="field">
+                                                                        <label>Owner unknown <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Owner unknown") %>" data-tooltip="<%= html("Indiquer Oui uniquement lorsque le TIN du détenteur n'est pas disponible.") %>">?</span></label>
+                                                                        <select name="<%= ownershipPrefix %>.ownerTinDetail.unknown">
+                                                                            <option value="">Non renseigné</option>
+                                                                            <option value="false" <%= selected(ownerTinUnknownValue, false) %>>Non</option>
+                                                                            <option value="true" <%= selected(ownerTinUnknownValue, true) %>>Oui - TIN indisponible</option>
+                                                                        </select>
+                                                                    </div>
+                                                                    <div class="field">
+                                                                        <label>OwnershipPercentage (%) <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide OwnershipPercentage") %>" data-tooltip="<%= html("Pourcentage de détention. Saisir 100 pour 100 %, 50 pour 50 %, etc.") %>">?</span></label>
+                                                                        <input type="number" step="0.0001" name="<%= ownershipPrefix %>.ownershipPercentage" value="<%= html(percentageDisplay(ownership != null ? ownership.getOwnershipPercentage() : null)) %>">
+                                                                        <small class="field-help">Saisir 100 pour 100 %, 50 pour 50 %, etc.</small>
+                                                                    </div>
                                                                 </div></div>
                                                             </details>
                                                         <% } } %>
@@ -192,20 +334,78 @@
                                                     <summary class="accordion-summary"><span><span class="accordion-title">Changements pendant l'exercice</span><span class="accordion-subtitle"><%= html(countLabel("changement", "changements", size(changes))) %></span></span></summary>
                                                     <div class="accordion-actions"><button class="button button-secondary" name="action" value="add-ownership-change:<%= i %>" type="submit">Ajouter un changement</button></div>
                                                     <div class="accordion-body">
+                                                        <div class="subsection-help">
+                                                            <p>À renseigner uniquement si la structure organisationnelle ou les détentions de cette CE ont changé au cours de l'exercice déclaré.</p>
+                                                        </div>
                                                         <% if (changes != null) { for (int j = 0; j < changes.size(); j++) { OwnershipChange change = changes.get(j); String changePrefix = prefix + ".ownershipChanges[" + j + "]"; List<PreOwnership> pres = change != null ? change.getPreOwnerships() : Collections.emptyList(); %>
                                                             <details class="accordion accordion-nested" open>
                                                                 <summary class="accordion-summary"><span><span class="accordion-title">Changement <%= j + 1 %></span><span class="accordion-subtitle"><%= html(dateValue(change != null ? change.getChangeDate() : null)) %></span></span></summary>
                                                                 <div class="accordion-actions"><button class="button button-secondary" name="action" value="add-pre-ownership:<%= i %>:<%= j %>" type="submit">Ajouter PreOwnership</button><button class="button button-danger" name="action" value="remove-ownership-change:<%= i %>:<%= j %>" type="submit">Supprimer</button></div>
                                                                 <div class="accordion-body">
                                                                     <div class="mini-grid">
-                                                                        <div class="field"><label>ChangeDate</label><input type="date" name="<%= changePrefix %>.changeDate" value="<%= html(dateValue(change != null ? change.getChangeDate() : null)) %>"></div>
-                                                                        <div class="field"><label>PreGlobeStatus</label><input name="<%= changePrefix %>.preGlobeStatuses" value="<%= html(commaSeparated(change != null ? change.getPreGlobeStatuses() : null)) %>" list="globe-status-options"></div>
+                                                                        <div class="field">
+                                                                            <label>ChangeDate <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide ChangeDate") %>" data-tooltip="<%= html("Date effective du changement de détention ou de qualification.") %>">?</span></label>
+                                                                            <input type="date" name="<%= changePrefix %>.changeDate" value="<%= html(dateValue(change != null ? change.getChangeDate() : null)) %>">
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>PreGlobeStatus <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide PreGlobeStatus") %>" data-tooltip="<%= html("Qualification GloBE antérieure au changement. Plusieurs codes peuvent être saisis.") %>">?</span></label>
+                                                                            <input name="<%= changePrefix %>.preGlobeStatuses" value="<%= html(commaSeparated(change != null ? change.getPreGlobeStatuses() : null)) %>" list="pre-globe-status-options">
+                                                                            <small class="field-help">Plusieurs valeurs peuvent être séparées par des virgules.</small>
+                                                                        </div>
                                                                     </div>
-                                                                    <% if (pres != null) { for (int k = 0; k < pres.size(); k++) { PreOwnership pre = pres.get(k); Tin preTin = pre != null ? pre.getTin() : null; String prePrefix = changePrefix + ".preOwnerships[" + k + "]"; %>
+                                                                    <% if (pres != null) { for (int k = 0; k < pres.size(); k++) {
+                                                                        PreOwnership pre = pres.get(k);
+                                                                        Tin preTin = pre != null ? pre.getTin() : null;
+                                                                        String prePrefix = changePrefix + ".preOwnerships[" + k + "]";
+                                                                        String preOwnershipTypeValue = pre != null ? pre.getOwnershipType() : null;
+                                                                        String preTinTypeValue = tinType(preTin);
+                                                                        Boolean preTinUnknownValue = preTin != null ? preTin.getUnknown() : null;
+                                                                    %>
                                                                         <div class="field-grid">
-                                                                            <div class="field"><label>Pre OwnershipType</label><input name="<%= prePrefix %>.ownershipType" value="<%= html(pre != null ? pre.getOwnershipType() : null) %>" list="ownership-type-options"></div>
-                                                                            <div class="field"><label>Pre TIN</label><input name="<%= prePrefix %>.tin.value" value="<%= html(tinValue(preTin)) %>"></div>
-                                                                            <div class="field"><label>PreOwnershipPercentage (%)</label><input type="number" step="0.0001" name="<%= prePrefix %>.preOwnershipPercentage" value="<%= html(percentageDisplay(pre != null ? pre.getPreOwnershipPercentage() : null)) %>"></div>
+                                                                            <div class="field">
+                                                                                <label>Pre OwnershipType <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre OwnershipType") %>" data-tooltip="<%= html("Nature du détenteur avant le changement.") %>">?</span></label>
+                                                                                <select name="<%= prePrefix %>.ownershipType">
+                                                                                    <option value="">Non renseigné</option>
+                                                                                    <% if (hasText(preOwnershipTypeValue) && !containsOption(ownershipTypeOptions, preOwnershipTypeValue)) { %>
+                                                                                        <option value="<%= html(preOwnershipTypeValue) %>" selected><%= html(preOwnershipTypeValue) %></option>
+                                                                                    <% } %>
+                                                                                    <% for (ReferenceOption option : ownershipTypeOptions) { %>
+                                                                                        <option value="<%= html(option.getCode()) %>" <%= selected(preOwnershipTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                                    <% } %>
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="field">
+                                                                                <label>Pre TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre TIN") %>" data-tooltip="<%= html("TIN du détenteur avant le changement.") %>">?</span></label>
+                                                                                <input name="<%= prePrefix %>.tin.value" value="<%= html(tinValue(preTin)) %>">
+                                                                            </div>
+                                                                            <div class="field">
+                                                                                <label>Pre issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre issuedBy") %>" data-tooltip="<%= html("Juridiction ayant émis le TIN du détenteur avant le changement.") %>">?</span></label>
+                                                                                <input name="<%= prePrefix %>.tin.issuedBy" maxlength="2" value="<%= html(tinIssuedBy(preTin)) %>" list="country-options">
+                                                                            </div>
+                                                                            <div class="field">
+                                                                                <label>Pre TypeOfTIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre TypeOfTIN") %>" data-tooltip="<%= html("Type de l'identifiant fiscal du détenteur avant le changement.") %>">?</span></label>
+                                                                                <select name="<%= prePrefix %>.tin.typeOfTin">
+                                                                                    <option value="">Non renseigné</option>
+                                                                                    <% if (hasText(preTinTypeValue) && !containsOption(tinTypeOptions, preTinTypeValue)) { %>
+                                                                                        <option value="<%= html(preTinTypeValue) %>" selected><%= html(preTinTypeValue) %></option>
+                                                                                    <% } %>
+                                                                                    <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                                        <option value="<%= html(option.getCode()) %>" <%= selected(preTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                                    <% } %>
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="field">
+                                                                                <label>Pre unknown <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre unknown") %>" data-tooltip="<%= html("Indiquer Oui uniquement lorsque le TIN antérieur n'est pas disponible.") %>">?</span></label>
+                                                                                <select name="<%= prePrefix %>.tin.unknown">
+                                                                                    <option value="">Non renseigné</option>
+                                                                                    <option value="false" <%= selected(preTinUnknownValue, false) %>>Non</option>
+                                                                                    <option value="true" <%= selected(preTinUnknownValue, true) %>>Oui - TIN indisponible</option>
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="field">
+                                                                                <label>PreOwnershipPercentage (%) <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide PreOwnershipPercentage") %>" data-tooltip="<%= html("Pourcentage de détention avant le changement. Saisir 100 pour 100 %.") %>">?</span></label>
+                                                                                <input type="number" step="0.0001" name="<%= prePrefix %>.preOwnershipPercentage" value="<%= html(percentageDisplay(pre != null ? pre.getPreOwnershipPercentage() : null)) %>">
+                                                                            </div>
                                                                             <div class="field"><label>&nbsp;</label><button class="button button-danger" name="action" value="remove-pre-ownership:<%= i %>:<%= j %>:<%= k %>" type="submit">Supprimer PreOwnership</button></div>
                                                                         </div>
                                                                     <% } } %>
@@ -216,14 +416,76 @@
                                                 </details>
                                                 <details class="accordion accordion-nested">
                                                     <summary class="accordion-summary"><span><span class="accordion-title">QIIR / QUTPR</span><span class="accordion-subtitle">Blocs optionnels</span></span></summary>
-                                                    <div class="accordion-body"><div class="mini-grid">
-                                                        <div class="field"><label>QIIR POPE/IPE</label><input name="<%= prefix %>.qiir.popeIpe" value="<%= html(qiir != null ? qiir.getPopeIpe() : null) %>"></div>
-                                                        <div class="field"><label>QIIR exceptionRule</label><input name="<%= prefix %>.qiir.exception.exceptionRule" value="<%= html(qiirException != null ? qiirException.getExceptionRule() : null) %>"></div>
-                                                        <div class="field"><label>QIIR exception TIN</label><input name="<%= prefix %>.qiir.exception.tin.value" value="<%= html(tinValue(qiirException != null ? qiirException.getTin() : null)) %>"></div>
-                                                        <div class="field"><label>QUTPR Art9.3</label><select name="<%= prefix %>.qutpr.art93"><option value="">Non renseigne</option><option value="true" <%= selected(qutpr != null ? qutpr.getArt93() : null, true) %>>Oui</option><option value="false" <%= selected(qutpr != null ? qutpr.getArt93() : null, false) %>>Non</option></select></div>
-                                                        <div class="field"><label>QUTPR AggregateOwnership (%)</label><input type="number" step="0.0001" name="<%= prefix %>.qutpr.aggregateOwnership" value="<%= html(percentageDisplay(qutpr != null ? qutpr.getAggregateOwnership() : null)) %>"></div>
-                                                        <div class="field"><label>QUTPR UPEOwnership</label><select name="<%= prefix %>.qutpr.upeOwnership"><option value="">Non renseigne</option><option value="true" <%= selected(qutpr != null ? qutpr.getUpeOwnership() : null, true) %>>Oui</option><option value="false" <%= selected(qutpr != null ? qutpr.getUpeOwnership() : null, false) %>>Non</option></select></div>
-                                                    </div></div>
+                                                    <div class="accordion-body">
+                                                        <div class="subsection-help">
+                                                            <p>Ces blocs sont optionnels. Ils ne doivent être renseignés que si la CE est concernée par une règle d'inclusion du revenu qualifiée ou par la règle sur les bénéfices insuffisamment imposés.</p>
+                                                        </div>
+                                                        <div class="mini-grid">
+                                                            <div class="field">
+                                                                <label>QIIR POPE/IPE <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QIIR POPE/IPE") %>" data-tooltip="<%= html("Qualification POPE/IPE applicable à la règle QIIR.") %>">?</span></label>
+                                                                <select name="<%= prefix %>.qiir.popeIpe">
+                                                                    <option value="">Non renseigné</option>
+                                                                    <% if (hasText(qiirPopeIpeValue) && !containsOption(popeIpeOptions, qiirPopeIpeValue)) { %>
+                                                                        <option value="<%= html(qiirPopeIpeValue) %>" selected><%= html(qiirPopeIpeValue) %></option>
+                                                                    <% } %>
+                                                                    <% for (ReferenceOption option : popeIpeOptions) { %>
+                                                                        <option value="<%= html(option.getCode()) %>" <%= selected(qiirPopeIpeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                    <% } %>
+                                                                </select>
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QIIR exceptionRule <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QIIR exceptionRule") %>" data-tooltip="<%= html("Exception QIIR applicable, avec les constantes attendues par le modèle Java.") %>">?</span></label>
+                                                                <select name="<%= prefix %>.qiir.exception.exceptionRule">
+                                                                    <option value="">Non renseigné</option>
+                                                                    <% if (hasText(qiirExceptionRuleValue) && !knownQiirExceptionRule) { %>
+                                                                        <option value="<%= html(qiirExceptionRuleValue) %>" selected><%= html(qiirExceptionRuleValue) %></option>
+                                                                    <% } %>
+                                                                    <option value="ART_2_1_3" <%= selected(qiirExceptionRuleValue, "ART_2_1_3") %>>Art2.1.3</option>
+                                                                    <option value="ART_2_1_5" <%= selected(qiirExceptionRuleValue, "ART_2_1_5") %>>Art2.1.5</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QIIR exception TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QIIR exception TIN") %>" data-tooltip="<%= html("TIN de l'entité concernée par l'exception QIIR.") %>">?</span></label>
+                                                                <input name="<%= prefix %>.qiir.exception.tin.value" value="<%= html(tinValue(qiirExceptionTin)) %>">
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QIIR exception issuedBy</label>
+                                                                <input name="<%= prefix %>.qiir.exception.tin.issuedBy" maxlength="2" value="<%= html(tinIssuedBy(qiirExceptionTin)) %>" list="country-options">
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QIIR exception TypeOfTIN</label>
+                                                                <select name="<%= prefix %>.qiir.exception.tin.typeOfTin">
+                                                                    <option value="">Non renseigné</option>
+                                                                    <% if (hasText(qiirExceptionTinTypeValue) && !containsOption(tinTypeOptions, qiirExceptionTinTypeValue)) { %>
+                                                                        <option value="<%= html(qiirExceptionTinTypeValue) %>" selected><%= html(qiirExceptionTinTypeValue) %></option>
+                                                                    <% } %>
+                                                                    <% for (ReferenceOption option : tinTypeOptions) { %>
+                                                                        <option value="<%= html(option.getCode()) %>" <%= selected(qiirExceptionTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                                                    <% } %>
+                                                                </select>
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QIIR exception unknown</label>
+                                                                <select name="<%= prefix %>.qiir.exception.tin.unknown">
+                                                                    <option value="">Non renseigné</option>
+                                                                    <option value="false" <%= selected(qiirExceptionTinUnknownValue, false) %>>Non</option>
+                                                                    <option value="true" <%= selected(qiirExceptionTinUnknownValue, true) %>>Oui - TIN indisponible</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QUTPR Art9.3 <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QUTPR Art9.3") %>" data-tooltip="<%= html("Indiquer si la règle de l'article 9.3 est applicable.") %>">?</span></label>
+                                                                <select name="<%= prefix %>.qutpr.art93"><option value="">Non renseigné</option><option value="true" <%= selected(qutpr != null ? qutpr.getArt93() : null, true) %>>Oui</option><option value="false" <%= selected(qutpr != null ? qutpr.getArt93() : null, false) %>>Non</option></select>
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QUTPR AggregateOwnership (%) <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QUTPR AggregateOwnership") %>" data-tooltip="<%= html("Pourcentage agrégé de détention. Saisir 100 pour 100 %.") %>">?</span></label>
+                                                                <input type="number" step="0.0001" name="<%= prefix %>.qutpr.aggregateOwnership" value="<%= html(percentageDisplay(qutpr != null ? qutpr.getAggregateOwnership() : null)) %>">
+                                                            </div>
+                                                            <div class="field">
+                                                                <label>QUTPR UPEOwnership <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QUTPR UPEOwnership") %>" data-tooltip="<%= html("Indiquer si la participation est détenue par l'UPE.") %>">?</span></label>
+                                                                <select name="<%= prefix %>.qutpr.upeOwnership"><option value="">Non renseigné</option><option value="true" <%= selected(qutpr != null ? qutpr.getUpeOwnership() : null, true) %>>Oui</option><option value="false" <%= selected(qutpr != null ? qutpr.getUpeOwnership() : null, false) %>>Non</option></select>
+                                                            </div>
+                                                        </div>
+                                                    </div>
                                                 </details>
                                             </div>
                                         </details>
