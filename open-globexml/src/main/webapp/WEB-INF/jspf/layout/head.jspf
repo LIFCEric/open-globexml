@@ -106,6 +106,8 @@
             border-radius: 8px; background: #fbfcff; padding: 12px 14px;
         }
         .subsection-help p { margin: 0; color: var(--muted); line-height: 1.45; }
+        .line-checklist { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.45; }
+        .line-checklist li { margin: 2px 0; }
         .percent-help { width: fit-content; }
         .quick-default-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; color: var(--muted); font-size: 0.86rem; }
         .quick-default-item code, .code-hint { border: 1px solid #cfe5dc; border-radius: 4px; padding: 1px 6px; background: #fff; color: #17644f; }

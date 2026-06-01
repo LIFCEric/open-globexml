@@ -376,15 +376,36 @@ public class FormModelService {
 
     private Map<String, String> buildUtprAttributionHelp() {
         Map<String, String> help = new LinkedHashMap<>();
-        help.put("RecJurCode", "Juridictions destinataires du bloc 3.4.3.");
-        help.put("ResCountryCode", "Juridiction a laquelle la ligne d'attribution se rapporte.");
-        help.put("UTPRTopUpTaxCarryForward", "Report entrant.");
-        help.put("Employees", "Nombre de salaries, optionnel selon le schema.");
-        help.put("TangibleAssetValue", "Valeur des actifs corporels, optionnelle selon le schema.");
-        help.put("UTPRPercentage", "Pourcentage d'attribution UTPR.");
-        help.put("UTPRTopUpTaxAttributed", "Montant attribue.");
-        help.put("AddCashTaxExpense", "Charge d'impot additionnelle.");
-        help.put("UTPRTopUpTaxCarriedForward", "Report sortant.");
+        help.put("RecJurCode",
+                "Juridictions destinataires du bloc UTPRAttribution. Plusieurs codes pays peuvent "
+                        + "\u00eatre saisis, s\u00e9par\u00e9s par des virgules.");
+        help.put("ResCountryCode",
+                "Juridiction \u00e0 laquelle la ligne d'attribution UTPR se rapporte. Code pays ISO sur deux lettres.");
+        help.put("UTPRTopUpTaxCarryForward",
+                "Report entrant d'imp\u00f4t compl\u00e9mentaire UTPR provenant d'un exercice ant\u00e9rieur.");
+        help.put("Employees",
+                "Nombre de salari\u00e9s utilis\u00e9 dans la cl\u00e9 d'attribution, lorsque cette donn\u00e9e est applicable.");
+        help.put("TangibleAssetValue",
+                "Valeur des actifs corporels utilis\u00e9e dans la cl\u00e9 d'attribution, lorsque cette donn\u00e9e est applicable.");
+        help.put("UTPRPercentage",
+                "Pourcentage d'attribution UTPR. Saisir 15 pour 15 %, et non 0,15.");
+        help.put("UTPRTopUpTaxAttributed",
+                "Montant d'imp\u00f4t compl\u00e9mentaire attribu\u00e9 \u00e0 la juridiction au titre de l'UTPR.");
+        help.put("AddCashTaxExpense",
+                "Charge d'imp\u00f4t additionnelle en num\u00e9raire li\u00e9e \u00e0 l'attribution UTPR.");
+        help.put("UTPRTopUpTaxCarriedForward",
+                "Report sortant d'imp\u00f4t compl\u00e9mentaire UTPR apr\u00e8s attribution.");
+        help.put("AdditionalDataPoint",
+                "Information compl\u00e9mentaire libre pr\u00e9vue par le sch\u00e9ma XML lorsque les champs structur\u00e9s ne suffisent pas.");
+        help.put("AdditionalDataPoint Description",
+                "Libell\u00e9 court de l'information compl\u00e9mentaire, limit\u00e9 \u00e0 170 caract\u00e8res.");
+        help.put("AdditionalDataPoint Amount", "Montant entier compl\u00e9mentaire.");
+        help.put("AdditionalDataPoint Percentage",
+                "Pourcentage compl\u00e9mentaire saisi en pourcentage lisible.");
+        help.put("AdditionalDataPoint Boolean",
+                "Indicateur vrai/faux lorsque l'information compl\u00e9mentaire est bool\u00e9enne.");
+        help.put("AdditionalDataPoint Text",
+                "Texte libre compl\u00e9mentaire, limit\u00e9 \u00e0 4 000 caract\u00e8res.");
         return help;
     }
 
