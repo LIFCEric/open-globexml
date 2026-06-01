@@ -33,6 +33,8 @@
 <%@ page import="fr.openglobexml.model.ReportingPeriod" %>
 <%@ page import="fr.openglobexml.model.ReportDifference" %>
 <%@ page import="fr.openglobexml.model.SafeHarbourAndExclusion" %>
+<%@ page import="fr.openglobexml.model.Summary" %>
+<%@ page import="fr.openglobexml.model.SummaryTaxingRight" %>
 <%@ page import="fr.openglobexml.model.Tin" %>
 <%@ page import="fr.openglobexml.model.TopUpTaxComputation" %>
 <%@ page import="fr.openglobexml.model.TransitionalCbcrSafeHarbour" %>
@@ -223,7 +225,7 @@
 
         StringBuilder builder = new StringBuilder();
         builder.append("<details class=\"accordion accordion-nested\" open>");
-        builder.append("<summary class=\"accordion-summary\"><span><span class=\"accordion-title\">R�f�rences documentaires</span>");
+        builder.append("<summary class=\"accordion-summary\"><span><span class=\"accordion-title\">Références documentaires</span>");
         builder.append("<span class=\"accordion-subtitle\">");
         builder.append(html(model.getBlockLabel()));
         builder.append(" - DocSpec</span></span><span class=\"docspec-badges\">");
@@ -232,7 +234,7 @@
         builder.append("</span></summary>");
         builder.append("<div class=\"accordion-body\"><div class=\"mini-grid\">");
         builder.append("<div class=\"field\"><label>Type de document <span class=\"required\">*</span></label><select name=\"");
-        builder.append(html(prefix)).append(".docTypeIndic\"><option value=\"\">Non renseign�</option>");
+        builder.append(html(prefix)).append(".docTypeIndic\"><option value=\"\">Non renseigné</option>");
         for (ReferenceOption option : model.getDocTypeIndicOptions()) {
             builder.append("<option value=\"").append(html(option.getCode())).append("\" ")
                     .append(selected(currentDocType, option.getCode())).append(">")
@@ -240,13 +242,13 @@
                     .append("</option>");
         }
         builder.append("</select></div>");
-        builder.append("<div class=\"field\"><label>R�f�rence du document <span class=\"required\">*</span></label><input maxlength=\"200\" name=\"");
+        builder.append("<div class=\"field\"><label>Référence du document <span class=\"required\">*</span></label><input maxlength=\"200\" name=\"");
         builder.append(html(prefix)).append(".docRefId\" value=\"")
                 .append(html(docSpec != null ? docSpec.getDocRefId() : null)).append("\"></div>");
-        builder.append("<div class=\"field\"><label>R�f�rence du document corrig�</label><input maxlength=\"200\" name=\"");
+        builder.append("<div class=\"field\"><label>Référence du document corrigé</label><input maxlength=\"200\" name=\"");
         builder.append(html(prefix)).append(".corrDocRefId\" value=\"")
                 .append(html(docSpec != null ? docSpec.getCorrDocRefId() : null)).append("\"></div>");
-        builder.append("<div class=\"note field-full\">DocTypeIndic indique si le bloc correspond à une nouvelle donn�e, une correction, une suppression ou un test. DocRefId doit être unique pour chaque bloc documentaire transmis. CorrDocRefId ne doit être renseign� que lorsque le bloc corrige ou supprime un document d�jà transmis.</div>");
+        builder.append("<div class=\"note field-full\">DocTypeIndic indique si le bloc correspond Ã  une nouvelle donnée, une correction, une suppression ou un test. DocRefId doit Ãªtre unique pour chaque bloc documentaire transmis. CorrDocRefId ne doit Ãªtre renseigné que lorsque le bloc corrige ou supprime un document déjÃ  transmis.</div>");
         builder.append(renderDocRefSuggestion(model));
         builder.append("</div></div></details>");
         return builder.toString();
@@ -270,7 +272,7 @@
         }
         if (hasText(model.getDocRefIdFormat()) || hasText(model.getDocRefIdExample())) {
             builder.append("<p class=\"muted\">Format : ").append(html(model.getDocRefIdFormat()))
-                    .append(" · Exemple : ").append(html(model.getDocRefIdExample())).append("</p>");
+                    .append(" Â· Exemple : ").append(html(model.getDocRefIdExample())).append("</p>");
         }
         builder.append("</div>");
         if (model.isCanSuggestDocRefId() && hasText(model.getSuggestionAction())) {
@@ -288,7 +290,7 @@
         String normalizedValue = docTypeIndic.trim();
         StringBuilder builder = new StringBuilder();
         if ("OECD1".equals(normalizedValue) || "OECD11".equals(normalizedValue)) {
-            builder.append("<span class=\"badge ok\">Nouvelle donn�e</span>");
+            builder.append("<span class=\"badge ok\">Nouvelle donnée</span>");
         } else if ("OECD2".equals(normalizedValue) || "OECD12".equals(normalizedValue)) {
             builder.append("<span class=\"badge warn\">Correction</span>");
         } else if ("OECD3".equals(normalizedValue) || "OECD13".equals(normalizedValue)) {
@@ -300,7 +302,7 @@
                 || "OECD11".equals(normalizedValue)
                 || "OECD12".equals(normalizedValue)
                 || "OECD13".equals(normalizedValue)) {
-            builder.append("<span class=\"badge muted\">Donn�e de test</span>");
+            builder.append("<span class=\"badge muted\">Donnée de test</span>");
         }
         return builder.toString();
     }
@@ -342,6 +344,13 @@
     DocSpec filingDocSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
     GeneralSection generalSection = draft != null ? draft.getGeneralSection() : null;
     DocSpec generalDocSpec = generalSection != null ? generalSection.getDocSpec() : null;
+    List<Summary> summaries = (List<Summary>) request.getAttribute("summaries");
+    if (summaries == null && draft != null) {
+        summaries = draft.getSummaries();
+    }
+    if (summaries == null) {
+        summaries = Collections.emptyList();
+    }
     List<JurisdictionSection> jurisdictionSections =
             (List<JurisdictionSection>) request.getAttribute("jurisdictionSections");
     if (jurisdictionSections == null && draft != null) {
@@ -365,6 +374,8 @@
             (List<ReferenceOption>) request.getAttribute("docTypeIndicOptions");
     DocSpecFormModel filingDocSpecForm = (DocSpecFormModel) request.getAttribute("filingDocSpecForm");
     DocSpecFormModel generalDocSpecForm = (DocSpecFormModel) request.getAttribute("generalDocSpecForm");
+    List<DocSpecFormModel> summaryDocSpecForms =
+            (List<DocSpecFormModel>) request.getAttribute("summaryDocSpecForms");
     List<DocSpecFormModel> jurisdictionDocSpecForms =
             (List<DocSpecFormModel>) request.getAttribute("jurisdictionDocSpecForms");
     List<DocSpecFormModel> utprDocSpecForms =
@@ -376,6 +387,12 @@
     List<ReferenceOption> tinTypeOptions = (List<ReferenceOption>) request.getAttribute("tinTypeOptions");
     List<ReferenceOption> safeHarbourOptions =
             (List<ReferenceOption>) request.getAttribute("safeHarbourOptions");
+    List<ReferenceOption> etrRangeOptions =
+            (List<ReferenceOption>) request.getAttribute("etrRangeOptions");
+    List<ReferenceOption> qdmttTopUpTaxRangeOptions =
+            (List<ReferenceOption>) request.getAttribute("qdmttTopUpTaxRangeOptions");
+    List<ReferenceOption> globeTopUpTaxRangeOptions =
+            (List<ReferenceOption>) request.getAttribute("globeTopUpTaxRangeOptions");
     List<ReferenceOption> typeOfSubGroupOptions =
             (List<ReferenceOption>) request.getAttribute("typeOfSubGroupOptions");
     List<ReferenceOption> etrTypeOfSubGroupOptions =
@@ -394,12 +411,16 @@
             (List<ReferenceOption>) request.getAttribute("preGlobeStatusOptions");
     if (messageTypeIndicOptions == null) messageTypeIndicOptions = Collections.emptyList();
     if (docTypeIndicOptions == null) docTypeIndicOptions = Collections.emptyList();
+    if (summaryDocSpecForms == null) summaryDocSpecForms = Collections.emptyList();
     if (jurisdictionDocSpecForms == null) jurisdictionDocSpecForms = Collections.emptyList();
     if (utprDocSpecForms == null) utprDocSpecForms = Collections.emptyList();
     if (commonCountryCodes == null) commonCountryCodes = Collections.emptyList();
     if (commonCurrencyCodes == null) commonCurrencyCodes = Collections.emptyList();
     if (tinTypeOptions == null) tinTypeOptions = Collections.emptyList();
     if (safeHarbourOptions == null) safeHarbourOptions = Collections.emptyList();
+    if (etrRangeOptions == null) etrRangeOptions = Collections.emptyList();
+    if (qdmttTopUpTaxRangeOptions == null) qdmttTopUpTaxRangeOptions = Collections.emptyList();
+    if (globeTopUpTaxRangeOptions == null) globeTopUpTaxRangeOptions = Collections.emptyList();
     if (typeOfSubGroupOptions == null) typeOfSubGroupOptions = Collections.emptyList();
     if (etrTypeOfSubGroupOptions == null) etrTypeOfSubGroupOptions = Collections.emptyList();
     if (deMinimisSimpleBasisOptions == null) deMinimisSimpleBasisOptions = Collections.emptyList();

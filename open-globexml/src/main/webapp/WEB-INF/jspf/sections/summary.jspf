@@ -1,4 +1,124 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-                    <div class="field-grid">
-                        <div class="field-item"><strong>Synthese par juridiction</strong><br><span class="muted">Ce formulaire sera enrichi apres les blocs principaux.</span></div>
-                    </div>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <datalist id="summary-country-options"><% for (ReferenceOption option : commonCountryCodes) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <datalist id="summary-subgroup-options"><% for (ReferenceOption option : typeOfSubGroupOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <datalist id="summary-safe-options"><% for (ReferenceOption option : safeHarbourOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <datalist id="summary-tin-type-options"><% for (ReferenceOption option : tinTypeOptions) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <div class="accordion-controls">
+                            <button class="button button-secondary" type="button" data-open-all="summary-accordions">Tout ouvrir</button>
+                            <button class="button button-secondary" type="button" data-close-all="summary-accordions">Tout replier</button>
+                            <button class="button button-secondary" type="submit" name="action" value="add-summary">Ajouter une synthèse</button>
+                        </div>
+                        <div id="summary-accordions" class="accordion-stack">
+                            <details class="accordion" open data-keep-open="true">
+                                <summary class="accordion-summary"><span><span class="accordion-title">Synthèse des informations</span><span class="accordion-subtitle"><%= html(countLabel("bloc Summary", "blocs Summary", size(summaries))) %></span></span><span><%= validationBadge(validationResult, "summaries", !summaries.isEmpty()) %></span></summary>
+                                <div class="accordion-body">
+                                    <% if (summaries.isEmpty()) { %>
+                                        <div class="empty">Aucune synthèse n'est encore créée.</div>
+                                    <% } else { for (int i = 0; i < summaries.size(); i++) {
+                                        Summary summary = summaries.get(i);
+                                        String summaryPrefix = "summaries[" + i + "]";
+                                        DocSpecFormModel docSpecForm = i < summaryDocSpecForms.size() ? summaryDocSpecForms.get(i) : null;
+                                        List<String> recJurCodes = summary != null ? summary.getRecipientJurisdictionCodes() : Collections.emptyList();
+                                        JurisdictionSubgroup subgroup = summary != null ? summary.getSubgroup() : null;
+                                        Tin subgroupTin = subgroup != null ? subgroup.getTin() : null;
+                                        String subgroupTinTypeValue = tinType(subgroupTin);
+                                        Boolean subgroupTinUnknownValue = subgroupTin != null ? subgroupTin.getUnknown() : null;
+                                        List<SummaryTaxingRight> taxingRights = summary != null ? summary.getTaxingRights() : Collections.emptyList();
+                                        List<String> safeHarbours = summary != null ? summary.getSafeHarbours() : Collections.emptyList();
+                                        List<AdditionalDataPoint> additionalDataPoints = summary != null ? summary.getAdditionalDataPoints() : Collections.emptyList();
+                                        boolean complete = summary != null && summary.isComplete();
+                                        String etrRangeValue = summary != null ? summary.getEtrRange() : null;
+                                        String qdmttValue = summary != null ? summary.getQdmttTopUpTaxRange() : null;
+                                        String globeValue = summary != null ? summary.getGlobeTopUpTaxRange() : null;
+                                    %>
+                                        <details class="accordion accordion-nested" <%= detailsOpen(!complete) %>>
+                                            <summary class="accordion-summary">
+                                                <span><span class="accordion-title">Summary <%= i + 1 %> - <%= html(displayValue(summary != null ? summary.getDisplayName() : null)) %></span><span class="accordion-subtitle"><%= html(countLabel("destinataire", "destinataires", size(recJurCodes))) %> - <%= html(countLabel("droit à taxer", "droits à taxer", size(taxingRights))) %> - <%= html(countLabel("AdditionalDataPoint", "AdditionalDataPoint", size(additionalDataPoints))) %></span></span>
+                                                <span><%= validationBadge(validationResult, summaryPrefix, complete) %></span>
+                                            </summary>
+                                            <div class="accordion-actions"><button class="button button-danger" type="submit" name="action" value="remove-summary:<%= i %>">Supprimer cette synthèse</button></div>
+                                            <div class="accordion-body">
+                                                <%= renderDocSpecFields(docSpecForm, validationResult) %>
+                                                <details class="accordion accordion-nested" open>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Juridiction de synthèse</span><span class="accordion-subtitle">RecJurCode, JurisdictionName, Subgroup</span></span><span><%= validationBadge(validationResult, summaryPrefix + ".jurisdictionCode", summary != null && hasText(summary.getJurisdictionCode())) %></span></summary>
+                                                    <div class="accordion-body">
+                                                        <div class="mini-grid">
+                                                            <div class="field field-full"><label>États destinataires RecJurCode <span class="required">*</span></label><input name="<%= summaryPrefix %>.recipientJurisdictionCodes" value="<%= html(commaSeparated(recJurCodes)) %>" list="summary-country-options"><small class="field-help">Séparer plusieurs codes pays par des virgules.</small></div>
+                                                            <div class="field"><label>État ou territoire de synthèse <span class="required">*</span></label><input name="<%= summaryPrefix %>.jurisdictionCode" maxlength="2" value="<%= html(summary != null ? summary.getJurisdictionCode() : null) %>" list="summary-country-options"></div>
+                                                        </div>
+                                                        <details class="accordion accordion-nested" <%= detailsOpen(subgroup != null && subgroup.hasAnyValue()) %>>
+                                                            <summary class="accordion-summary"><span><span class="accordion-title">Sous-groupe optionnel</span><span class="accordion-subtitle">Un seul Subgroup par Summary côté France</span></span><span><%= optionalBadge(subgroup != null && subgroup.hasAnyValue()) %></span></summary>
+                                                            <div class="accordion-body">
+                                                                <div class="note">En présence de plusieurs sous-groupes pour un même État ou territoire, créez plusieurs blocs Summary.</div>
+                                                                <div class="mini-grid">
+                                                                    <div class="field"><label>TIN du sous-groupe</label><input name="<%= summaryPrefix %>.subgroup.tin.value" value="<%= html(tinValue(subgroupTin)) %>"></div>
+                                                                    <div class="field"><label>TIN issuedBy</label><input name="<%= summaryPrefix %>.subgroup.tin.issuedBy" maxlength="2" value="<%= html(tinIssuedBy(subgroupTin)) %>" list="summary-country-options"></div>
+                                                                    <div class="field"><label>TypeOfTIN</label><select name="<%= summaryPrefix %>.subgroup.tin.typeOfTin"><option value="">Non renseigné</option><% if (hasText(subgroupTinTypeValue) && !containsOption(tinTypeOptions, subgroupTinTypeValue)) { %><option value="<%= html(subgroupTinTypeValue) %>" selected><%= html(subgroupTinTypeValue) %></option><% } %><% for (ReferenceOption option : tinTypeOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(subgroupTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %></select></div>
+                                                                    <div class="field"><label>TIN unknown</label><select name="<%= summaryPrefix %>.subgroup.tin.unknown"><option value="">Non renseigné</option><option value="false" <%= selected(subgroupTinUnknownValue, false) %>>Non</option><option value="true" <%= selected(subgroupTinUnknownValue, true) %>>Oui - TIN indisponible</option></select></div>
+                                                                    <div class="field field-full"><label>Type de sous-groupe</label><input name="<%= summaryPrefix %>.subgroup.typeOfSubGroups" value="<%= html(commaSeparated(subgroup != null ? subgroup.getTypeOfSubGroups() : null)) %>" list="summary-subgroup-options"><small class="field-help">Codes attendus : GIR1101 à GIR1106. Plusieurs valeurs peuvent être séparées par des virgules.</small></div>
+                                                                </div>
+                                                            </div>
+                                                        </details>
+                                                    </div>
+                                                </details>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(taxingRights == null || taxingRights.isEmpty()) %>>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Juridictions disposant d'un droit à taxer</span><span class="accordion-subtitle"><%= html(countLabel("juridiction", "juridictions", size(taxingRights))) %></span></span><span><%= validationBadge(validationResult, summaryPrefix + ".taxingRights", taxingRights != null && !taxingRights.isEmpty()) %></span></summary>
+                                                    <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-summary-taxing-right:<%= i %>">Ajouter une juridiction avec droit à taxer</button></div>
+                                                    <div class="accordion-body">
+                                                        <% if (taxingRights == null || taxingRights.isEmpty()) { %>
+                                                            <div class="empty">Aucune juridiction avec droit à taxer n'est encore créée.</div>
+                                                        <% } else { for (int j = 0; j < taxingRights.size(); j++) {
+                                                            SummaryTaxingRight taxingRight = taxingRights.get(j);
+                                                            String rightPrefix = summaryPrefix + ".taxingRights[" + j + "]";
+                                                            String diffDomesticTutValue = taxingRight != null ? taxingRight.getDiffDomesticTut() : null;
+                                                        %>
+                                                            <div class="field-grid">
+                                                                <div class="field"><label>Code pays</label><input name="<%= rightPrefix %>.jurisdictionName" maxlength="2" value="<%= html(taxingRight != null ? taxingRight.getJurisdictionName() : null) %>" list="summary-country-options"></div>
+                                                                <div class="field"><label>DiffDomesticTut</label><select name="<%= rightPrefix %>.diffDomesticTut"><option value="">Non renseigné</option><% if (hasText(diffDomesticTutValue) && !containsOption(globeTopUpTaxRangeOptions, diffDomesticTutValue)) { %><option value="<%= html(diffDomesticTutValue) %>" selected><%= html(diffDomesticTutValue) %></option><% } %><% for (ReferenceOption option : globeTopUpTaxRangeOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(diffDomesticTutValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %></select></div>
+                                                                <div class="field"><label>&nbsp;</label><button class="button button-danger" type="submit" name="action" value="remove-summary-taxing-right:<%= i %>:<%= j %>">Supprimer cette juridiction</button></div>
+                                                            </div>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+                                                <details class="accordion accordion-nested" open>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Régime de protection et synthèse fiscale</span><span class="accordion-subtitle">SafeHarbour, ETRRange, SBIE, QDMTTut, GLoBETut</span></span><span><%= optionalBadge(safeHarbours != null && !safeHarbours.isEmpty()) %></span></summary>
+                                                    <div class="accordion-body"><div class="mini-grid">
+                                                        <div class="field field-full"><label>Régime de protection / exclusion SafeHarbour</label><input name="<%= summaryPrefix %>.safeHarbours" value="<%= html(commaSeparated(safeHarbours)) %>" list="summary-safe-options"><small class="field-help">Codes attendus : GIR1201 à GIR1209. Plusieurs valeurs peuvent être séparées par des virgules.</small></div>
+                                                        <div class="field"><label>Tranche ETR</label><select name="<%= summaryPrefix %>.etrRange"><option value="">Non renseigné</option><% if (hasText(etrRangeValue) && !containsOption(etrRangeOptions, etrRangeValue)) { %><option value="<%= html(etrRangeValue) %>" selected><%= html(etrRangeValue) %></option><% } %><% for (ReferenceOption option : etrRangeOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(etrRangeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %></select></div>
+                                                        <div class="field"><label>SBIE non applicable</label><select name="<%= summaryPrefix %>.sbieNotApplicable"><option value="">Non renseigné</option><option value="true" <%= selected(summary != null ? summary.getSbieNotApplicable() : null, true) %>>Oui</option><option value="false" <%= selected(summary != null ? summary.getSbieNotApplicable() : null, false) %>>Non</option></select></div>
+                                                        <div class="field"><label>SBIE sans impôt complémentaire</label><select name="<%= summaryPrefix %>.sbieNoTopUpTax"><option value="">Non renseigné</option><option value="true" <%= selected(summary != null ? summary.getSbieNoTopUpTax() : null, true) %>>Oui</option><option value="false" <%= selected(summary != null ? summary.getSbieNoTopUpTax() : null, false) %>>Non</option></select></div>
+                                                        <div class="field"><label>Tranche QDMTT</label><select name="<%= summaryPrefix %>.qdmttTopUpTaxRange"><option value="">Non renseigné</option><% if (hasText(qdmttValue) && !containsOption(qdmttTopUpTaxRangeOptions, qdmttValue)) { %><option value="<%= html(qdmttValue) %>" selected><%= html(qdmttValue) %></option><% } %><% for (ReferenceOption option : qdmttTopUpTaxRangeOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(qdmttValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %></select></div>
+                                                        <div class="field"><label>Tranche GloBE Top-up Tax</label><select name="<%= summaryPrefix %>.globeTopUpTaxRange"><option value="">Non renseigné</option><% if (hasText(globeValue) && !containsOption(globeTopUpTaxRangeOptions, globeValue)) { %><option value="<%= html(globeValue) %>" selected><%= html(globeValue) %></option><% } %><% for (ReferenceOption option : globeTopUpTaxRangeOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(globeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %></select></div>
+                                                    </div></div>
+                                                </details>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(additionalDataPoints != null && !additionalDataPoints.isEmpty()) %>>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Informations additionnelles</span><span class="accordion-subtitle"><%= html(countLabel("AdditionalDataPoint", "AdditionalDataPoint", size(additionalDataPoints))) %></span></span><span><%= optionalBadge(additionalDataPoints != null && !additionalDataPoints.isEmpty()) %></span></summary>
+                                                    <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-summary-additional-data-point:<%= i %>">Ajouter un AdditionalDataPoint</button></div>
+                                                    <div class="accordion-body">
+                                                        <% if (additionalDataPoints == null || additionalDataPoints.isEmpty()) { %>
+                                                            <div class="empty">Aucun AdditionalDataPoint n'est renseigné.</div>
+                                                        <% } else { for (int j = 0; j < additionalDataPoints.size(); j++) {
+                                                            AdditionalDataPoint point = additionalDataPoints.get(j);
+                                                            String pointPrefix = summaryPrefix + ".additionalDataPoints[" + j + "]";
+                                                        %>
+                                                            <div class="field-grid">
+                                                                <div class="field"><label>Description</label><input maxlength="170" name="<%= pointPrefix %>.description" value="<%= html(point != null ? point.getDescription() : null) %>"></div>
+                                                                <div class="field"><label>Amount</label><input type="number" step="1" name="<%= pointPrefix %>.amount" value="<%= html(decimalDisplay(point != null ? point.getAmount() : null)) %>"></div>
+                                                                <div class="field"><label>Percentage (%)</label><input type="number" step="0.0001" name="<%= pointPrefix %>.percentage" value="<%= html(percentageDisplay(point != null ? point.getPercentage() : null)) %>"></div>
+                                                                <div class="field"><label>Boolean</label><select name="<%= pointPrefix %>.booleanValue"><option value="">Non renseigné</option><option value="true" <%= selected(point != null ? point.getBooleanValue() : null, true) %>>true</option><option value="false" <%= selected(point != null ? point.getBooleanValue() : null, false) %>>false</option></select></div>
+                                                                <div class="field field-full"><label>Text</label><textarea maxlength="4000" name="<%= pointPrefix %>.text"><%= html(point != null ? point.getText() : null) %></textarea></div>
+                                                                <div class="field"><label>&nbsp;</label><button class="button button-danger" type="submit" name="action" value="remove-summary-additional-data-point:<%= i %>:<%= j %>">Supprimer l'AdditionalDataPoint</button></div>
+                                                            </div>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+                                            </div>
+                                        </details>
+                                    <% } } %>
+                                </div>
+                            </details>
+                        </div>
+                        <div class="form-actions"><button class="button button-primary" type="submit" name="action" value="save-step">Enregistrer ce bloc</button></div>
+                    </form>

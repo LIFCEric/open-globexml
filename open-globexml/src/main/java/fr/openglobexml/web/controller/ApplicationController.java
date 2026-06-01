@@ -162,6 +162,20 @@ public class ApplicationController extends HttpServlet {
             setFlashMessage(request, "La structure du bloc GeneralSection a ete mise a jour.");
 
             targetStep = GlobeWorkflowStep.GENERAL_SECTION;
+        } else if (isSummaryListAction(action)) {
+            BindingResult bindingResult =
+                    formBindingService.applySummaryListAction(request, draft, action);
+            sessionManager.setDraft(request, draft);
+
+            ValidationResult validationResult = validationService.validateSummaries(
+                    draft != null ? draft.getSummaries() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
+            addBindingMessages(validationResult, bindingResult);
+            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            setFlashMessage(request, "La structure du bloc Summary a ete mise a jour.");
+
+            targetStep = GlobeWorkflowStep.SUMMARY;
         } else if (isJurisdictionSectionListAction(action)) {
             BindingResult bindingResult =
                     formBindingService.applyJurisdictionSectionListAction(request, draft, action);
@@ -263,6 +277,10 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getMessageSpec() : null);
             case GENERAL_SECTION -> validationService.validateGeneralSection(
                     draft != null ? draft.getGeneralSection() : null,
+                    draft != null ? draft.getMessageSpec() : null,
+                    draft != null ? draft.getFilingInfo() : null);
+            case SUMMARY -> validationService.validateSummaries(
+                    draft != null ? draft.getSummaries() : null,
                     draft != null ? draft.getMessageSpec() : null,
                     draft != null ? draft.getFilingInfo() : null);
             case JURISDICTION_SECTION -> validationService.validateJurisdictionSections(
@@ -496,6 +514,26 @@ public class ApplicationController extends HttpServlet {
                     "remove-iir-allocation",
                     "add-parent-entity-allocation",
                     "remove-parent-entity-allocation" -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isSummaryListAction(String action) {
+        if (action == null || action.isBlank()) {
+            return false;
+        }
+        String actionName = action;
+        int separatorIndex = action.indexOf(':');
+        if (separatorIndex >= 0) {
+            actionName = action.substring(0, separatorIndex);
+        }
+        return switch (actionName) {
+            case "add-summary",
+                    "remove-summary",
+                    "add-summary-taxing-right",
+                    "remove-summary-taxing-right",
+                    "add-summary-additional-data-point",
+                    "remove-summary-additional-data-point" -> true;
             default -> false;
         };
     }

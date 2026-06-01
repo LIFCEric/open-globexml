@@ -368,21 +368,7 @@ public class GlobeReturnDraftService {
             return false;
         }
         return summaries.stream().anyMatch(summary ->
-                summary != null && (hasDocSpecData(summary.getDocSpec())
-                        || hasTextValue(summary.getRecipientJurisdictionCodes())
-                        || hasText(summary.getJurisdictionCode())
-                        || hasText(summary.getSubgroupType())
-                        || hasText(summary.getSubgroupTin())
-                        || hasTextValue(summary.getJurisdictionsWithTaxingRights())
-                        || hasTextValue(summary.getSafeHarbours())
-                        || hasText(summary.getEtrRange())
-                        || summary.getSbieNotApplicable() != null
-                        || summary.getSbieNoTopUpTax() != null
-                        || hasText(summary.getQdmttTopUpTaxRange())
-                        || hasText(summary.getGlobeTopUpTaxRange())
-                        || hasText(summary.getDifferentDomesticTopUpTaxRange())
-                        || hasText(summary.getAdditionalInfo())
-                        || hasAdditionalDataPointData(summary.getAdditionalDataPoints())));
+                summary != null && summary.hasAnyValue());
     }
 
     private boolean hasStartedJurisdictionSections(List<JurisdictionSection> sections) {

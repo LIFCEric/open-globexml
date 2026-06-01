@@ -35,6 +35,7 @@ import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.ReportDifference;
 import fr.openglobexml.model.Summary;
+import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
 import fr.openglobexml.model.TransitionalCbcrSafeHarbour;
 import fr.openglobexml.model.UTPRAttribution;
@@ -403,27 +404,32 @@ public class GlobeXmlExportService {
     }
 
     private void appendSummaryJurisdiction(Element parent, Summary summary) {
+        JurisdictionSubgroup currentSubgroup = summary.getSubgroup();
+        if (!hasText(summary.getJurisdictionCode())
+                && (currentSubgroup == null || !currentSubgroup.hasAnyValue())) {
+            return;
+        }
         Element jurisdiction = appendChild(parent, "Jurisdiction");
         appendText(jurisdiction, "JurisdictionName", summary.getJurisdictionCode());
-        if (hasText(summary.getSubgroupTin()) || hasText(summary.getSubgroupType())) {
+        if (currentSubgroup != null && currentSubgroup.hasAnyValue()) {
             Element subgroup = appendChild(jurisdiction, "Subgroup");
-            appendTinText(subgroup, "TIN", summary.getSubgroupTin());
-            appendText(subgroup, "TypeofSubGroup", summary.getSubgroupType());
+            appendTin(subgroup, "TIN", currentSubgroup.getTin());
+            appendTextValues(subgroup, "TypeofSubGroup", currentSubgroup.getTypeOfSubGroups());
         }
     }
 
     private void appendSummaryTaxingRights(Element parent, Summary summary) {
-        List<String> taxingRights = summary.getJurisdictionsWithTaxingRights();
+        List<SummaryTaxingRight> taxingRights = summary.getTaxingRights();
         if (taxingRights == null) {
             return;
         }
-        for (String taxingRight : taxingRights) {
-            if (!hasText(taxingRight)) {
+        for (SummaryTaxingRight taxingRight : taxingRights) {
+            if (taxingRight == null || !taxingRight.hasAnyValue()) {
                 continue;
             }
             Element taxingRightElement = appendChild(parent, "JurWithTaxingRights");
-            appendText(taxingRightElement, "JurisdictionName", taxingRight);
-            appendText(taxingRightElement, "DiffDomesticTut", summary.getDifferentDomesticTopUpTaxRange());
+            appendText(taxingRightElement, "JurisdictionName", taxingRight.getJurisdictionName());
+            appendText(taxingRightElement, "DiffDomesticTut", taxingRight.getDiffDomesticTut());
         }
     }
 
@@ -948,22 +954,7 @@ public class GlobeXmlExportService {
     }
 
     private boolean hasSummaryData(Summary summary) {
-        return summary != null
-                && (hasDocSpecData(summary.getDocSpec())
-                        || hasTextValue(summary.getRecipientJurisdictionCodes())
-                        || hasText(summary.getJurisdictionCode())
-                        || hasText(summary.getSubgroupTin())
-                        || hasText(summary.getSubgroupType())
-                        || hasTextValue(summary.getJurisdictionsWithTaxingRights())
-                        || hasTextValue(summary.getSafeHarbours())
-                        || hasText(summary.getEtrRange())
-                        || summary.getSbieNotApplicable() != null
-                        || summary.getSbieNoTopUpTax() != null
-                        || hasText(summary.getQdmttTopUpTaxRange())
-                        || hasText(summary.getGlobeTopUpTaxRange())
-                        || hasText(summary.getDifferentDomesticTopUpTaxRange())
-                        || hasText(summary.getAdditionalInfo())
-                        || hasAdditionalDataPointData(summary.getAdditionalDataPoints()));
+        return summary != null && summary.hasAnyValue();
     }
 
     private boolean hasJurisdictionSectionData(JurisdictionSection section) {

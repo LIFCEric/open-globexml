@@ -37,6 +37,8 @@ import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.ReportDifference;
 import fr.openglobexml.model.SafeHarbourAndExclusion;
+import fr.openglobexml.model.Summary;
+import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
 import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.TransitionalCbcrSafeHarbour;
@@ -286,7 +288,68 @@ public class FormBindingService {
 
     public BindingResult bindSummary(HttpServletRequest request, GlobeReturn draft) {
         BindingResult result = new BindingResult();
-        result.addMessage("INFO - Le binding detaille des syntheses sera ajoute dans une prochaine etape.");
+        bindSummaries(request, draft, result);
+        result.markChanged();
+        return result;
+    }
+
+    public BindingResult bindSummaries(HttpServletRequest request, GlobeReturn draft) {
+        BindingResult result = new BindingResult();
+        bindSummaries(request, draft, result);
+        result.markChanged();
+        return result;
+    }
+
+    public BindingResult applySummaryListAction(HttpServletRequest request, GlobeReturn draft, String action) {
+        BindingResult result = bindSummaries(request, draft);
+        List<Summary> summaries = ensureSummaries(draft);
+        if (summaries == null) {
+            result.addMessage("WARNING - La liste Summary n'a pas pu etre creee.");
+            return result;
+        }
+
+        String actionName = getActionName(action);
+        List<Integer> indexes = getActionIndexes(action);
+        switch (actionName) {
+            case "add-summary" -> {
+                summaries.add(createBlankSummary());
+                result.addMessage("INFO - Une synthese a ete ajoutee.");
+            }
+            case "remove-summary" -> {
+                removeAt(summaries, getIndex(indexes, 0));
+                result.addMessage("INFO - La synthese a ete supprimee.");
+            }
+            case "add-summary-taxing-right" -> {
+                Summary summary = getAt(summaries, getIndex(indexes, 0));
+                if (summary != null) {
+                    summary.getTaxingRights().add(createBlankSummaryTaxingRight());
+                    result.addMessage("INFO - Une juridiction avec droit a taxer a ete ajoutee.");
+                }
+            }
+            case "remove-summary-taxing-right" -> {
+                Summary summary = getAt(summaries, getIndex(indexes, 0));
+                if (summary != null) {
+                    removeAt(summary.getTaxingRights(), getIndex(indexes, 1));
+                    result.addMessage("INFO - La juridiction avec droit a taxer a ete supprimee.");
+                }
+            }
+            case "add-summary-additional-data-point" -> {
+                Summary summary = getAt(summaries, getIndex(indexes, 0));
+                if (summary != null) {
+                    summary.getAdditionalDataPoints().add(new AdditionalDataPoint());
+                    result.addMessage("INFO - Un AdditionalDataPoint Summary a ete ajoute.");
+                }
+            }
+            case "remove-summary-additional-data-point" -> {
+                Summary summary = getAt(summaries, getIndex(indexes, 0));
+                if (summary != null) {
+                    removeAt(summary.getAdditionalDataPoints(), getIndex(indexes, 1));
+                    result.addMessage("INFO - L'AdditionalDataPoint Summary a ete supprime.");
+                }
+            }
+            default -> result.addMessage("WARNING - Action de liste Summary ignoree : " + actionName + ".");
+        }
+        result.markChanged();
         return result;
     }
 
@@ -417,6 +480,58 @@ public class FormBindingService {
         }
         result.markChanged();
         return result;
+    }
+
+    private void bindSummaries(
+            HttpServletRequest request,
+            GlobeReturn draft,
+            BindingResult result) {
+        List<Summary> targetSummaries = ensureSummaries(draft);
+        if (targetSummaries == null) {
+            result.addMessage("WARNING - La liste Summary n'a pas pu etre creee.");
+            return;
+        }
+
+        List<Summary> boundSummaries = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, "summaries")) {
+            boundSummaries.add(bindSummaryBlock(request, "summaries[" + index + "]"));
+        }
+        draft.setSummaries(boundSummaries);
+    }
+
+    private Summary bindSummaryBlock(HttpServletRequest request, String prefix) {
+        Summary summary = new Summary();
+        summary.setDocSpec(bindDocSpec(request, prefix + ".docSpec"));
+        summary.setRecipientJurisdictionCodes(bindUpperCodeList(request, prefix + ".recipientJurisdictionCodes"));
+        summary.setJurisdictionCode(FormValueParser.cleanCode(getParameter(request, prefix + ".jurisdictionCode")));
+        summary.setSubgroup(bindOptionalJurisdictionSubgroup(request, prefix + ".subgroup"));
+        summary.setTaxingRights(bindSummaryTaxingRights(request, prefix + ".taxingRights"));
+        summary.setSafeHarbours(bindUpperCodeList(request, prefix + ".safeHarbours"));
+        summary.setEtrRange(FormValueParser.cleanCode(getParameter(request, prefix + ".etrRange")));
+        summary.setSbieNotApplicable(FormValueParser.parseBoolean(
+                getParameter(request, prefix + ".sbieNotApplicable")));
+        summary.setSbieNoTopUpTax(FormValueParser.parseBoolean(getParameter(request, prefix + ".sbieNoTopUpTax")));
+        summary.setQdmttTopUpTaxRange(FormValueParser.cleanCode(
+                getParameter(request, prefix + ".qdmttTopUpTaxRange")));
+        summary.setGlobeTopUpTaxRange(FormValueParser.cleanCode(
+                getParameter(request, prefix + ".globeTopUpTaxRange")));
+        summary.setAdditionalInfo(FormValueParser.clean(getParameter(request, prefix + ".additionalInfo")));
+        summary.setAdditionalDataPoints(bindAdditionalDataPoints(request, prefix + ".additionalDataPoints"));
+        return summary;
+    }
+
+    private List<SummaryTaxingRight> bindSummaryTaxingRights(HttpServletRequest request, String prefix) {
+        List<SummaryTaxingRight> taxingRights = new ArrayList<>();
+        for (Integer index : getIndexedPositions(request, prefix)) {
+            String itemPrefix = prefix + "[" + index + "]";
+            SummaryTaxingRight taxingRight = new SummaryTaxingRight();
+            taxingRight.setJurisdictionName(FormValueParser.cleanCode(
+                    getParameter(request, itemPrefix + ".jurisdictionName")));
+            taxingRight.setDiffDomesticTut(FormValueParser.cleanCode(
+                    getParameter(request, itemPrefix + ".diffDomesticTut")));
+            taxingRights.add(taxingRight);
+        }
+        return taxingRights;
     }
 
     private void bindJurisdictionSections(
@@ -986,6 +1101,16 @@ public class FormBindingService {
         return draft.getJurisdictionSections();
     }
 
+    private List<Summary> ensureSummaries(GlobeReturn draft) {
+        if (draft == null) {
+            return null;
+        }
+        if (draft.getSummaries() == null) {
+            draft.setSummaries(new ArrayList<>());
+        }
+        return draft.getSummaries();
+    }
+
     private List<UTPRAttribution> ensureUtprAttributions(GlobeReturn draft) {
         if (draft == null) {
             return null;
@@ -1241,6 +1366,16 @@ public class FormBindingService {
         JurisdictionSubgroup subgroup = new JurisdictionSubgroup();
         subgroup.setTin(new Tin());
         return subgroup;
+    }
+
+    private Summary createBlankSummary() {
+        Summary summary = new Summary();
+        summary.setDocSpec(new DocSpec());
+        return summary;
+    }
+
+    private SummaryTaxingRight createBlankSummaryTaxingRight() {
+        return new SummaryTaxingRight();
     }
 
     private Etr createBlankEtr() {

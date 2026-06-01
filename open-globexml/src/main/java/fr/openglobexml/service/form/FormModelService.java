@@ -201,6 +201,10 @@ public class FormModelService {
         model.put("safeHarbourOptions", referenceDataService.getSafeHarbourOptions());
         model.put("etrRangeOptions", referenceDataService.getEtrRangeOptions());
         model.put("topUpTaxRangeOptions", referenceDataService.getTopUpTaxRangeOptions());
+        model.put("qdmttTopUpTaxRangeOptions", referenceDataService.getTopUpTaxRangeOptions());
+        model.put("globeTopUpTaxRangeOptions", referenceDataService.getGlobeTopUpTaxRangeOptions());
+        model.put("typeOfSubGroupOptions", referenceDataService.getTypeOfSubGroupOptions());
+        model.put("tinTypeOptions", referenceDataService.getTinTypeOptions());
         model.put("commonCountryCodes", referenceDataService.getCommonCountryCodes());
         return model;
     }
@@ -394,10 +398,10 @@ public class FormModelService {
             result.addInfo("summaries", "summary.empty", "Aucune synthese n'est encore creee.");
             return result;
         }
-        for (Summary summary : draft.getSummaries()) {
-            result.addAll(validationService.validateSummary(summary));
-        }
-        return result;
+        return validationService.validateSummaries(
+                draft.getSummaries(),
+                draft.getMessageSpec(),
+                draft.getFilingInfo());
     }
 
     private ValidationResult validateJurisdictionSections(GlobeReturn draft) {

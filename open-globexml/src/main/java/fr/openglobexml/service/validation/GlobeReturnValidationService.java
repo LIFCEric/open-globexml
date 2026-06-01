@@ -33,6 +33,7 @@ import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.ReportDifference;
 import fr.openglobexml.model.Summary;
+import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
 import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.UTPRAttribution;
@@ -80,17 +81,7 @@ public class GlobeReturnValidationService {
         result.addAll(validateFilingInfo(draft.getFilingInfo(), draft.getMessageSpec()));
         result.addAll(validateGeneralSection(draft.getGeneralSection(), draft.getMessageSpec(), draft.getFilingInfo()));
 
-        if (draft.getSummaries() == null || draft.getSummaries().isEmpty()) {
-            result.addWarning("summaries", "summary.missing", "Aucune synthese n'est encore renseignee.");
-        } else {
-            for (int i = 0; i < draft.getSummaries().size(); i++) {
-                result.addAll(validateSummary(
-                        draft.getSummaries().get(i),
-                        "summaries[" + i + "]",
-                        draft.getFilingInfo(),
-                        draft.getMessageSpec()));
-            }
-        }
+        result.addAll(validateSummaries(draft.getSummaries(), draft.getMessageSpec(), draft.getFilingInfo()));
 
         result.addAll(validateJurisdictionSections(
                 draft.getJurisdictionSections(),
@@ -224,6 +215,30 @@ public class GlobeReturnValidationService {
         return validateSummary(summary, "summary", null, null);
     }
 
+    public ValidationResult validateSummaries(List<Summary> summaries) {
+        return validateSummaries(summaries, null, null);
+    }
+
+    public ValidationResult validateSummaries(
+            List<Summary> summaries,
+            MessageSpec messageSpec,
+            FilingInfo filingInfo) {
+        ValidationResult result = new ValidationResult();
+        if (summaries == null || summaries.isEmpty()) {
+            result.addError("summaries", "summary.required",
+                    "Au moins une synthese complete est requise avant l'export XML.");
+            return result;
+        }
+        for (int i = 0; i < summaries.size(); i++) {
+            result.addAll(validateSummary(
+                    summaries.get(i),
+                    "summaries[" + i + "]",
+                    filingInfo,
+                    messageSpec));
+        }
+        return result;
+    }
+
     public ValidationResult validateJurisdictionSection(JurisdictionSection jurisdictionSection) {
         return validateJurisdictionSection(jurisdictionSection, "jurisdictionSection", null, null);
     }
@@ -303,16 +318,113 @@ public class GlobeReturnValidationService {
         requireCountryCodeList(result, path + ".recipientJurisdictionCodes", summary.getRecipientJurisdictionCodes(),
                 "summary.recipientJurisdictionCodes.required",
                 "Au moins une juridiction destinataire est attendue.");
+        requireText(result, path + ".jurisdictionCode", summary.getJurisdictionCode(),
+                "summary.jurisdictionCode.required",
+                "La juridiction de synthese est obligatoire des qu'un bloc Summary est cree.");
         checkCountryCode(result, path + ".jurisdictionCode", summary.getJurisdictionCode());
-        checkCountryCodeList(result, path + ".jurisdictionsWithTaxingRights",
-                summary.getJurisdictionsWithTaxingRights());
-        if (!hasText(summary.getJurisdictionCode())) {
-            result.addWarning(path + ".jurisdictionCode", "summary.jurisdictionCode.missing",
-                    "La juridiction de synthese n'est pas encore renseignee.");
-        }
+        validateSummarySubgroups(result, path + ".subgroup", summary);
+        validateSummaryTaxingRights(result, path + ".taxingRights", summary.getTaxingRights());
+        validateSummaryConditionalRules(result, path, summary);
+        validateSummaryEnums(result, path, summary);
         validateAdditionalDataPoints(result, path + ".additionalDataPoints", summary.getAdditionalDataPoints());
 
         return result;
+    }
+
+    private void validateSummarySubgroups(ValidationResult result, String path, Summary summary) {
+        List<JurisdictionSubgroup> subgroups = summary.getSubgroups();
+        if (subgroups != null && subgroups.size() > 1) {
+            result.addError(path, "summary.subgroup.single",
+                    "Un bloc Summary ne doit contenir qu'un seul sous-groupe. Creez un bloc Summary distinct pour chaque sous-groupe.");
+        }
+        JurisdictionSubgroup subgroup = summary.getSubgroup();
+        if (subgroup == null || !subgroup.hasAnyValue()) {
+            return;
+        }
+        validateTin(result, path + ".tin", subgroup.getTin());
+        if (!hasTextValue(subgroup.getTypeOfSubGroups())) {
+            result.addError(path + ".typeOfSubGroups", "summary.subgroup.type.required",
+                    "Le type de sous-groupe est obligatoire lorsqu'un sous-groupe est renseigne.");
+        }
+        checkEnumValues(result, path + ".typeOfSubGroups", subgroup.getTypeOfSubGroups(),
+                "GIR", 1101, 1106, "Le TypeofSubGroup doit etre compris entre GIR1101 et GIR1106.");
+    }
+
+    private void validateSummaryTaxingRights(
+            ValidationResult result,
+            String path,
+            List<SummaryTaxingRight> taxingRights) {
+        if (taxingRights == null) {
+            return;
+        }
+        for (int i = 0; i < taxingRights.size(); i++) {
+            SummaryTaxingRight taxingRight = taxingRights.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (taxingRight == null || !taxingRight.hasAnyValue()) {
+                result.addWarning(itemPath, "summary.taxingRight.empty",
+                        "Une juridiction avec droit a taxer vide sera ignoree lors de l'export XML.");
+                continue;
+            }
+            requireText(result, itemPath + ".jurisdictionName", taxingRight.getJurisdictionName(),
+                    "summary.taxingRight.jurisdictionName.required",
+                    "La juridiction disposant d'un droit a taxer est obligatoire lorsque la ligne est renseignee.");
+            checkCountryCode(result, itemPath + ".jurisdictionName", taxingRight.getJurisdictionName());
+            checkEnumValue(result, itemPath + ".diffDomesticTut", taxingRight.getDiffDomesticTut(),
+                    "GIR", 1501, 1509,
+                    "DiffDomesticTut doit etre compris entre GIR1501 et GIR1509.");
+        }
+    }
+
+    private void validateSummaryConditionalRules(ValidationResult result, String path, Summary summary) {
+        if (hasSummaryConditionalData(summary) && !hasSummaryTaxingRight(summary)) {
+            result.addError(path + ".taxingRights", "summary.taxingRights.requiredForSummaryData",
+                    "Ajoutez au moins une juridiction avec droit a taxer lorsque SafeHarbour, ETRRange, SBIE, QDMTTut ou GLoBETut est renseigne.");
+        }
+
+        if (hasSummaryTaxingRight(summary)
+                && (!hasTextValue(summary.getSafeHarbours()) || containsValue(summary.getSafeHarbours(), "GIR1206"))) {
+            requireText(result, path + ".globeTopUpTaxRange", summary.getGlobeTopUpTaxRange(),
+                    "summary.globeTopUpTaxRange.required",
+                    "GLoBETut est obligatoire lorsqu'une juridiction avec droit a taxer est renseignee sans SafeHarbour ou avec GIR1206.");
+            requireText(result, path + ".etrRange", summary.getEtrRange(),
+                    "summary.etrRange.required",
+                    "ETRRange est obligatoire lorsqu'une juridiction avec droit a taxer est renseignee sans SafeHarbour ou avec GIR1206.");
+            requireBoolean(result, path + ".sbieNotApplicable", summary.getSbieNotApplicable(),
+                    "summary.sbieNotApplicable.required",
+                    "SBIE/NotApplicable est obligatoire lorsqu'une juridiction avec droit a taxer est renseignee sans SafeHarbour ou avec GIR1206.");
+            requireBoolean(result, path + ".sbieNoTopUpTax", summary.getSbieNoTopUpTax(),
+                    "summary.sbieNoTopUpTax.required",
+                    "SBIE/NoTut est obligatoire lorsqu'une juridiction avec droit a taxer est renseignee sans SafeHarbour ou avec GIR1206.");
+            requireText(result, path + ".qdmttTopUpTaxRange", summary.getQdmttTopUpTaxRange(),
+                    "summary.qdmttTopUpTaxRange.required",
+                    "QDMTTut est obligatoire lorsqu'une juridiction avec droit a taxer est renseignee sans SafeHarbour ou avec GIR1206.");
+        }
+
+        if (containsValue(summary.getSafeHarbours(), "GIR1202")) {
+            requireText(result, path + ".etrRange", summary.getEtrRange(),
+                    "summary.etrRange.requiredForQdmttSafeHarbour",
+                    "ETRRange est obligatoire lorsque SafeHarbour contient GIR1202.");
+            requireBoolean(result, path + ".sbieNotApplicable", summary.getSbieNotApplicable(),
+                    "summary.sbieNotApplicable.requiredForQdmttSafeHarbour",
+                    "SBIE/NotApplicable est obligatoire lorsque SafeHarbour contient GIR1202.");
+            requireBoolean(result, path + ".sbieNoTopUpTax", summary.getSbieNoTopUpTax(),
+                    "summary.sbieNoTopUpTax.requiredForQdmttSafeHarbour",
+                    "SBIE/NoTut est obligatoire lorsque SafeHarbour contient GIR1202.");
+            requireText(result, path + ".qdmttTopUpTaxRange", summary.getQdmttTopUpTaxRange(),
+                    "summary.qdmttTopUpTaxRange.requiredForQdmttSafeHarbour",
+                    "QDMTTut est obligatoire lorsque SafeHarbour contient GIR1202.");
+        }
+    }
+
+    private void validateSummaryEnums(ValidationResult result, String path, Summary summary) {
+        checkEnumValues(result, path + ".safeHarbours", summary.getSafeHarbours(),
+                "GIR", 1201, 1209, "SafeHarbour doit etre compris entre GIR1201 et GIR1209.");
+        checkEnumValue(result, path + ".etrRange", summary.getEtrRange(),
+                "GIR", 1301, 1314, "ETRRange doit etre compris entre GIR1301 et GIR1314.");
+        checkEnumValue(result, path + ".qdmttTopUpTaxRange", summary.getQdmttTopUpTaxRange(),
+                "GIR", 1401, 1409, "QDMTTut doit etre compris entre GIR1401 et GIR1409.");
+        checkEnumValue(result, path + ".globeTopUpTaxRange", summary.getGlobeTopUpTaxRange(),
+                "GIR", 1501, 1509, "GLoBETut doit etre compris entre GIR1501 et GIR1509.");
     }
 
     private ValidationResult validateJurisdictionSection(
@@ -1204,6 +1316,84 @@ public class GlobeReturnValidationService {
         if (!hasText(value)) {
             result.addError(fieldPath, code, message);
         }
+    }
+
+    private void requireBoolean(
+            ValidationResult result,
+            String fieldPath,
+            Boolean value,
+            String code,
+            String message) {
+        if (value == null) {
+            result.addError(fieldPath, code, message);
+        }
+    }
+
+    private void checkEnumValues(
+            ValidationResult result,
+            String fieldPath,
+            List<String> values,
+            String prefix,
+            int firstCode,
+            int lastCode,
+            String message) {
+        if (values == null) {
+            return;
+        }
+        for (int i = 0; i < values.size(); i++) {
+            checkEnumValue(result, fieldPath + "[" + i + "]", values.get(i), prefix, firstCode, lastCode, message);
+        }
+    }
+
+    private void checkEnumValue(
+            ValidationResult result,
+            String fieldPath,
+            String value,
+            String prefix,
+            int firstCode,
+            int lastCode,
+            String message) {
+        if (!hasText(value)) {
+            return;
+        }
+        String normalizedValue = value.trim().toUpperCase(Locale.ROOT);
+        if (!normalizedValue.startsWith(prefix)) {
+            result.addError(fieldPath, "enum.invalid", message);
+            return;
+        }
+        try {
+            int numericValue = Integer.parseInt(normalizedValue.substring(prefix.length()));
+            if (numericValue < firstCode || numericValue > lastCode) {
+                result.addError(fieldPath, "enum.invalid", message);
+            }
+        } catch (NumberFormatException exception) {
+            result.addError(fieldPath, "enum.invalid", message);
+        }
+    }
+
+    private boolean hasSummaryConditionalData(Summary summary) {
+        return summary != null
+                && (hasTextValue(summary.getSafeHarbours())
+                        || hasText(summary.getEtrRange())
+                        || summary.getSbieNotApplicable() != null
+                        || summary.getSbieNoTopUpTax() != null
+                        || hasText(summary.getQdmttTopUpTaxRange())
+                        || hasText(summary.getGlobeTopUpTaxRange()));
+    }
+
+    private boolean hasSummaryTaxingRight(Summary summary) {
+        return summary != null
+                && summary.getTaxingRights() != null
+                && summary.getTaxingRights().stream()
+                        .anyMatch(taxingRight -> taxingRight != null && taxingRight.hasAnyValue());
+    }
+
+    private boolean containsValue(List<String> values, String expectedValue) {
+        if (values == null || expectedValue == null) {
+            return false;
+        }
+        return values.stream()
+                .anyMatch(value -> hasText(value) && expectedValue.equalsIgnoreCase(value.trim()));
     }
 
     private boolean isFrance(String value) {

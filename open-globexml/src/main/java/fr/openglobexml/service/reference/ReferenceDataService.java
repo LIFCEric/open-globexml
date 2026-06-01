@@ -165,6 +165,18 @@ public class ReferenceDataService {
             option("GIR1409", "250 millions EUR ou plus")
     );
 
+    private static final List<ReferenceOption> GLOBE_TOP_UP_TAX_RANGE_OPTIONS = List.of(
+            option("GIR1501", "Aucun impot complementaire du"),
+            option("GIR1502", "Moins de 1 million EUR"),
+            option("GIR1503", "1 million a moins de 5 millions EUR"),
+            option("GIR1504", "5 millions a moins de 25 millions EUR"),
+            option("GIR1505", "25 millions a moins de 50 millions EUR"),
+            option("GIR1506", "50 millions a moins de 75 millions EUR"),
+            option("GIR1507", "75 millions a moins de 100 millions EUR"),
+            option("GIR1508", "100 millions a moins de 250 millions EUR"),
+            option("GIR1509", "250 millions EUR ou plus")
+    );
+
     private static final List<ReferenceOption> TYPE_OF_SUBGROUP_OPTIONS = List.of(
             option("GIR1101", "Constituent Entities"),
             option("GIR1102", "Minority-Owned Subgroup"),
@@ -297,6 +309,10 @@ public class ReferenceDataService {
 
     public List<ReferenceOption> getTopUpTaxRangeOptions() {
         return TOP_UP_TAX_RANGE_OPTIONS;
+    }
+
+    public List<ReferenceOption> getGlobeTopUpTaxRangeOptions() {
+        return GLOBE_TOP_UP_TAX_RANGE_OPTIONS;
     }
 
     public List<ReferenceOption> getTypeOfSubGroupOptions() {

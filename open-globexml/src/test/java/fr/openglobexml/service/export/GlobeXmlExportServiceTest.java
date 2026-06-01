@@ -5,9 +5,14 @@ import fr.openglobexml.model.DocSpec;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.JurisdictionSubgroup;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.Summary;
+import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
+import fr.openglobexml.service.validation.GlobeReturnValidationService;
+import fr.openglobexml.service.validation.ValidationMessage;
 import fr.openglobexml.service.validation.ValidationResult;
 
 import org.w3c.dom.Document;
@@ -18,6 +23,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Simple executable checks for the first XML export layer.
@@ -38,6 +44,10 @@ public class GlobeXmlExportServiceTest {
         assertMessageSpecOrder(xml);
         assertWellFormed(xml);
         assertXsdValidation(xml);
+        assertSummarySimpleExport();
+        assertSummaryWithSubgroupExport();
+        assertRepeatedSummaryForDistinctSubgroups();
+        assertSummaryValidationRules();
     }
 
     private static GlobeReturn minimalDraft() {
@@ -89,10 +99,147 @@ public class GlobeXmlExportServiceTest {
         return draft;
     }
 
+    private static void assertSummarySimpleExport() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        draft.setSummaries(List.of(summary("FR2024123456789SUM001", "FR", null, "DE", "GIR1501")));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertContains(xml, "<Summary>");
+        assertContains(xml, "<RecJurCode>FR</RecJurCode>");
+        assertContains(xml, "<JurisdictionName>FR</JurisdictionName>");
+        assertContains(xml, "<JurWithTaxingRights>");
+        assertContains(xml, "<DiffDomesticTut>GIR1501</DiffDomesticTut>");
+        String summaryXml = xml.substring(xml.indexOf("<Summary>"));
+        assertBefore(summaryXml, "RecJurCode", "Jurisdiction");
+        assertBefore(summaryXml, "Jurisdiction", "JurWithTaxingRights");
+        assertBefore(summaryXml, "JurWithTaxingRights", "DocSpec");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertSummaryWithSubgroupExport() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        JurisdictionSubgroup subgroup = subgroup("123456789", "FR", "GIR3001", "GIR1105");
+        draft.setSummaries(List.of(summary("FR2024123456789SUM002", "FR", subgroup, "FR", "GIR1502")));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertContains(xml, "<Subgroup>");
+        assertContains(xml, "issuedBy=\"FR\"");
+        assertContains(xml, "TypeOfTIN=\"GIR3001\"");
+        assertContains(xml, "<TypeofSubGroup>GIR1105</TypeofSubGroup>");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertRepeatedSummaryForDistinctSubgroups() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        draft.setSummaries(List.of(
+                summary("FR2024123456789SUM003", "FR", subgroup("111111111", "FR", "GIR3001", "GIR1102"),
+                        "FR", "GIR1503"),
+                summary("FR2024123456789SUM004", "FR", subgroup("222222222", "FR", "GIR3001", "GIR1105"),
+                        "FR", "GIR1504")
+        ));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertCount(xml, "<Summary>", 2);
+        assertCount(xml, "<Subgroup>", 2);
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertSummaryValidationRules() {
+        GlobeReturnValidationService validationService = new GlobeReturnValidationService();
+
+        Summary multipleSubgroups = summary("FR2024123456789SUM005", "FR", null, "FR", "GIR1501");
+        multipleSubgroups.setSubgroups(List.of(
+                subgroup("111111111", "FR", "GIR3001", "GIR1102"),
+                subgroup("222222222", "FR", "GIR3001", "GIR1105")
+        ));
+        assertHasValidationCode(
+                validationService.validateSummary(multipleSubgroups),
+                "summary.subgroup.single");
+
+        Summary etrWithoutTaxingRight = summary("FR2024123456789SUM006", "FR", null, null, null);
+        etrWithoutTaxingRight.setEtrRange("GIR1301");
+        assertHasValidationCode(
+                validationService.validateSummary(etrWithoutTaxingRight),
+                "summary.taxingRights.requiredForSummaryData");
+
+        Summary invalidRanges = summary("FR2024123456789SUM007", "FR", null, "FR", "GIR1401");
+        invalidRanges.setQdmttTopUpTaxRange("GIR1501");
+        invalidRanges.setGlobeTopUpTaxRange("GIR1401");
+        invalidRanges.setEtrRange("GIR1301");
+        invalidRanges.setSbieNotApplicable(Boolean.FALSE);
+        invalidRanges.setSbieNoTopUpTax(Boolean.FALSE);
+        assertHasValidationCode(validationService.validateSummary(invalidRanges), "enum.invalid");
+    }
+
+    private static Summary summary(
+            String docRefId,
+            String jurisdictionCode,
+            JurisdictionSubgroup subgroup,
+            String taxingRightJurisdiction,
+            String diffDomesticTut) {
+        Summary summary = new Summary();
+        summary.setDocSpec(docSpec(docRefId));
+        summary.setRecipientJurisdictionCodes(List.of("FR"));
+        summary.setJurisdictionCode(jurisdictionCode);
+        summary.setSubgroup(subgroup);
+        if (taxingRightJurisdiction != null || diffDomesticTut != null) {
+            SummaryTaxingRight taxingRight = new SummaryTaxingRight();
+            taxingRight.setJurisdictionName(taxingRightJurisdiction);
+            taxingRight.setDiffDomesticTut(diffDomesticTut);
+            summary.setTaxingRights(List.of(taxingRight));
+        }
+        return summary;
+    }
+
+    private static JurisdictionSubgroup subgroup(String tinValue, String issuedBy, String typeOfTin, String type) {
+        JurisdictionSubgroup subgroup = new JurisdictionSubgroup();
+        Tin tin = new Tin(tinValue);
+        tin.setIssuedBy(issuedBy);
+        tin.setTypeOfTin(typeOfTin);
+        subgroup.setTin(tin);
+        subgroup.setTypeOfSubGroups(List.of(type));
+        return subgroup;
+    }
+
+    private static DocSpec docSpec(String docRefId) {
+        DocSpec docSpec = new DocSpec();
+        docSpec.setDocTypeIndic("OECD1");
+        docSpec.setDocRefId(docRefId);
+        return docSpec;
+    }
+
     private static void assertContains(String xml, String expectedText) {
         if (!xml.contains(expectedText)) {
             throw new AssertionError("XML should contain " + expectedText);
         }
+    }
+
+    private static void assertCount(String xml, String expectedText, int expectedCount) {
+        int count = 0;
+        int index = xml.indexOf(expectedText);
+        while (index >= 0) {
+            count++;
+            index = xml.indexOf(expectedText, index + expectedText.length());
+        }
+        if (count != expectedCount) {
+            throw new AssertionError("Expected " + expectedCount + " occurrences of " + expectedText
+                    + " but found " + count);
+        }
+    }
+
+    private static void assertHasValidationCode(ValidationResult result, String expectedCode) {
+        for (ValidationMessage message : result.getMessages()) {
+            if (expectedCode.equals(message.getCode())) {
+                return;
+            }
+        }
+        throw new AssertionError("Validation should contain " + expectedCode);
     }
 
     private static void assertMessageSpecOrder(String xml) {
