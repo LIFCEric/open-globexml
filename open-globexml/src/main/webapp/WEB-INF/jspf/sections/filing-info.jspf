@@ -32,10 +32,12 @@
                                 <h3>Aide à la saisie — Informations déclarant et groupe</h3>
                                 <p>Cette section correspond aux parties 1.1 et 1.2 de la déclaration 2259-SD / GIR. Elle identifie l'entité déclarante, le groupe, les informations comptables et l'exercice déclaré.</p>
                                 <p>Les champs marqués <span class="required">*</span> sont nécessaires à la génération d'un XML valide. Pour un dépôt français, les valeurs FR, GIR3001 et EUR sont proposées par défaut mais restent modifiables lorsque le cas le justifie.</p>
+                                <p>Le champ SIREN / IDSP déclarant est une aide de saisie applicative : il alimente la balise XML TIN de FilingCE et ne crée aucune balise XML SIREN autonome.</p>
                             </div>
                             <div class="quick-defaults" aria-label="Valeurs proposées pour un dépôt français">
                                 <strong>Valeurs proposées pour un dépôt français</strong>
                                 <span class="quick-default-item">ResCountryCode <code>FR</code></span>
+                                <span class="quick-default-item">SIREN / IDSP <code>TIN</code></span>
                                 <span class="quick-default-item">TIN issuedBy <code>FR</code></span>
                                 <span class="quick-default-item">TypeOfTIN <code>GIR3001</code></span>
                                 <span class="quick-default-item">Currency <code>EUR</code></span>
@@ -53,9 +55,9 @@
                                 <input name="filingInfo.filingEntity.name" value="<%= html(filingEntity != null ? filingEntity.getName() : null) %>">
                             </div>
                             <div class="field">
-                                <label>TIN <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("TIN")) %>" data-tooltip="<%= html(filingInfoHelp.get("TIN")) %>">?</span></label>
-                                <input name="filingInfo.filingEntity.tin" value="<%= html(filingEntity != null ? filingEntity.getTin() : null) %>">
-                                <small class="field-help">Pour une entité française, saisir prioritairement le SIREN ou l'IDSP.</small>
+                                <label>SIREN / IDSP de l'entité déclarante <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("TIN")) %>" data-tooltip="<%= html(filingInfoHelp.get("TIN")) %>">?</span></label>
+                                <input name="filingInfo.filingEntity.sirenOrIdsp" value="<%= html(filingInfo != null ? filingInfo.getFilingEntitySirenOrIdsp() : null) %>">
+                                <small class="field-help">Pour une entité française, ce champ alimente la balise XML TIN. Il sert aussi à générer MessageRefId, DocRefId et CorrDocRefId.</small>
                             </div>
                             <div class="field">
                                 <label>TIN issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("TIN issuedBy")) %>" data-tooltip="<%= html(filingInfoHelp.get("TIN issuedBy")) %>">?</span></label>

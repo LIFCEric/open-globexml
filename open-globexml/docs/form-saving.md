@@ -16,7 +16,9 @@ Le brouillon n'est pas réinitialisé pendant cette opération : seul le bloc de
 
 `FormBindingService` lit les paramètres HTTP et met à jour le modèle Java. Il crée les sous-objets manquants, par exemple `MessageSpec`, `FilingInfo`, `FilingEntity`, `AccountingInfo`, `ReportingPeriod`, `GeneralSection` ou `DocSpec`.
 
-Le binding ne contient pas de logique fiscale et ne valide pas les données. La validation reste portée par `GlobeReturnValidationService`.
+Le binding applique aussi la normalisation applicative des identifiants francais via `FrenchIdentifierService`. Le champ affiche `SIREN / IDSP declarant` est mappe vers `FilingCE/TIN` et renseigne `issuedBy=FR` et `TypeOfTIN=GIR3001` sans creer de balise XML `SIREN`.
+
+Le binding ne valide pas les données et ne fait pas de controle fiscal. La validation reste portée par `GlobeReturnValidationService`.
 
 `FormValueParser` centralise les conversions défensives :
 
@@ -60,13 +62,13 @@ Des alias courts sont acceptés pour les champs principaux, par exemple `transmi
 
 Champs sauvegardés :
 
-- entité déclarante : nom, TIN, pays émetteur du TIN, type de TIN, pays de résidence, rôle ;
+- entité déclarante : nom, SIREN / IDSP declarant mappe vers TIN, pays émetteur du TIN, type de TIN, pays de résidence, rôle ;
 - groupe : nom du groupe MNE et informations complémentaires ;
 - période : date de début et date de fin ;
 - comptabilité : type d'états financiers consolidés, norme comptable, devise ;
 - `DocSpec` : `DocTypeIndic`, `DocRefId`, `CorrDocRefId`.
 
-Des alias courts sont acceptés, notamment `filingEntityName`, `filingEntityTin`, `mneGroupName`, `periodStartDate`, `periodEndDate`, `currencyCode`, `docTypeIndic`, `docRefId` et `corrDocRefId`.
+Des alias courts sont acceptés, notamment `filingEntityName`, `filingEntityTin`, `mneGroupName`, `periodStartDate`, `periodEndDate`, `currencyCode`, `docTypeIndic`, `docRefId` et `corrDocRefId`. Le nouveau nom de champ applicatif est `filingInfo.filingEntity.sirenOrIdsp`; l'ancien `filingInfo.filingEntity.tin` reste accepte pour compatibilite.
 
 ### GENERAL_SECTION
 

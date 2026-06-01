@@ -6,25 +6,30 @@ import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.service.docspec.DocSpecDefaultsService;
-
-import java.util.Locale;
+import fr.openglobexml.service.identifier.FrenchIdentifierService;
 
 /**
  * Prepare les valeurs de saisie assistee du bloc FilingInfo.
  */
 public class FilingInfoDefaultsService {
 
-    private static final String FRANCE_COUNTRY_CODE = "FR";
-    private static final String FRENCH_TIN_TYPE = "GIR3001";
     private static final String EURO_CURRENCY_CODE = "EUR";
     private final DocSpecDefaultsService docSpecDefaultsService;
+    private final FrenchIdentifierService frenchIdentifierService;
 
     public FilingInfoDefaultsService() {
-        this(new DocSpecDefaultsService());
+        this(new DocSpecDefaultsService(), new FrenchIdentifierService());
     }
 
     public FilingInfoDefaultsService(DocSpecDefaultsService docSpecDefaultsService) {
+        this(docSpecDefaultsService, new FrenchIdentifierService());
+    }
+
+    public FilingInfoDefaultsService(
+            DocSpecDefaultsService docSpecDefaultsService,
+            FrenchIdentifierService frenchIdentifierService) {
         this.docSpecDefaultsService = docSpecDefaultsService;
+        this.frenchIdentifierService = frenchIdentifierService;
     }
 
     public void applyFrenchFilingDefaults(FilingInfo filingInfo) {
@@ -37,13 +42,20 @@ public class FilingInfoDefaultsService {
         DocSpec docSpec = ensureDocSpec(filingInfo);
 
         if (!hasText(filingEntity.getResidenceCountryCode())) {
-            filingEntity.setResidenceCountryCode(FRANCE_COUNTRY_CODE);
+            filingEntity.setResidenceCountryCode(FrenchIdentifierService.FRANCE_COUNTRY_CODE);
+        }
+        if (hasText(filingEntity.getTin())
+                && frenchIdentifierService.looksLikeFrenchIdentifier(filingEntity.getTin())) {
+            filingEntity.setTin(frenchIdentifierService.normalizeSirenOrIdsp(filingEntity.getTin()));
+            if (filingEntity.getTinDetail() != null && filingEntity.getTinDetail().getUnknown() == null) {
+                filingEntity.getTinDetail().setUnknown(Boolean.FALSE);
+            }
         }
         if (!hasText(filingEntity.getTinIssuedBy())) {
-            filingEntity.setTinIssuedBy(FRANCE_COUNTRY_CODE);
+            filingEntity.setTinIssuedBy(FrenchIdentifierService.FRANCE_COUNTRY_CODE);
         }
         if (!hasText(filingEntity.getTinType())) {
-            filingEntity.setTinType(FRENCH_TIN_TYPE);
+            filingEntity.setTinType(FrenchIdentifierService.FRENCH_TIN_TYPE);
         }
         if (!hasText(accountingInfo.getCurrencyCode())) {
             accountingInfo.setCurrencyCode(EURO_CURRENCY_CODE);
@@ -56,8 +68,8 @@ public class FilingInfoDefaultsService {
         if (filingEntity == null) {
             return false;
         }
-        return FRANCE_COUNTRY_CODE.equalsIgnoreCase(clean(filingEntity.getResidenceCountryCode()))
-                || FRANCE_COUNTRY_CODE.equalsIgnoreCase(clean(filingEntity.getTinIssuedBy()));
+        return frenchIdentifierService.isFrance(filingEntity.getResidenceCountryCode())
+                || frenchIdentifierService.isFrance(filingEntity.getTinIssuedBy());
     }
 
     public String buildSuggestedFilingDocRefId(MessageSpec messageSpec, FilingInfo filingInfo) {
@@ -82,21 +94,7 @@ public class FilingInfoDefaultsService {
     }
 
     public String normalizeSiren(String value) {
-        String cleanValue = clean(value);
-        if (cleanValue == null) {
-            return null;
-        }
-
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < cleanValue.length(); i++) {
-            char character = cleanValue.charAt(i);
-            if (Character.isLetterOrDigit(character)) {
-                builder.append(character);
-            }
-        }
-
-        String normalizedValue = builder.toString().toUpperCase(Locale.ROOT);
-        return normalizedValue.isBlank() ? null : normalizedValue;
+        return frenchIdentifierService.normalizeSirenOrIdsp(value);
     }
 
     private FilingEntity ensureFilingEntity(FilingInfo filingInfo) {

@@ -19,6 +19,7 @@ lisibles par l'utilisateur, pas une validation exhaustive du XSD GloBE.
 - `fr.openglobexml.service.validation` : messages et controles applicatifs.
 - `fr.openglobexml.service.reference` : listes de codes pour les formulaires.
 - `fr.openglobexml.service.form` : modeles `Map<String, Object>` pour les JSP.
+- `fr.openglobexml.service.identifier` : normalisation applicative des identifiants francais SIREN / IDSP.
 
 ## Services
 
@@ -30,6 +31,7 @@ lisibles par l'utilisateur, pas une validation exhaustive du XSD GloBE.
 | `GlobeReturnValidationService` | `fr.openglobexml.service.validation` | Controle les champs principaux, dates, codes pays/monnaie et pourcentages. | Oui, pour afficher les messages utilisateur. |
 | `ReferenceDataService` | `fr.openglobexml.service.reference` | Fournit les options de saisie courantes codees en dur temporairement. | Oui, pour listes deroulantes et radios. |
 | `FormModelService` | `fr.openglobexml.service.form` | Assemble les donnees communes et specifiques a chaque futur ecran JSP. | Oui, directement ou via la facade applicative. |
+| `FrenchIdentifierService` | `fr.openglobexml.service.identifier` | Normalise les SIREN / IDSP, reconnait les formats francais et applique les attributs TIN `FR` / `GIR3001`. | Oui, pour le binding, les suggestions et les validations. |
 
 ## Cycle de vie d'un brouillon
 
@@ -71,6 +73,8 @@ adapter lorsque les vrais ecrans seront disponibles.
 - la longueur des codes monnaie lorsqu'ils sont renseignes ;
 - les pourcentages negatifs ;
 - `MessageType`, qui doit valoir `GIR` lorsqu'il est renseigne ;
+- les TIN francais : warning si un TIN d'entite francaise ne ressemble pas a un SIREN ou IDSP, si `issuedBy` n'est pas `FR`, ou si `TypeOfTIN` n'est pas `GIR3001` alors que l'identifiant ressemble a un SIREN ou IDSP ;
+- le cas `TIN=NOTIN`, qui doit rester associe a `TypeOfTIN=GIR3004`, `unknown=true` et sans `issuedBy` ;
 - un avertissement non bloquant lorsque les pays d'un depot France semblent
   differents de `FR`.
 

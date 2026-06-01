@@ -66,6 +66,14 @@ public class FilingEntity {
         ensureTin().setValue(tin);
     }
 
+    public String getSirenOrIdsp() {
+        return getTin();
+    }
+
+    public void setSirenOrIdsp(String sirenOrIdsp) {
+        setTin(sirenOrIdsp);
+    }
+
     public Tin getTinDetail() {
         return tin;
     }

@@ -107,7 +107,7 @@
                                                         <small class="field-help">Si plusieurs juridictions sont nécessaires, séparer les codes par des virgules.</small>
                                                     </div>
                                                     <div class="field">
-                                                        <label>TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN") %>" data-tooltip="<%= html("Numéro d'identification fiscale ou équivalent fonctionnel. Pour une entité française : SIREN ou IDSP en priorité.") %>">?</span></label>
+                                                        <label>TIN / SIREN / IDSP <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN") %>" data-tooltip="<%= html("Numéro d'identification fiscale ou équivalent fonctionnel. Pour une entité française : SIREN ou IDSP en priorité. Le XML reste une balise TIN.") %>">?</span></label>
                                                         <input name="<%= prefix %>.identification.tins[0].value" value="<%= html(tinValue(tin)) %>">
                                                         <small class="field-help">Pour une entité française : saisir le SIREN ou l'IDSP sans espace.</small>
                                                     </div>
@@ -219,7 +219,7 @@
                                                         <small class="field-help">Si plusieurs juridictions sont nécessaires, séparer les codes par des virgules.</small>
                                                     </div>
                                                     <div class="field">
-                                                        <label>TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN") %>" data-tooltip="<%= html("Numéro d'identification fiscale ou équivalent fonctionnel. Pour une entité française : SIREN ou IDSP en priorité.") %>">?</span></label>
+                                                        <label>TIN / SIREN / IDSP <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TIN") %>" data-tooltip="<%= html("Numéro d'identification fiscale ou équivalent fonctionnel. Pour une entité française : SIREN ou IDSP en priorité. Le XML reste une balise TIN.") %>">?</span></label>
                                                         <input name="<%= prefix %>.identification.tins[0].value" value="<%= html(tinValue(tin)) %>">
                                                         <small class="field-help">Pour une entité française : saisir le SIREN ou l'IDSP sans espace.</small>
                                                     </div>
@@ -293,8 +293,9 @@
                                                                         </select>
                                                                     </div>
                                                                     <div class="field">
-                                                                        <label>Owner TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Owner TIN") %>" data-tooltip="<%= html("TIN de l'entité qui détient une participation dans la CE.") %>">?</span></label>
+                                                                        <label>Owner TIN / SIREN / IDSP <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Owner TIN") %>" data-tooltip="<%= html("TIN de l'entité qui détient une participation dans la CE. Pour un détenteur français, saisir le SIREN ou l'IDSP ; le XML reste une balise TIN.") %>">?</span></label>
                                                                         <input name="<%= ownershipPrefix %>.ownerTinDetail.value" value="<%= html(tinValue(ownerTin)) %>">
+                                                                        <small class="field-help">Si le détenteur est français, issuedBy = FR et TypeOfTIN = GIR3001 sont attendus pour un SIREN ou IDSP.</small>
                                                                     </div>
                                                                     <div class="field">
                                                                         <label>Owner issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Owner issuedBy") %>" data-tooltip="<%= html("Juridiction ayant émis le TIN du détenteur.") %>">?</span></label>
@@ -375,8 +376,9 @@
                                                                                 </select>
                                                                             </div>
                                                                             <div class="field">
-                                                                                <label>Pre TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre TIN") %>" data-tooltip="<%= html("TIN du détenteur avant le changement.") %>">?</span></label>
+                                                                                <label>Pre TIN / SIREN / IDSP <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre TIN") %>" data-tooltip="<%= html("TIN du détenteur avant le changement. Pour un détenteur français, saisir le SIREN ou l'IDSP ; le XML reste une balise TIN.") %>">?</span></label>
                                                                                 <input name="<%= prePrefix %>.tin.value" value="<%= html(tinValue(preTin)) %>">
+                                                                                <small class="field-help">Si le détenteur antérieur est français, issuedBy = FR et TypeOfTIN = GIR3001 sont attendus.</small>
                                                                             </div>
                                                                             <div class="field">
                                                                                 <label>Pre issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Pre issuedBy") %>" data-tooltip="<%= html("Juridiction ayant émis le TIN du détenteur avant le changement.") %>">?</span></label>
@@ -445,8 +447,9 @@
                                                                 </select>
                                                             </div>
                                                             <div class="field">
-                                                                <label>QIIR exception TIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QIIR exception TIN") %>" data-tooltip="<%= html("TIN de l'entité concernée par l'exception QIIR.") %>">?</span></label>
+                                                                <label>QIIR exception TIN / SIREN / IDSP <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide QIIR exception TIN") %>" data-tooltip="<%= html("TIN de l'entité concernée par l'exception QIIR. Pour une entité française, saisir le SIREN ou l'IDSP ; le XML reste une balise TIN.") %>">?</span></label>
                                                                 <input name="<%= prefix %>.qiir.exception.tin.value" value="<%= html(tinValue(qiirExceptionTin)) %>">
+                                                                <small class="field-help">Pour une entité française : TIN issuedBy = FR et TypeOfTIN = GIR3001.</small>
                                                             </div>
                                                             <div class="field">
                                                                 <label>QIIR exception issuedBy</label>

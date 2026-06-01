@@ -281,7 +281,7 @@ public class FormModelService {
         help.put("MessageType", "La seule valeur attendue pour une declaration GIR est GIR.");
         help.put("MessageTypeIndic",
                 "GIR101 pour de nouvelles donnees, GIR102 pour correction/suppression, GIR103 pour absence de donnees.");
-        help.put("MessageRefId", "Identifiant unique du message. Pour la France : FRYYYYFRSIRENX.");
+        help.put("MessageRefId", "Identifiant unique du message. Pour la France : FRYYYYFRSIRENX, avec un SIREN ou IDSP declarant.");
         help.put("ReportingPeriod", "Dernier jour de l'exercice declare.");
         help.put("Timestamp", "Date et heure de constitution du message.");
         help.put("Contact", "Contact utile pour l'administration ou le suivi du depot.");
@@ -293,7 +293,7 @@ public class FormModelService {
         Map<String, String> help = new LinkedHashMap<>();
         help.put("NameMNE", "Nom du groupe d\u2019entreprises multinationales ou du groupe national d\u2019envergure.");
         help.put("FilingCE Name", "D\u00E9nomination de l\u2019entit\u00E9 d\u00E9clarante.");
-        help.put("TIN", "Pour une entit\u00E9 fran\u00E7aise disposant d\u2019un SIREN, indiquer le SIREN.");
+        help.put("TIN", "Champ applicatif SIREN / IDSP declarant : il alimente la balise XML TIN, sans creer de balise SIREN autonome.");
         help.put("TIN issuedBy", "Pour une entit\u00E9 fran\u00E7aise, valeur attendue : FR.");
         help.put("TypeOfTIN", "Pour un SIREN ou IDSP fran\u00E7ais, valeur attendue : GIR3001.");
         help.put("ResCountryCode", "Pour une entit\u00E9 d\u00E9clarante fran\u00E7aise, valeur attendue : FR.");
@@ -304,7 +304,7 @@ public class FormModelService {
         help.put("FAS",
                 "Indiquer le r\u00E9f\u00E9rentiel comptable utilis\u00E9 pour les \u00E9tats financiers consolid\u00E9s de l\u2019UPE, par exemple IFRS, US GAAP, French GAAP, Local GAAP ou un autre r\u00E9f\u00E9rentiel autoris\u00E9.");
         help.put("Accounting Currency", "Devise de pr\u00E9sentation des montants.");
-        help.put("DocRefId", "Identifiant unique du bloc documentaire. Pour la France : FRYYYYFRSIRENFILyyyyMMddHHmmss.");
+        help.put("DocRefId", "Identifiant unique du bloc documentaire. Pour la France : FRYYYYSIRENFILyyyyMMddHHmmss.");
         return help;
     }
 

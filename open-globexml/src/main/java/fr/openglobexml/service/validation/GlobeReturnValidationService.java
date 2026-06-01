@@ -42,6 +42,7 @@ import fr.openglobexml.model.UtprJurisdiction;
 import fr.openglobexml.model.UtprSafeHarbour;
 import fr.openglobexml.model.UtprAttributionLine;
 import fr.openglobexml.service.docspec.DocSpecValidationService;
+import fr.openglobexml.service.identifier.FrenchIdentifierService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -56,18 +57,23 @@ public class GlobeReturnValidationService {
 
     private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
     private static final int FINANCIAL_ACCOUNTING_STANDARD_MAX_LENGTH = 200;
-    private static final String FRENCH_TIN_TYPE = "GIR3001";
-    private static final String NO_TIN_TYPE = "GIR3004";
-    private static final String NOTIN_VALUE = "NOTIN";
 
     private final DocSpecValidationService docSpecValidationService;
+    private final FrenchIdentifierService frenchIdentifierService;
 
     public GlobeReturnValidationService() {
-        this(new DocSpecValidationService());
+        this(new DocSpecValidationService(), new FrenchIdentifierService());
     }
 
     public GlobeReturnValidationService(DocSpecValidationService docSpecValidationService) {
+        this(docSpecValidationService, new FrenchIdentifierService());
+    }
+
+    public GlobeReturnValidationService(
+            DocSpecValidationService docSpecValidationService,
+            FrenchIdentifierService frenchIdentifierService) {
         this.docSpecValidationService = docSpecValidationService;
+        this.frenchIdentifierService = frenchIdentifierService;
     }
 
     public ValidationResult validateDraft(GlobeReturn draft) {
@@ -646,7 +652,7 @@ public class GlobeReturnValidationService {
                     "Une allocation ParentEntity vide sera ignoree lors d'un futur export XML.");
             return;
         }
-        validateTin(result, path + ".tin", allocation.getTin());
+        validateTin(result, path + ".tin", allocation.getTin(), isFrance(allocation.getResidenceCountryCode()));
         checkCountryCode(result, path + ".residenceCountryCode", allocation.getResidenceCountryCode());
         checkUnitPercentage(result, path + ".inclusionRatio", allocation.getInclusionRatio());
     }
@@ -754,6 +760,24 @@ public class GlobeReturnValidationService {
         checkCountryCode(result, path + ".residenceCountryCode", entity.getResidenceCountryCode());
         checkCountryCode(result, path + ".tinIssuedBy", entity.getTinIssuedBy());
 
+        validateFilingEntityTin(result, path, entity, isFrance(entity.getResidenceCountryCode()));
+    }
+
+    private void validateFilingEntityTin(
+            ValidationResult result,
+            String path,
+            FilingEntity entity,
+            boolean frenchEntityContext) {
+        if (entity == null) {
+            return;
+        }
+
+        if (isNoTinContext(entity.getTin(), entity.getTinType(), entity.getTinDetail())) {
+            validateNoTin(result, path + ".tin", path + ".tinIssuedBy", path + ".tinType",
+                    entity.getTin(), entity.getTinIssuedBy(), entity.getTinType(), entity.getTinDetail());
+            return;
+        }
+
         if (!hasText(entity.getTinIssuedBy())) {
             result.addWarning(path + ".tinIssuedBy", "filingEntity.tinIssuedBy.recommended",
                     "Le pays emetteur du TIN est recommande pour faciliter le controle.");
@@ -763,30 +787,26 @@ public class GlobeReturnValidationService {
                     "Le TypeOfTIN est recommande pour qualifier l'identifiant fiscal.");
         }
 
-        if (isFrance(entity.getResidenceCountryCode())) {
-            if (hasText(entity.getTinIssuedBy()) && !isFrance(entity.getTinIssuedBy())) {
-                result.addWarning(path + ".tinIssuedBy", "filingEntity.france.tinIssuedBy",
-                        "Pour une entite declarante francaise, TIN issuedBy vaut generalement FR.");
-            }
-            if (hasText(entity.getTinType()) && !FRENCH_TIN_TYPE.equalsIgnoreCase(entity.getTinType().trim())) {
-                result.addWarning(path + ".tinType", "filingEntity.france.tinType",
-                        "Pour un SIREN ou IDSP francais, TypeOfTIN vaut generalement GIR3001.");
-            }
-            if (hasText(entity.getTin()) && !looksLikeFrenchSirenOrIdsp(entity.getTin())) {
-                result.addWarning(path + ".tin", "filingEntity.france.tinFormat",
-                        "Le TIN d'une entite francaise devrait ressembler a un SIREN ou a un IDSP.");
-            }
+        boolean issuedByFrance = isFrance(entity.getTinIssuedBy());
+        boolean frenchIdentifier = frenchIdentifierService.looksLikeFrenchIdentifier(entity.getTin());
+        boolean shouldCheckFrenchTin = frenchEntityContext || issuedByFrance || frenchIdentifier;
+        if (!shouldCheckFrenchTin) {
+            return;
         }
 
-        if (hasText(entity.getTinType()) && NO_TIN_TYPE.equalsIgnoreCase(entity.getTinType().trim())) {
-            if (hasText(entity.getTin()) && !NOTIN_VALUE.equalsIgnoreCase(removeWhitespace(entity.getTin()))) {
-                result.addWarning(path + ".tin", "filingEntity.notin.value",
-                        "Lorsque TypeOfTIN vaut GIR3004, le TIN attendu est NOTIN.");
-            }
-            if (hasText(entity.getTinIssuedBy())) {
-                result.addWarning(path + ".tinIssuedBy", "filingEntity.notin.issuedBy",
-                        "Lorsque TypeOfTIN vaut GIR3004, TIN issuedBy ne devrait pas etre renseigne.");
-            }
+        if ((frenchEntityContext || issuedByFrance)
+                && hasText(entity.getTin())
+                && !frenchIdentifier) {
+            result.addWarning(path + ".tin", "filingEntity.france.tinFormat",
+                    "Le TIN d'une entite francaise devrait ressembler a un SIREN ou a un IDSP.");
+        }
+        if (frenchIdentifier && !isFrance(entity.getTinIssuedBy())) {
+            result.addWarning(path + ".tinIssuedBy", "filingEntity.france.tinIssuedBy",
+                    "Pour un SIREN ou IDSP francais, TIN issuedBy doit valoir FR.");
+        }
+        if (frenchIdentifier && !frenchIdentifierService.isFrenchTinType(entity.getTinType())) {
+            result.addWarning(path + ".tinType", "filingEntity.france.tinType",
+                    "Pour un SIREN ou IDSP francais, TypeOfTIN doit valoir GIR3001.");
         }
     }
 
@@ -928,12 +948,13 @@ public class GlobeReturnValidationService {
         requireCountryCodeList(result, path + ".residenceCountryCodes", identification.getResidenceCountryCodes(),
                 "entityIdentification.residenceCountryCodes.required",
                 "Au moins un pays de residence est obligatoire.");
+        boolean frenchEntityContext = containsFrance(identification.getResidenceCountryCodes());
         if (!hasValues(identification.getTins())) {
             result.addError(path + ".tins", "entityIdentification.tins.required",
                     "Au moins un TIN est obligatoire.");
         } else {
             for (int i = 0; i < identification.getTins().size(); i++) {
-                validateTin(result, path + ".tins[" + i + "]", identification.getTins().get(i));
+                validateTin(result, path + ".tins[" + i + "]", identification.getTins().get(i), frenchEntityContext);
             }
         }
         if (!hasTextValue(identification.getRules())) {
@@ -947,12 +968,88 @@ public class GlobeReturnValidationService {
     }
 
     private void validateTin(ValidationResult result, String path, Tin tin) {
+        validateTin(result, path, tin, false);
+    }
+
+    private void validateTin(ValidationResult result, String path, Tin tin, boolean frenchEntityContext) {
         if (tin == null) {
             result.addError(path, "tin.required", "Le TIN ne doit pas etre vide.");
             return;
         }
         requireText(result, path + ".value", tin.getValue(), "tin.value.required", "La valeur du TIN est obligatoire.");
         checkCountryCode(result, path + ".issuedBy", tin.getIssuedBy());
+        validateNoTin(result, path + ".value", path + ".issuedBy", path + ".typeOfTin",
+                tin.getValue(), tin.getIssuedBy(), tin.getTypeOfTin(), tin);
+        if (isNoTinContext(tin.getValue(), tin.getTypeOfTin(), tin)) {
+            return;
+        }
+        validateFrenchTin(result, path, tin, frenchEntityContext);
+    }
+
+    private void validateNoTin(
+            ValidationResult result,
+            String valuePath,
+            String issuedByPath,
+            String typePath,
+            String value,
+            String issuedBy,
+            String typeOfTin,
+            Tin tin) {
+        boolean noTinValue = frenchIdentifierService.isNoTinValue(value);
+        boolean noTinType = frenchIdentifierService.isNoTinType(typeOfTin);
+        boolean unknown = tin != null && Boolean.TRUE.equals(tin.getUnknown());
+        if (!noTinValue && !noTinType && !unknown) {
+            return;
+        }
+
+        if (!noTinValue) {
+            result.addWarning(valuePath, "tin.notin.value",
+                    "Lorsque le TIN est indisponible, la valeur attendue est NOTIN.");
+        }
+        if (!noTinType) {
+            result.addWarning(typePath, "tin.notin.type",
+                    "Lorsque TIN vaut NOTIN, TypeOfTIN doit valoir GIR3004.");
+        }
+        if (!unknown) {
+            result.addWarning(valuePath, "tin.notin.unknown",
+                    "Lorsque TIN vaut NOTIN, l'attribut unknown doit valoir true.");
+        }
+        if (hasText(issuedBy)) {
+            result.addWarning(issuedByPath, "tin.notin.issuedBy",
+                    "Lorsque TIN vaut NOTIN, TIN issuedBy ne doit pas etre renseigne.");
+        }
+    }
+
+    private boolean isNoTinContext(String value, String typeOfTin, Tin tin) {
+        return frenchIdentifierService.isNoTinValue(value)
+                || frenchIdentifierService.isNoTinType(typeOfTin)
+                || tin != null && Boolean.TRUE.equals(tin.getUnknown());
+    }
+
+    private void validateFrenchTin(ValidationResult result, String path, Tin tin, boolean frenchEntityContext) {
+        if (tin == null || !hasText(tin.getValue()) || frenchIdentifierService.isNoTinValue(tin.getValue())) {
+            return;
+        }
+
+        boolean issuedByFrance = isFrance(tin.getIssuedBy());
+        boolean frenchIdentifier = frenchIdentifierService.looksLikeFrenchIdentifier(tin.getValue());
+        boolean shouldCheckFrenchTin = frenchEntityContext || issuedByFrance || frenchIdentifier;
+        if (!shouldCheckFrenchTin) {
+            return;
+        }
+
+        if ((frenchEntityContext || issuedByFrance) && !frenchIdentifier) {
+            result.addWarning(path + ".value", "tin.france.format",
+                    "Pour une entite francaise, le TIN devrait ressembler a un SIREN ou a un IDSP.");
+        }
+        if (frenchIdentifier && !isFrance(tin.getIssuedBy())) {
+            result.addWarning(path + ".issuedBy", "tin.france.issuedBy",
+                    "Pour un SIREN ou IDSP francais, TIN issuedBy doit valoir FR.");
+        }
+        if (frenchIdentifier && !frenchIdentifierService.isFrenchTinType(tin.getTypeOfTin())) {
+            result.addWarning(path + ".typeOfTin", "tin.france.typeOfTin",
+                    "Pour un SIREN ou IDSP francais, TypeOfTIN doit valoir GIR3001.");
+        }
     }
 
     private void validateOwnership(ValidationResult result, String path, Ownership ownership) {
@@ -1396,32 +1493,15 @@ public class GlobeReturnValidationService {
                 .anyMatch(value -> hasText(value) && expectedValue.equalsIgnoreCase(value.trim()));
     }
 
-    private boolean isFrance(String value) {
-        return hasText(value) && "FR".equalsIgnoreCase(value.trim());
-    }
-
-    private boolean looksLikeFrenchSirenOrIdsp(String value) {
-        String normalizedValue = normalizeAlphanumeric(value);
-        if (!hasText(normalizedValue)) {
+    private boolean containsFrance(List<String> countryCodes) {
+        if (countryCodes == null) {
             return false;
         }
-        return normalizedValue.matches("[0-9]{9}") || normalizedValue.matches("IDSP[A-Z0-9]+");
+        return countryCodes.stream().anyMatch(this::isFrance);
     }
 
-    private String normalizeAlphanumeric(String value) {
-        if (value == null) {
-            return null;
-        }
-        StringBuilder builder = new StringBuilder();
-        String trimmedValue = value.trim();
-        for (int i = 0; i < trimmedValue.length(); i++) {
-            char character = trimmedValue.charAt(i);
-            if (Character.isLetterOrDigit(character)) {
-                builder.append(character);
-            }
-        }
-        String normalizedValue = builder.toString().toUpperCase(Locale.ROOT);
-        return normalizedValue.isBlank() ? null : normalizedValue;
+    private boolean isFrance(String value) {
+        return frenchIdentifierService.isFrance(value);
     }
 
     private String removeWhitespace(String value) {

@@ -47,10 +47,10 @@ Pour ce cas, la validation reste souple mais ajoute des avertissements si :
 La suggestion est construite par `MessageSpecDefaultsService.buildSuggestedFrenchMessageRefId(...)` au format :
 
 ```text
-FR + YYYY + FR + SIREN + suffixe
+FR + YYYY + FR + SIREN_OU_IDSP + suffixe
 ```
 
-`YYYY` vient de `messageSpec.reportingPeriod`. Le SIREN vient de `filingInfo.filingEntity.tin`. Le suffixe actuel est genere au format `DyyyyMMddHHmmss`, par exemple `D20260529143015`.
+`YYYY` vient de `messageSpec.reportingPeriod`. Le SIREN / IDSP vient du champ applicatif declarant, stocke dans `filingInfo.filingEntity.tin`. Le suffixe actuel est genere au format `DyyyyMMddHHmmss`, par exemple `D20260529143015`.
 
 Si la periode de reporting ou le TIN de l'entite declarante manque, aucune suggestion n'est proposee. L'action ne modifie le brouillon que lorsque l'utilisateur clique explicitement sur le bouton `Utiliser la reference suggeree`.
 
@@ -106,7 +106,7 @@ Elle recalcule la suggestion, renseigne `messageSpec.messageRefId` si possible, 
 - La validation reste pedagogique et ne remplace pas un controle DGFiP complet.
 - La suggestion `MessageRefId` utilise un suffixe horodate `DyyyyMMddHHmmss`.
 - Le formulaire ne genere pas encore de XML.
-- Le SIREN est derive du TIN disponible sans verification administrative complete.
+- Le SIREN / IDSP est derive du champ declarant mappe vers TIN, sans verification administrative DGFiP.
 - Les autres blocs du workflow ne sont pas enrichis dans cette etape.
 
 ## Prochaines etapes

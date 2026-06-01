@@ -25,16 +25,18 @@ FR2024FR123456789D20260529143015
 | FR | Constante pays emetteur | FR |
 | YYYY | Annee de ReportingPeriod | 2024 |
 | FR | Constante pays destinataire | FR |
-| SIREN | TIN de l'entite declarante | 123456789 |
+| SIREN / IDSP | Champ applicatif declarant, mappe vers `FilingCE/TIN` | 123456789 |
 | X | Suffixe unique genere | D20260529143015 |
 
 ## Origine des donnees
 
 - Annee : `MessageSpec.reportingPeriod`
-- SIREN : `FilingInfo.filingEntity.tin`
+- SIREN / IDSP declarant : champ applicatif `FilingInfo.filingEntity.sirenOrIdsp`, stocke dans `FilingInfo.filingEntity.tin`
 - Suffixe : genere automatiquement avec le format `DyyyyMMddHHmmss`
 
-Le SIREN est nettoye avant suggestion : trim, suppression des espaces, conservation des seuls caracteres alphanumeriques et conversion en majuscules.
+Le SIREN / IDSP est nettoye avant suggestion par `FrenchIdentifierService` : suppression des espaces, espaces insecables, tirets de presentation et separateurs usuels, conservation des caracteres alphanumeriques utiles et conversion en majuscules.
+
+Ce champ n'est pas une balise XML autonome. Dans l'export GIR, il reste represente par `FilingCE/TIN`, avec `issuedBy="FR"` et `TypeOfTIN="GIR3001"` lorsqu'il s'agit d'un SIREN ou IDSP francais.
 
 ## Bouton de suggestion
 
@@ -46,7 +48,7 @@ action=apply-message-ref-suggestion
 step=message-spec
 ```
 
-Cette action peut ecraser la valeur existante uniquement parce que l'utilisateur a clique explicitement sur le bouton. Si `ReportingPeriod` ou le SIREN manque, la valeur existante est conservee et un message flash explique les donnees a renseigner.
+Cette action peut ecraser la valeur existante uniquement parce que l'utilisateur a clique explicitement sur le bouton. Si `ReportingPeriod` ou le SIREN / IDSP manque, la valeur existante est conservee et un message flash explique les donnees a renseigner.
 
 ## Validations applicatives
 
@@ -67,4 +69,4 @@ Le binding aide l'utilisateur en supprimant les espaces simples et espaces insec
 - L'unicite finale n'est pas encore verifiee contre un historique de depots.
 - Le suffixe est horodate mais reste une convention applicative de brouillon.
 - Aucun XML n'est genere a cette etape.
-- Le TIN est utilise comme source du SIREN sans controle administratif complet.
+- Le SIREN / IDSP est controle uniquement au format. Aucun controle administratif d'existence DGFiP n'est effectue.

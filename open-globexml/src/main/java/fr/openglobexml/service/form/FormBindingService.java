@@ -47,6 +47,7 @@ import fr.openglobexml.model.Upe;
 import fr.openglobexml.model.UtprAttributionLine;
 import fr.openglobexml.model.UtprJurisdiction;
 import fr.openglobexml.model.UtprSafeHarbour;
+import fr.openglobexml.service.identifier.FrenchIdentifierService;
 import fr.openglobexml.service.workflow.GlobeWorkflowStep;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -68,6 +69,16 @@ import java.util.function.Function;
  * Lit les parametres HTTP et met a jour le brouillon conserve en session.
  */
 public class FormBindingService {
+
+    private final FrenchIdentifierService frenchIdentifierService;
+
+    public FormBindingService() {
+        this(new FrenchIdentifierService());
+    }
+
+    public FormBindingService(FrenchIdentifierService frenchIdentifierService) {
+        this.frenchIdentifierService = frenchIdentifierService;
+    }
 
     public BindingResult bindStep(HttpServletRequest request, GlobeReturn draft, GlobeWorkflowStep step) {
         if (draft == null) {
@@ -141,13 +152,21 @@ public class FormBindingService {
 
         bindString(request, result, filingEntity::setName, FormValueParser::clean,
                 "filingInfo.filingEntity.name", "filingEntityName");
-        bindString(request, result, filingEntity::setTin, FormValueParser::cleanIdentifier,
-                "filingInfo.filingEntity.tin", "filingEntityTin");
+        bindString(request, result, filingInfo::setFilingEntitySirenOrIdsp,
+                frenchIdentifierService::normalizeSirenOrIdsp,
+                "filingInfo.filingEntity.sirenOrIdsp",
+                "filingInfo.filingEntity.tin",
+                "filingEntityTin");
         bindStringWithFreeValue(request, result, filingEntity::setTinIssuedBy, FormValueParser::cleanCode,
                 "filingInfo.filingEntity.tinIssuedBy", "filingInfo.filingEntity.tinIssuedByFree",
                 "filingEntityTinIssuedBy");
         bindString(request, result, filingEntity::setTinType, FormValueParser::cleanCode,
                 "filingInfo.filingEntity.tinType", "filingEntityTinType");
+        if (hasParameter(request, "filingInfo.filingEntity.sirenOrIdsp",
+                "filingInfo.filingEntity.tin", "filingEntityTin")
+                && FormValueParser.hasText(filingEntity.getTin())) {
+            frenchIdentifierService.applyFrenchTinDefaults(filingEntity.getTinDetail());
+        }
         bindStringWithFreeValue(request, result, filingEntity::setResidenceCountryCode, FormValueParser::cleanCode,
                 "filingInfo.filingEntity.residenceCountryCode",
                 "filingInfo.filingEntity.residenceCountryCodeFree",
@@ -803,9 +822,13 @@ public class FormBindingService {
         for (Integer index : getIndexedPositions(request, prefix)) {
             String itemPrefix = prefix + "[" + index + "]";
             ParentEntityAllocation allocation = new ParentEntityAllocation();
-            allocation.setTin(bindTin(request, itemPrefix + ".tin"));
-            allocation.setResidenceCountryCode(FormValueParser.cleanCode(
-                    getParameter(request, itemPrefix + ".residenceCountryCode")));
+            String residenceCountryCode = FormValueParser.cleanCode(
+                    getParameter(request, itemPrefix + ".residenceCountryCode"));
+            allocation.setResidenceCountryCode(residenceCountryCode);
+            allocation.setTin(bindTin(
+                    request,
+                    itemPrefix + ".tin",
+                    frenchIdentifierService.isFrance(residenceCountryCode)));
             allocation.setOtherOwnershipAllocation(FormValueParser.parseBigDecimal(
                     getParameter(request, itemPrefix + ".otherOwnershipAllocation")));
             allocation.setInclusionRatio(parseReadablePercentage(
@@ -1191,26 +1214,38 @@ public class FormBindingService {
         EntityIdentification identification = new EntityIdentification();
         identification.setName(FormValueParser.clean(getParameter(request, prefix + ".name")));
         identification.setResidenceCountryCodes(bindUpperCodeList(request, prefix + ".residenceCountryCodes"));
-        identification.setTins(bindTinList(request, prefix + ".tins"));
+        identification.setTins(bindTinList(
+                request,
+                prefix + ".tins",
+                containsFrance(identification.getResidenceCountryCodes())));
         identification.setRules(bindUpperCodeList(request, prefix + ".rules"));
         identification.setGlobeStatuses(bindUpperCodeList(request, prefix + ".globeStatuses"));
         return identification;
     }
 
     private List<Tin> bindTinList(HttpServletRequest request, String prefix) {
+        return bindTinList(request, prefix, false);
+    }
+
+    private List<Tin> bindTinList(HttpServletRequest request, String prefix, boolean preferFrenchDefaults) {
         List<Tin> tins = new ArrayList<>();
         for (Integer index : getIndexedPositions(request, prefix)) {
-            tins.add(bindTin(request, prefix + "[" + index + "]"));
+            tins.add(bindTin(request, prefix + "[" + index + "]", preferFrenchDefaults));
         }
         return tins;
     }
 
     private Tin bindTin(HttpServletRequest request, String prefix) {
+        return bindTin(request, prefix, false);
+    }
+
+    private Tin bindTin(HttpServletRequest request, String prefix, boolean preferFrenchDefaults) {
         Tin tin = new Tin();
         tin.setValue(FormValueParser.cleanIdentifier(getParameter(request, prefix + ".value", prefix)));
         tin.setIssuedBy(FormValueParser.cleanCode(getParameter(request, prefix + ".issuedBy")));
         tin.setTypeOfTin(FormValueParser.cleanCode(getParameter(request, prefix + ".typeOfTin")));
         tin.setUnknown(FormValueParser.parseBoolean(getParameter(request, prefix + ".unknown")));
+        applyFrenchTinDefaultsIfApplicable(tin, preferFrenchDefaults);
         return tin;
     }
 
@@ -1667,6 +1702,34 @@ public class FormBindingService {
             }
         }
         return result;
+    }
+
+    private void applyFrenchTinDefaultsIfApplicable(Tin tin, boolean preferFrenchDefaults) {
+        if (tin == null || !FormValueParser.hasText(tin.getValue())) {
+            return;
+        }
+        if (frenchIdentifierService.isNoTinValue(tin.getValue())) {
+            frenchIdentifierService.applyNoTinDefaults(tin);
+            return;
+        }
+        if (preferFrenchDefaults
+                || frenchIdentifierService.isFrance(tin.getIssuedBy())
+                || frenchIdentifierService.isFrenchTinType(tin.getTypeOfTin())
+                || frenchIdentifierService.looksLikeIdsp(tin.getValue())) {
+            frenchIdentifierService.applyFrenchTinDefaults(tin);
+        }
+    }
+
+    private boolean containsFrance(List<String> countryCodes) {
+        if (countryCodes == null) {
+            return false;
+        }
+        for (String countryCode : countryCodes) {
+            if (frenchIdentifierService.isFrance(countryCode)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasParameter(HttpServletRequest request, String... parameterNames) {

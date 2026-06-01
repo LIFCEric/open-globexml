@@ -15,7 +15,7 @@ Le formulaire aide a renseigner les informations attendues pour preparer une dec
 Le formulaire `/app?step=filing-info` edite :
 
 - `FilingCE.Name`
-- `FilingCE.TIN`
+- champ applicatif `SIREN / IDSP declarant`, mappe vers `FilingCE.TIN`
 - `TIN issuedBy`
 - `TypeOfTIN`
 - `ResCountryCode`
@@ -43,15 +43,21 @@ Quand l'utilisateur arrive sur l'etape `FILING_INFO`, l'application cree les sou
 
 Le bouton `Appliquer les valeurs France` declenche explicitement la meme logique sans ecraser les valeurs deja renseignees.
 
-## Logique TIN / SIREN
+## Logique SIREN / IDSP et TIN XML
 
-Pour une entite francaise disposant d'un SIREN :
+Le formulaire affiche un champ metier `SIREN / IDSP declarant` pour faciliter la saisie francaise. Ce champ n'est pas une balise XML autonome : il reste techniquement synchronise avec `FilingCE/TIN`.
 
-- `TIN` doit contenir le SIREN ;
+Pour une entite francaise disposant d'un SIREN ou d'un IDSP :
+
+- `FilingCE/TIN` doit contenir le SIREN ou l'IDSP normalise ;
 - `TIN issuedBy` doit valoir `FR` ;
 - `TypeOfTIN` doit valoir `GIR3001`.
 
-Au binding, les valeurs techniques sont normalisees : suppression des espaces sur les identifiants, conversion en majuscules pour les codes, et conservation des champs libres tels que noms, norme comptable et `AdditionalInfo`.
+Au binding, `FrenchIdentifierService` normalise l'identifiant : suppression des espaces, espaces insecables, tirets de presentation et separateurs usuels, conservation des caracteres alphanumeriques utiles et conversion en majuscules. Quand le champ `SIREN / IDSP declarant` est renseigne, l'application alimente automatiquement :
+
+- `FilingCE.TIN.value` ;
+- `FilingCE.TIN.issuedBy = FR` ;
+- `FilingCE.TIN.TypeOfTIN = GIR3001`.
 
 ## Informations comptables
 
@@ -64,10 +70,10 @@ Au binding, les valeurs techniques sont normalisees : suppression des espaces su
 La suggestion `DocRefId` est construite au format France :
 
 ```text
-FR + YYYY + SIREN + suffixe
+FR + YYYY + SIREN_OU_IDSP + suffixe
 ```
 
-`YYYY` vient de `MessageSpec.reportingPeriod` si disponible, sinon de `FilingInfo.period.endDate`. Le SIREN vient de `FilingInfo.filingEntity.tin`, nettoye en alphanumerique majuscule. Le suffixe est genere au format `FILyyyyMMddHHmmss`.
+`YYYY` vient de `MessageSpec.reportingPeriod` si disponible, sinon de `FilingInfo.period.endDate`. Le SIREN / IDSP vient du champ applicatif declarant, stocke dans `FilingInfo.filingEntity.tin`, puis normalise. Le suffixe est genere au format `FILyyyyMMddHHmmss`.
 
 Exemple :
 
@@ -103,14 +109,14 @@ action=apply-filing-doc-ref-suggestion
 step=filing-info
 ```
 
-Si la suggestion `DocRefId` est impossible, la valeur existante est conservee et un message flash demande de renseigner la periode et le SIREN.
+Si la suggestion `DocRefId` est impossible, la valeur existante est conservee et un message flash demande de renseigner la periode et le SIREN / IDSP.
 
 ## Validations applicatives
 
 | Section | Champ | Obligatoire | Aide utilisateur | Validation |
 |---|---|---:|---|---|
 | Entite declarante | Nom de l'entite declarante | Oui | Denomination de l'entite declarante. | Erreur si vide. |
-| Entite declarante | TIN / SIREN | Oui | Pour une entite francaise disposant d'un SIREN, indiquer le SIREN. | Erreur si vide ; warning France si la forme ne ressemble pas a un SIREN ou IDSP. |
+| Entite declarante | SIREN / IDSP declarant | Oui | Champ applicatif mappe vers `FilingCE/TIN`; ne cree aucune balise XML `SIREN`. | Erreur si vide ; warning France si la forme ne ressemble pas a un SIREN ou IDSP. |
 | Entite declarante | TIN issuedBy | Recommande | Pour une entite francaise, valeur attendue : FR. | Warning si absent ; warning si entite FR et valeur differente de FR. |
 | Entite declarante | TypeOfTIN | Recommande | Pour un SIREN ou IDSP francais, valeur attendue : GIR3001. | Warning si absent ; warning si entite FR et valeur differente de GIR3001. |
 | Entite declarante | Pays de residence | Oui | Pour une entite declarante francaise, valeur attendue : FR. | Erreur si vide ; 2 caracteres si renseigne. |
@@ -133,6 +139,7 @@ Si la suggestion `DocRefId` est impossible, la valeur existante est conservee et
 - La synchronisation entre `FilingInfo.period.endDate` et `MessageSpec.reportingPeriod` est seulement rappelee dans l'interface.
 - Aucun XML n'est genere a cette etape.
 - Aucun stockage base de donnees n'est ajoute ; le brouillon reste en session.
+- Aucun controle administratif d'existence DGFiP n'est effectue sur le SIREN ou l'IDSP.
 
 ## Prochaine etape recommandee
 

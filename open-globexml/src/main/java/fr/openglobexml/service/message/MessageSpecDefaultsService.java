@@ -1,34 +1,42 @@
 package fr.openglobexml.service.message;
 
-import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.MessageSpec;
+import fr.openglobexml.service.identifier.FrenchIdentifierService;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 /**
  * Prepare les valeurs de saisie assistee du bloc MessageSpec.
  */
 public class MessageSpecDefaultsService {
 
-    private static final String FRANCE_COUNTRY_CODE = "FR";
     private static final String GIR_MESSAGE_TYPE = "GIR";
     private static final String NEW_DATA_MESSAGE_TYPE_INDIC = "GIR101";
     private static final int MESSAGE_REF_ID_MAX_LENGTH = 200;
     private static final DateTimeFormatter MESSAGE_REF_SUFFIX_FORMATTER =
             DateTimeFormatter.ofPattern("'D'yyyyMMddHHmmss");
 
+    private final FrenchIdentifierService frenchIdentifierService;
+
+    public MessageSpecDefaultsService() {
+        this(new FrenchIdentifierService());
+    }
+
+    public MessageSpecDefaultsService(FrenchIdentifierService frenchIdentifierService) {
+        this.frenchIdentifierService = frenchIdentifierService;
+    }
+
     public void applyFrenchFilingDefaults(MessageSpec messageSpec) {
         if (messageSpec == null) {
             return;
         }
         if (!hasText(messageSpec.getTransmittingCountry())) {
-            messageSpec.setTransmittingCountry(FRANCE_COUNTRY_CODE);
+            messageSpec.setTransmittingCountry(FrenchIdentifierService.FRANCE_COUNTRY_CODE);
         }
         if (!hasText(messageSpec.getReceivingCountry())) {
-            messageSpec.setReceivingCountry(FRANCE_COUNTRY_CODE);
+            messageSpec.setReceivingCountry(FrenchIdentifierService.FRANCE_COUNTRY_CODE);
         }
         if (!hasText(messageSpec.getMessageType())) {
             messageSpec.setMessageType(GIR_MESSAGE_TYPE);
@@ -60,35 +68,39 @@ public class MessageSpecDefaultsService {
 
         int reportingYear = messageSpec.getReportingPeriod().getYear();
         String suffix = MESSAGE_REF_SUFFIX_FORMATTER.format(LocalDateTime.now());
-        String siren = fitSirenForMaxLength(resolveSiren(filingInfo), suffix);
-        return FRANCE_COUNTRY_CODE + reportingYear + FRANCE_COUNTRY_CODE + siren + suffix;
+        String declarantId = fitDeclarantIdentifierForMaxLength(resolveDeclarantIdentifier(filingInfo), suffix);
+        return FrenchIdentifierService.FRANCE_COUNTRY_CODE
+                + reportingYear
+                + FrenchIdentifierService.FRANCE_COUNTRY_CODE
+                + declarantId
+                + suffix;
     }
 
     public boolean canSuggestFrenchMessageRefId(MessageSpec messageSpec, FilingInfo filingInfo) {
         return messageSpec != null
                 && messageSpec.getReportingPeriod() != null
-                && hasText(resolveSiren(filingInfo));
+                && hasText(resolveDeclarantIdentifier(filingInfo));
     }
 
     public String explainFrenchMessageRefId(MessageSpec messageSpec, FilingInfo filingInfo) {
         boolean hasReportingPeriod = messageSpec != null && messageSpec.getReportingPeriod() != null;
-        String siren = resolveSiren(filingInfo);
-        boolean hasSiren = hasText(siren);
+        String declarantId = resolveDeclarantIdentifier(filingInfo);
+        boolean hasDeclarantId = hasText(declarantId);
 
-        if (hasReportingPeriod && hasSiren) {
+        if (hasReportingPeriod && hasDeclarantId) {
             return "Suggestion construite avec l'annee "
                     + messageSpec.getReportingPeriod().getYear()
-                    + " issue de ReportingPeriod et le SIREN "
-                    + siren
+                    + " issue de ReportingPeriod et le SIREN / IDSP "
+                    + declarantId
                     + " de l'entite declarante.";
         }
-        if (!hasReportingPeriod && !hasSiren) {
-            return "Renseignez ReportingPeriod et le SIREN de l'entite declarante.";
+        if (!hasReportingPeriod && !hasDeclarantId) {
+            return "Renseignez ReportingPeriod et le SIREN / IDSP de l'entite declarante.";
         }
         if (!hasReportingPeriod) {
             return "Renseignez d'abord ReportingPeriod.";
         }
-        return "Renseignez le SIREN de l'entite declarante dans FilingInfo.";
+        return "Renseignez le SIREN / IDSP de l'entite declarante dans FilingInfo.";
     }
 
     public void applySuggestedFrenchMessageRefId(MessageSpec messageSpec, FilingInfo filingInfo) {
@@ -102,8 +114,8 @@ public class MessageSpecDefaultsService {
         if (messageSpec == null) {
             return false;
         }
-        return FRANCE_COUNTRY_CODE.equalsIgnoreCase(clean(messageSpec.getTransmittingCountry()))
-                || FRANCE_COUNTRY_CODE.equalsIgnoreCase(clean(messageSpec.getReceivingCountry()));
+        return frenchIdentifierService.isFrance(messageSpec.getTransmittingCountry())
+                || frenchIdentifierService.isFrance(messageSpec.getReceivingCountry());
     }
 
     public boolean isEmpty(MessageSpec messageSpec) {
@@ -120,28 +132,19 @@ public class MessageSpecDefaultsService {
                         && !hasText(messageSpec.getWarning()));
     }
 
-    private String resolveSiren(FilingInfo filingInfo) {
-        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
-        return normalizeSiren(filingEntity != null ? filingEntity.getTin() : null);
+    private String resolveDeclarantIdentifier(FilingInfo filingInfo) {
+        return frenchIdentifierService.resolveDeclarantSirenOrIdsp(filingInfo);
     }
 
-    private String normalizeSiren(String tin) {
-        String cleanTin = clean(tin);
-        if (cleanTin == null) {
-            return null;
-        }
-
-        String compactTin = cleanTin.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
-        return compactTin.isBlank() ? null : compactTin;
-    }
-
-    private String fitSirenForMaxLength(String siren, String suffix) {
-        int fixedLength = FRANCE_COUNTRY_CODE.length()
+    private String fitDeclarantIdentifierForMaxLength(String declarantIdentifier, String suffix) {
+        int fixedLength = FrenchIdentifierService.FRANCE_COUNTRY_CODE.length()
                 + 4
-                + FRANCE_COUNTRY_CODE.length()
+                + FrenchIdentifierService.FRANCE_COUNTRY_CODE.length()
                 + suffix.length();
-        int maxSirenLength = MESSAGE_REF_ID_MAX_LENGTH - fixedLength;
-        return siren.length() <= maxSirenLength ? siren : siren.substring(0, maxSirenLength);
+        int maxDeclarantIdLength = MESSAGE_REF_ID_MAX_LENGTH - fixedLength;
+        return declarantIdentifier.length() <= maxDeclarantIdLength
+                ? declarantIdentifier
+                : declarantIdentifier.substring(0, maxDeclarantIdLength);
     }
 
     private String clean(String value) {

@@ -6,6 +6,7 @@ import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.service.export.GlobeXmlExportService;
 import fr.openglobexml.service.export.GlobeXmlValidationService;
+import fr.openglobexml.service.identifier.FrenchIdentifierService;
 import fr.openglobexml.service.validation.GlobeReturnValidationService;
 import fr.openglobexml.service.validation.ValidationResult;
 import fr.openglobexml.service.workflow.GlobeWorkflowStep;
@@ -19,7 +20,6 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.util.Locale;
 
 /**
  * Dedicated download endpoint for the current session draft XML export.
@@ -35,12 +35,14 @@ public class XmlExportController extends HttpServlet {
     private final GlobeReturnValidationService draftValidationService;
     private final GlobeXmlExportService exportService;
     private final GlobeXmlValidationService xmlValidationService;
+    private final FrenchIdentifierService frenchIdentifierService;
 
     public XmlExportController() {
         this.sessionManager = new DraftSessionManager();
         this.draftValidationService = new GlobeReturnValidationService();
         this.exportService = new GlobeXmlExportService();
         this.xmlValidationService = new GlobeXmlValidationService();
+        this.frenchIdentifierService = new FrenchIdentifierService();
     }
 
     @Override
@@ -95,7 +97,7 @@ public class XmlExportController extends HttpServlet {
     }
 
     private String buildFileName(GlobeReturn draft) {
-        String siren = cleanFilePart(resolveSiren(draft));
+        String siren = frenchIdentifierService.normalizeSirenOrIdsp(resolveSiren(draft));
         if (siren == null || siren.isBlank()) {
             siren = "SANS_SIREN";
         }
@@ -122,18 +124,4 @@ public class XmlExportController extends HttpServlet {
         return LocalDate.now().getYear();
     }
 
-    private String cleanFilePart(String value) {
-        if (value == null) {
-            return null;
-        }
-        StringBuilder builder = new StringBuilder();
-        String normalizedValue = value.trim().toUpperCase(Locale.ROOT);
-        for (int i = 0; i < normalizedValue.length(); i++) {
-            char character = normalizedValue.charAt(i);
-            if (Character.isLetterOrDigit(character)) {
-                builder.append(character);
-            }
-        }
-        return builder.toString();
-    }
 }

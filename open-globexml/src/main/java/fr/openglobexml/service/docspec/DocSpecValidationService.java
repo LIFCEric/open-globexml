@@ -47,6 +47,13 @@ public class DocSpecValidationService {
         validateDocRefIdFormat(result, path + ".corrDocRefId", docSpec.getCorrDocRefId());
         validateCorrectionConsistency(result, path, docSpec);
         addDocRefIdFranceHints(result, path + ".docRefId", blockLabel, docSpec, filingInfo, messageSpec);
+        addDocRefIdFranceHints(
+                result,
+                path + ".corrDocRefId",
+                blockLabel,
+                docSpec.getCorrDocRefId(),
+                filingInfo,
+                messageSpec);
     }
 
     public void validateDocRefIdFormat(ValidationResult result, String fieldPath, String docRefId) {
@@ -112,6 +119,20 @@ public class DocSpecValidationService {
                 || !hasText(docSpec.getDocRefId())) {
             return;
         }
+        addDocRefIdFranceHints(result, fieldPath, blockLabel, docSpec.getDocRefId(), filingInfo, messageSpec);
+    }
+
+    public void addDocRefIdFranceHints(
+            ValidationResult result,
+            String fieldPath,
+            String blockLabel,
+            String docRefId,
+            FilingInfo filingInfo,
+            MessageSpec messageSpec) {
+        if (!defaultsService.isFrenchFiling(messageSpec, filingInfo)
+                || !hasText(docRefId)) {
+            return;
+        }
 
         Integer reportingYear = defaultsService.resolveReportingYear(messageSpec, filingInfo);
         String declarantId = defaultsService.resolveNormalizedDeclarantIdentifier(filingInfo);
@@ -120,7 +141,7 @@ public class DocSpecValidationService {
         }
 
         String expectedPrefix = "FR" + reportingYear + declarantId;
-        String cleanDocRefId = removeWhitespace(docSpec.getDocRefId()).toUpperCase(Locale.ROOT);
+        String cleanDocRefId = removeWhitespace(docRefId).toUpperCase(Locale.ROOT);
         if (!cleanDocRefId.startsWith(expectedPrefix)) {
             String label = hasText(blockLabel) ? " du bloc " + blockLabel : "";
             result.addWarning(fieldPath, "docSpec.docRefId.francePrefix",

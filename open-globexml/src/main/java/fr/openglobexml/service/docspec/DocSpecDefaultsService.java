@@ -5,6 +5,7 @@ import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.service.identifier.FrenchIdentifierService;
 import fr.openglobexml.service.reference.ReferenceOption;
 
 import java.time.LocalDate;
@@ -34,7 +35,6 @@ public class DocSpecDefaultsService {
     public static final String CORRECTED_TEST_DATA = "OECD12";
     public static final String DELETION_TEST_DATA = "OECD13";
 
-    private static final String FRANCE_COUNTRY_CODE = "FR";
     private static final int DOC_REF_ID_MAX_LENGTH = 200;
     private static final DateTimeFormatter DOC_REF_TIMESTAMP_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -45,6 +45,16 @@ public class DocSpecDefaultsService {
             JURISDICTION_SECTION, "JUR",
             UTPR_ATTRIBUTION, "UTP"
     );
+
+    private final FrenchIdentifierService frenchIdentifierService;
+
+    public DocSpecDefaultsService() {
+        this(new FrenchIdentifierService());
+    }
+
+    public DocSpecDefaultsService(FrenchIdentifierService frenchIdentifierService) {
+        this.frenchIdentifierService = frenchIdentifierService;
+    }
 
     public DocSpecFormModel buildFormModel(
             String blockCode,
@@ -97,7 +107,7 @@ public class DocSpecDefaultsService {
         if (!hasText(fittedDeclarantId)) {
             return null;
         }
-        return FRANCE_COUNTRY_CODE + reportingYear + fittedDeclarantId + suffix + timestamp;
+        return FrenchIdentifierService.FRANCE_COUNTRY_CODE + reportingYear + fittedDeclarantId + suffix + timestamp;
     }
 
     public boolean canSuggestDocRefId(MessageSpec messageSpec, FilingInfo filingInfo, String blockCode) {
@@ -119,13 +129,13 @@ public class DocSpecDefaultsService {
                     + " et le suffixe " + suffix + ".";
         }
         if (!hasYear && !hasDeclarantId) {
-            return "Renseignez une periode declarative et le SIREN de l'entite declarante.";
+            return "Renseignez une periode declarative et le SIREN / IDSP de l'entite declarante.";
         }
         if (!hasYear) {
             return "Renseignez ReportingPeriod ou la date de fin de periode.";
         }
         if (!hasDeclarantId) {
-            return "Renseignez le SIREN de l'entite declarante dans FilingInfo.";
+            return "Renseignez le SIREN / IDSP de l'entite declarante dans FilingInfo.";
         }
         return "Le bloc documentaire n'a pas de suffixe de suggestion connu.";
     }
@@ -179,10 +189,10 @@ public class DocSpecDefaultsService {
 
     public boolean isFrenchFiling(MessageSpec messageSpec, FilingInfo filingInfo) {
         FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
-        return isFrance(messageSpec != null ? messageSpec.getTransmittingCountry() : null)
-                || isFrance(messageSpec != null ? messageSpec.getReceivingCountry() : null)
-                || isFrance(filingEntity != null ? filingEntity.getResidenceCountryCode() : null)
-                || isFrance(filingEntity != null ? filingEntity.getTinIssuedBy() : null);
+        return frenchIdentifierService.isFrance(messageSpec != null ? messageSpec.getTransmittingCountry() : null)
+                || frenchIdentifierService.isFrance(messageSpec != null ? messageSpec.getReceivingCountry() : null)
+                || frenchIdentifierService.isFrance(filingEntity != null ? filingEntity.getResidenceCountryCode() : null)
+                || frenchIdentifierService.isFrance(filingEntity != null ? filingEntity.getTinIssuedBy() : null);
     }
 
     public Integer resolveReportingYear(MessageSpec messageSpec, FilingInfo filingInfo) {
@@ -196,23 +206,7 @@ public class DocSpecDefaultsService {
     }
 
     public String resolveNormalizedDeclarantIdentifier(FilingInfo filingInfo) {
-        FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
-        String tin = normalizeAlphanumeric(filingEntity != null ? filingEntity.getTin() : null);
-        if (!hasText(tin)) {
-            return null;
-        }
-        if (tin.startsWith(FRANCE_COUNTRY_CODE)) {
-            return tin;
-        }
-
-        String countryCode = normalizeCountryCode(filingEntity != null ? filingEntity.getTinIssuedBy() : null);
-        if (!hasText(countryCode)) {
-            countryCode = normalizeCountryCode(filingEntity != null ? filingEntity.getResidenceCountryCode() : null);
-        }
-        if (!hasText(countryCode)) {
-            countryCode = FRANCE_COUNTRY_CODE;
-        }
-        return countryCode + tin;
+        return frenchIdentifierService.resolveDeclarantSirenOrIdsp(filingInfo);
     }
 
     public String resolveSuffix(String blockCode) {
@@ -224,7 +218,7 @@ public class DocSpecDefaultsService {
         if (!hasText(suffix)) {
             suffix = "XXX";
         }
-        return "FRYYYYFRSIREN" + suffix + "yyyyMMddHHmmss";
+        return "FRYYYYSIREN" + suffix + "yyyyMMddHHmmss";
     }
 
     private String buildDocRefIdExample(String blockCode) {
@@ -232,7 +226,7 @@ public class DocSpecDefaultsService {
         if (!hasText(suffix)) {
             suffix = "XXX";
         }
-        return "FR2025FR123456789" + suffix + "20260531143015";
+        return "FR2025123456789" + suffix + "20260531143015";
     }
 
     private String buildSuggestionAction(String blockCode, String fieldPrefix) {
@@ -265,7 +259,8 @@ public class DocSpecDefaultsService {
     }
 
     private String fitDeclarantIdForMaxLength(String declarantId, String suffix, String timestamp) {
-        int fixedLength = FRANCE_COUNTRY_CODE.length() + 4 + suffix.length() + timestamp.length();
+        int fixedLength = FrenchIdentifierService.FRANCE_COUNTRY_CODE.length() + 4 + suffix.length()
+                + timestamp.length();
         int maxDeclarantIdLength = DOC_REF_ID_MAX_LENGTH - fixedLength;
         if (maxDeclarantIdLength <= 0) {
             return null;
@@ -273,36 +268,6 @@ public class DocSpecDefaultsService {
         return declarantId.length() <= maxDeclarantIdLength
                 ? declarantId
                 : declarantId.substring(0, maxDeclarantIdLength);
-    }
-
-    private String normalizeCountryCode(String value) {
-        String cleanValue = normalizeAlphanumeric(value);
-        if (!hasText(cleanValue)) {
-            return null;
-        }
-        return cleanValue.length() >= 2 ? cleanValue.substring(0, 2) : cleanValue;
-    }
-
-    private String normalizeAlphanumeric(String value) {
-        String cleanValue = clean(value);
-        if (cleanValue == null) {
-            return null;
-        }
-
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < cleanValue.length(); i++) {
-            char character = cleanValue.charAt(i);
-            if (Character.isLetterOrDigit(character)) {
-                builder.append(character);
-            }
-        }
-
-        String normalizedValue = builder.toString().toUpperCase(Locale.ROOT);
-        return normalizedValue.isBlank() ? null : normalizedValue;
-    }
-
-    private boolean isFrance(String value) {
-        return FRANCE_COUNTRY_CODE.equalsIgnoreCase(clean(value));
     }
 
     private boolean isOneOf(String value, String... expectedValues) {

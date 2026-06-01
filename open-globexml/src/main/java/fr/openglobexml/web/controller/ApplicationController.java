@@ -124,7 +124,7 @@ public class ApplicationController extends HttpServlet {
                 setFlashMessage(request, "La r\u00E9f\u00E9rence MessageRefId sugg\u00E9r\u00E9e a \u00E9t\u00E9 appliqu\u00E9e.");
             } else {
                 setFlashMessage(request,
-                        "Impossible de g\u00E9n\u00E9rer MessageRefId : renseignez d\u2019abord ReportingPeriod et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.");
+                        "Impossible de g\u00E9n\u00E9rer MessageRefId : renseignez d\u2019abord ReportingPeriod et le SIREN / IDSP de l\u2019entit\u00E9 d\u00E9clarante.");
             }
             targetStep = GlobeWorkflowStep.MESSAGE_SPEC;
         } else if (RequestParamUtils.isAction(request, "apply-filing-france-defaults")) {
@@ -146,7 +146,7 @@ public class ApplicationController extends HttpServlet {
                 setFlashMessage(request, "La r\u00E9f\u00E9rence DocRefId sugg\u00E9r\u00E9e a \u00E9t\u00E9 appliqu\u00E9e.");
             } else {
                 setFlashMessage(request,
-                        "Impossible de g\u00E9n\u00E9rer DocRefId : renseignez d\u2019abord la p\u00E9riode et le SIREN de l\u2019entit\u00E9 d\u00E9clarante.");
+                        "Impossible de g\u00E9n\u00E9rer DocRefId : renseignez d\u2019abord la p\u00E9riode et le SIREN / IDSP de l\u2019entit\u00E9 d\u00E9clarante.");
             }
             targetStep = resolveDocRefSuggestionStep(action, currentStep);
         } else if (isGeneralSectionListAction(action)) {

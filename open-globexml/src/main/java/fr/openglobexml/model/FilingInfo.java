@@ -89,6 +89,15 @@ public class FilingInfo {
         this.filingEntity = filingEntity;
     }
 
+    public String getFilingEntitySirenOrIdsp() {
+        FilingEntity entity = getFilingEntity();
+        return entity != null ? entity.getSirenOrIdsp() : null;
+    }
+
+    public void setFilingEntitySirenOrIdsp(String sirenOrIdsp) {
+        ensureFilingEntity().setSirenOrIdsp(sirenOrIdsp);
+    }
+
     public AccountingInfo getAccountingInfo() {
         return accountingInfo;
     }
@@ -123,5 +132,12 @@ public class FilingInfo {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private FilingEntity ensureFilingEntity() {
+        if (filingEntity == null) {
+            filingEntity = new FilingEntity();
+        }
+        return filingEntity;
     }
 }
