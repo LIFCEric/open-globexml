@@ -228,6 +228,7 @@
         .modal-help-table th { background: #f6f8fb; color: var(--ink); font-size: 0.78rem; text-transform: uppercase; }
         .modal-help-table tr:last-child td { border-bottom: 0; }
         .modal-help-table td:first-child, .modal-help-table td:nth-child(2) { white-space: nowrap; }
+        .modal-help-table-rules td:nth-child(2) { white-space: normal; min-width: 220px; }
         .contextual-modal-alert {
             border: 1px solid #f2dfac; border-left: 4px solid var(--warning); border-radius: 8px;
             background: #fff9e8; color: #5f4200; padding: 12px 14px; line-height: 1.45;

@@ -138,9 +138,18 @@
                                                         <small class="field-help">Si unknown = true, le couple attendu est généralement : TIN = NOTIN, TypeOfTIN = GIR3004, issuedBy non renseigné.</small>
                                                     </div>
                                                     <div class="field">
-                                                        <label>Rules <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Rules") %>" data-tooltip="<%= html("Indiquer les règles applicables dans la juridiction de l'UPE : QIIR, QUTPR, QDMTT ou non applicable. Plusieurs codes peuvent être saisis.") %>">?</span></label>
-                                                        <input name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options">
-                                                        <small class="field-help">Exemples : <span class="code-hint">GIR201</span>, <span class="code-hint">GIR202</span>, <span class="code-hint">GIR203</span>, <span class="code-hint">GIR204</span> ou <span class="code-hint">GIR205</span>. Plusieurs valeurs peuvent être séparées par des virgules.</small>
+                                                        <div class="field-label-row">
+                                                            <label for="upeRules<%= i %>">Rules - R&egrave;gles applicables</label>
+                                                            <button
+                                                                    class="help-icon-button"
+                                                                    type="button"
+                                                                    aria-label="Ouvrir l'aide sur les regles applicables dans l'Etat ou le territoire"
+                                                                    aria-haspopup="dialog"
+                                                                    aria-controls="rulesHelpModal"
+                                                                    data-modal-open="rulesHelpModal">?</button>
+                                                        </div>
+                                                        <input id="upeRules<%= i %>" name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options" data-rules-field aria-describedby="upeRulesFieldHelp<%= i %>">
+                                                        <small id="upeRulesFieldHelp<%= i %>" class="field-help">Exemples : <span class="code-hint">GIR201</span>, <span class="code-hint">GIR202</span>, <span class="code-hint">GIR203</span>, <span class="code-hint">GIR204</span> ou <span class="code-hint">GIR205</span>. Plusieurs valeurs peuvent &ecirc;tre s&eacute;par&eacute;es par des virgules, sauf <span class="code-hint">GIR205</span> qui est exclusif.</small>
                                                     </div>
                                                     <div class="field">
                                                         <label>GlobeStatus <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide GlobeStatus") %>" data-tooltip="<%= html("Indiquer la qualification GloBE de l'UPE. Plusieurs statuts peuvent être saisis lorsque le cas le justifie.") %>">?</span></label>
@@ -250,9 +259,18 @@
                                                         <small class="field-help">Si unknown = true, le couple attendu est généralement : TIN = NOTIN, TypeOfTIN = GIR3004, issuedBy non renseigné.</small>
                                                     </div>
                                                     <div class="field">
-                                                        <label>Rules <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Rules") %>" data-tooltip="<%= html("Règles applicables dans la juridiction de l'entité : QIIR, QUTPR, QDMTT ou non applicable. Plusieurs codes peuvent être saisis.") %>">?</span></label>
-                                                        <input name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options">
-                                                        <small class="field-help">Exemples : <span class="code-hint">GIR201</span>, <span class="code-hint">GIR202</span>, <span class="code-hint">GIR203</span>, <span class="code-hint">GIR204</span> ou <span class="code-hint">GIR205</span>. Plusieurs valeurs peuvent être séparées par des virgules.</small>
+                                                        <div class="field-label-row">
+                                                            <label for="ceRules<%= i %>">Rules - R&egrave;gles applicables</label>
+                                                            <button
+                                                                    class="help-icon-button"
+                                                                    type="button"
+                                                                    aria-label="Ouvrir l'aide sur les regles applicables dans l'Etat ou le territoire"
+                                                                    aria-haspopup="dialog"
+                                                                    aria-controls="rulesHelpModal"
+                                                                    data-modal-open="rulesHelpModal">?</button>
+                                                        </div>
+                                                        <input id="ceRules<%= i %>" name="<%= prefix %>.identification.rules" value="<%= html(commaSeparated(id != null ? id.getRules() : null)) %>" list="rules-options" data-rules-field aria-describedby="ceRulesFieldHelp<%= i %>">
+                                                        <small id="ceRulesFieldHelp<%= i %>" class="field-help">Exemples : <span class="code-hint">GIR201</span>, <span class="code-hint">GIR202</span>, <span class="code-hint">GIR203</span>, <span class="code-hint">GIR204</span> ou <span class="code-hint">GIR205</span>. Plusieurs valeurs peuvent &ecirc;tre s&eacute;par&eacute;es par des virgules, sauf <span class="code-hint">GIR205</span> qui est exclusif.</small>
                                                     </div>
                                                     <div class="field">
                                                         <label>GlobeStatus <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide GlobeStatus") %>" data-tooltip="<%= html("Qualification GloBE de l'entité constitutive : entité constitutive, établissement stable, JV, filiale de JV, entité exclue, etc.") %>">?</span></label>
@@ -513,3 +531,72 @@
                         </div>
                         <div class="form-actions"><button class="button button-primary" type="submit" name="action" value="save-step">Enregistrer ce bloc</button></div>
                     </form>
+                    <div
+                            id="rulesHelpModal"
+                            class="contextual-modal"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="rulesHelpModalLabel"
+                            aria-describedby="rulesHelpModalDescription"
+                            hidden>
+                        <div class="contextual-modal-backdrop" data-modal-close="rulesHelpModal"></div>
+                        <div class="contextual-modal-dialog" tabindex="-1">
+                            <div class="contextual-modal-header">
+                                <h3 id="rulesHelpModalLabel">Aide &agrave; la saisie &ndash; R&egrave;gles applicables dans l&rsquo;&Eacute;tat ou le territoire</h3>
+                                <button class="modal-close-button" type="button" aria-label="Fermer l'aide" data-modal-close="rulesHelpModal">&times;</button>
+                            </div>
+                            <div class="contextual-modal-body">
+                                <div class="subsection-help" role="note">
+                                    <p><strong>&Agrave; retenir :</strong> s&eacute;lectionner les r&egrave;gles Pilier 2 en vigueur dans la juridiction de l&rsquo;entit&eacute; pour l&rsquo;exercice d&eacute;clar&eacute;. Plusieurs r&egrave;gles peuvent &ecirc;tre saisies si elles s&rsquo;appliquent simultan&eacute;ment.</p>
+                                </div>
+
+                                <p id="rulesHelpModalDescription">Ce champ correspond aux r&egrave;gles applicables dans l&rsquo;&Eacute;tat ou le territoire au titre de l&rsquo;imp&ocirc;t compl&eacute;mentaire. Il est utilis&eacute; pour l&rsquo;identification de l&rsquo;entit&eacute; m&egrave;re ultime et des entit&eacute;s constitutives, notamment dans les rubriques 1.3.1 et 1.3.2.1 du formulaire 2259-SD.</p>
+
+                                <div class="modal-table-wrapper" role="region" aria-label="Regles GIR201 a GIR205" tabindex="0">
+                                    <table class="modal-help-table modal-help-table-rules">
+                                        <thead>
+                                            <tr>
+                                                <th>Code XML</th>
+                                                <th>Libell&eacute; utilisateur</th>
+                                                <th>Explication</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td><code>GIR201</code></td>
+                                                <td>RIR qualifi&eacute;e &ndash; entit&eacute;s faiblement impos&eacute;es situ&eacute;es dans d&rsquo;autres &Eacute;tats ou territoires uniquement</td>
+                                                <td>&Agrave; s&eacute;lectionner lorsque la juridiction applique une r&egrave;gle d&rsquo;inclusion du revenu qualifi&eacute;e uniquement &agrave; l&rsquo;&eacute;gard des entit&eacute;s constitutives faiblement impos&eacute;es situ&eacute;es dans d&rsquo;autres juridictions. La r&egrave;gle ne vise donc pas les entit&eacute;s faiblement impos&eacute;es situ&eacute;es dans la juridiction de l&rsquo;entit&eacute; m&egrave;re.</td>
+                                            </tr>
+                                            <tr>
+                                                <td><code>GIR202</code></td>
+                                                <td>RIR qualifi&eacute;e &ndash; entit&eacute;s faiblement impos&eacute;es &eacute;trang&egrave;res et domestiques</td>
+                                                <td>&Agrave; s&eacute;lectionner lorsque la juridiction applique une r&egrave;gle d&rsquo;inclusion du revenu qualifi&eacute;e &agrave; la fois aux entit&eacute;s constitutives faiblement impos&eacute;es situ&eacute;es dans d&rsquo;autres juridictions et &agrave; celles situ&eacute;es dans la juridiction de l&rsquo;entit&eacute; m&egrave;re.</td>
+                                            </tr>
+                                            <tr>
+                                                <td><code>GIR203</code></td>
+                                                <td>RBII qualifi&eacute;e &ndash; r&egrave;gle sur les b&eacute;n&eacute;fices insuffisamment impos&eacute;s</td>
+                                                <td>&Agrave; s&eacute;lectionner lorsque la juridiction applique une r&egrave;gle sur les b&eacute;n&eacute;fices insuffisamment impos&eacute;s qualifi&eacute;e. Cette r&egrave;gle permet &agrave; une juridiction de percevoir une fraction d&rsquo;imp&ocirc;t compl&eacute;mentaire aupr&egrave;s d&rsquo;une entit&eacute; constitutive situ&eacute;e sur son territoire lorsque la sous-imposition d&rsquo;autres entit&eacute;s du groupe n&rsquo;a pas d&eacute;j&agrave; &eacute;t&eacute; enti&egrave;rement neutralis&eacute;e par une RIR qualifi&eacute;e.</td>
+                                            </tr>
+                                            <tr>
+                                                <td><code>GIR204</code></td>
+                                                <td>INCQ / QDMTT &ndash; imp&ocirc;t national compl&eacute;mentaire qualifi&eacute;</td>
+                                                <td>&Agrave; s&eacute;lectionner lorsque la juridiction applique un imp&ocirc;t national compl&eacute;mentaire qualifi&eacute;, c&rsquo;est-&agrave;-dire un imp&ocirc;t compl&eacute;mentaire local reconnu comme conforme aux r&egrave;gles GloBE.</td>
+                                            </tr>
+                                            <tr>
+                                                <td><code>GIR205</code></td>
+                                                <td>Non applicable</td>
+                                                <td>&Agrave; s&eacute;lectionner uniquement lorsqu&rsquo;aucune des r&egrave;gles pr&eacute;c&eacute;dentes &ndash; RIR qualifi&eacute;e, RBII qualifi&eacute;e ou INCQ/QDMTT &ndash; n&rsquo;est applicable dans la juridiction concern&eacute;e pour l&rsquo;exercice d&eacute;clar&eacute;.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="contextual-modal-alert">
+                                    <strong>Point d'attention :</strong> si plusieurs r&egrave;gles sont applicables dans la m&ecirc;me juridiction, toutes les options pertinentes doivent &ecirc;tre s&eacute;lectionn&eacute;es. L&rsquo;option <strong>Non applicable</strong> (<code>GIR205</code>) ne doit pas &ecirc;tre combin&eacute;e avec une autre r&egrave;gle.
+                                </div>
+                            </div>
+                            <div class="contextual-modal-footer">
+                                <button class="button button-primary" type="button" data-modal-close="rulesHelpModal">Fermer</button>
+                            </div>
+                        </div>
+                    </div>
