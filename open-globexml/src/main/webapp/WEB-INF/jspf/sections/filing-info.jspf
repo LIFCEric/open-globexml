@@ -99,8 +99,18 @@
                                 <input name="filingInfo.mneGroupName" value="<%= html(filingInfo != null ? filingInfo.getMneGroupName() : null) %>">
                             </div>
                             <div class="field">
-                                <label>CFSofUPE <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("CFSofUPE")) %>" data-tooltip="<%= html(filingInfoHelp.get("CFSofUPE")) %>">?</span></label>
-                                <select name="filingInfo.accountingInfo.consolidatedFinancialStatementType">
+                                <div class="field-label-row">
+                                    <label for="cfsOfUpeSelect">Type d'états financiers consolidés de l'EMU (CFSofUPE) <span class="required">*</span></label>
+                                    <button
+                                            id="cfsOfUpeHelpButton"
+                                            class="help-icon-button"
+                                            type="button"
+                                            aria-label="Ouvrir l'aide sur le type d'états financiers consolidés de l'EMU"
+                                            aria-haspopup="dialog"
+                                            aria-controls="cfsOfUpeHelpModal"
+                                            data-modal-open="cfsOfUpeHelpModal">?</button>
+                                </div>
+                                <select id="cfsOfUpeSelect" name="filingInfo.accountingInfo.consolidatedFinancialStatementType" aria-describedby="cfsOfUpeFieldHelp">
                                     <option value="">Non renseigné</option>
                                     <% if (hasText(cfsOfUpeValue) && !containsOption(cfsOfUpeOptions, cfsOfUpeValue)) { %>
                                         <option value="<%= html(cfsOfUpeValue) %>" selected><%= html(cfsOfUpeValue) %></option>
@@ -109,6 +119,7 @@
                                         <option value="<%= html(option.getCode()) %>" <%= selected(cfsOfUpeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
                                     <% } %>
                                 </select>
+                                <small id="cfsOfUpeFieldHelp" class="field-help">Rubrique 1.2.2.1 du formulaire 2259-SD : sélectionner le sous-paragraphe applicable de l'article 10.1 des règles GloBE.</small>
                             </div>
                             <div class="field">
                                 <label>FAS <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html(filingInfoHelp.get("FAS")) %>" data-tooltip="<%= html(filingInfoHelp.get("FAS")) %>">?</span></label>
@@ -134,3 +145,62 @@
                         </div>
                         <div class="form-actions"><button class="button button-primary" type="submit">Enregistrer ce bloc</button></div>
                     </form>
+                    <div
+                            id="cfsOfUpeHelpModal"
+                            class="contextual-modal"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="cfsOfUpeHelpModalLabel"
+                            hidden>
+                        <div class="contextual-modal-backdrop" data-modal-close="cfsOfUpeHelpModal"></div>
+                        <div class="contextual-modal-dialog" tabindex="-1">
+                            <div class="contextual-modal-header">
+                                <h3 id="cfsOfUpeHelpModalLabel">Type d'états financiers consolidés de l'EMU</h3>
+                                <button class="modal-close-button" type="button" aria-label="Fermer l'aide" data-modal-close="cfsOfUpeHelpModal">&times;</button>
+                            </div>
+                            <div class="contextual-modal-body">
+                                <p>Ce champ permet d'indiquer le sous-paragraphe de l'article 10.1 des règles GloBE applicable à la définition des états financiers consolidés de l'entité mère ultime (EMU / UPE).</p>
+
+                                <div class="modal-table-wrapper" role="region" aria-label="Choix possibles pour CFSofUPE" tabindex="0">
+                                    <table class="modal-help-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Valeur XML</th>
+                                                <th>Sous-paragraphe</th>
+                                                <th>Définition simplifiée</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td><code>GIR501</code></td>
+                                                <td>Article 10.1, sous-paragraphe (a)</td>
+                                                <td>États financiers préparés par une entité selon une norme comptable financière acceptable, dans lesquels les actifs, passifs, produits, charges et flux de trésorerie de cette entité et des entités qu'elle contrôle sont présentés comme ceux d'une seule unité économique.</td>
+                                            </tr>
+                                            <tr>
+                                                <td><code>GIR502</code></td>
+                                                <td>Article 10.1, sous-paragraphe (b)</td>
+                                                <td>États financiers d'une entité qui répond à la définition d'un groupe au sens des règles GloBE, préparés selon une norme comptable financière acceptable.</td>
+                                            </tr>
+                                            <tr>
+                                                <td><code>GIR503</code></td>
+                                                <td>Article 10.1, sous-paragraphe (c)</td>
+                                                <td>États financiers relevant des cas précédents, mais non préparés selon une norme comptable financière acceptable ; ils doivent alors être ajustés afin d'éviter toute distorsion concurrentielle significative.</td>
+                                            </tr>
+                                            <tr>
+                                                <td><code>GIR504</code></td>
+                                                <td>Article 10.1, sous-paragraphe (d)</td>
+                                                <td>États financiers qui auraient été préparés si l'entité mère ultime avait été tenue d'établir des états financiers consolidés selon une norme comptable autorisée, acceptable ou ajustée pour éviter toute distorsion concurrentielle significative.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="contextual-modal-alert">
+                                    <strong>Attention :</strong> lorsque le sous-paragraphe (d) est retenu (<code>GIR504</code>), l'entité déclarante doit faire preuve d'une diligence raisonnable et d'efforts de bonne foi pour identifier correctement l'entité mère ultime.
+                                </div>
+                            </div>
+                            <div class="contextual-modal-footer">
+                                <button class="button button-primary" type="button" data-modal-close="cfsOfUpeHelpModal">Fermer</button>
+                            </div>
+                        </div>
+                    </div>

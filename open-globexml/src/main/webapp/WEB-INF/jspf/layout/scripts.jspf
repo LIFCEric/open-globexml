@@ -25,6 +25,81 @@
             if (feedback) feedback.textContent = 'Suggestion copiée dans le champ';
         });
     });
+
+    let activeModal = null;
+    let activeModalOpener = null;
+    const focusableSelector = [
+        'a[href]',
+        'button:not([disabled])',
+        'input:not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])'
+    ].join(',');
+
+    const openModal = (modalId, opener) => {
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+
+        activeModal = modal;
+        activeModalOpener = opener || document.activeElement;
+        modal.hidden = false;
+        document.body.classList.add('modal-open');
+
+        const dialog = modal.querySelector('.contextual-modal-dialog');
+        if (dialog) dialog.focus();
+    };
+
+    const closeModal = (modal) => {
+        if (!modal) return;
+
+        modal.hidden = true;
+        document.body.classList.remove('modal-open');
+
+        if (activeModal === modal && activeModalOpener && typeof activeModalOpener.focus === 'function') {
+            activeModalOpener.focus();
+        }
+        activeModal = null;
+        activeModalOpener = null;
+    };
+
+    document.querySelectorAll('[data-modal-open]').forEach((button) => {
+        button.addEventListener('click', () => openModal(button.dataset.modalOpen, button));
+    });
+
+    document.querySelectorAll('[data-modal-close]').forEach((button) => {
+        button.addEventListener('click', () => closeModal(document.getElementById(button.dataset.modalClose)));
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (!activeModal || activeModal.hidden) return;
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeModal(activeModal);
+            return;
+        }
+        if (event.key !== 'Tab') return;
+
+        const focusableElements = Array.from(activeModal.querySelectorAll(focusableSelector))
+                .filter((element) => element.offsetParent !== null || element === document.activeElement);
+        if (focusableElements.length === 0) {
+            event.preventDefault();
+            const dialog = activeModal.querySelector('.contextual-modal-dialog');
+            if (dialog) dialog.focus();
+            return;
+        }
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+        if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+        }
+    });
 })();
 </script>
 </body>
