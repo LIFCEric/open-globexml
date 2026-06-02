@@ -101,6 +101,28 @@
         return builder.toString();
     }
 
+    private boolean isFrance(String value) {
+        return value != null && "FR".equalsIgnoreCase(value.trim());
+    }
+
+    private boolean containsFrance(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return false;
+        }
+        for (String value : values) {
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            String[] parts = value.split(",");
+            for (String part : parts) {
+                if (isFrance(part)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private String selected(String currentValue, String optionValue) {
         return currentValue != null && currentValue.equals(optionValue) ? "selected" : "";
     }

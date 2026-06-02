@@ -42,7 +42,7 @@
                                         String recJurCodesValue = commaSeparated(recJurCodes);
                                         String jurisdictionValue = section != null ? section.getJurisdictionCode() : null;
                                         String localCurrencyValue = section != null ? section.getLocalCurrencyCode() : null;
-                                        boolean sectionFranceHint = containsFrance(recJurCodes) || "FR".equalsIgnoreCase(jurisdictionValue);
+                                        boolean sectionFranceHint = containsFrance(recJurCodes) || isFrance(jurisdictionValue);
                                         List<JurisdictionTaxingRight> taxingRights = section != null ? section.getTaxingRights() : Collections.emptyList();
                                         GlobeTax globeTax = section != null ? section.getGlobeTax() : null;
                                         List<Etr> etrs = globeTax != null ? globeTax.getEtrs() : Collections.emptyList();
