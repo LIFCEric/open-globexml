@@ -11,6 +11,7 @@ import fr.openglobexml.service.validation.GlobeReturnValidationService;
 import fr.openglobexml.service.validation.ValidationResult;
 import fr.openglobexml.service.workflow.GlobeWorkflowStep;
 import fr.openglobexml.web.util.DraftSessionManager;
+import fr.openglobexml.web.util.WebSessionKeys;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -28,8 +29,6 @@ import java.time.LocalDate;
 public class XmlExportController extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
-    private static final String VALIDATION_RESULT_SESSION_KEY = "currentGlobeValidationResult";
-    private static final String FLASH_MESSAGE_SESSION_KEY = "currentGlobeFlashMessage";
 
     private final DraftSessionManager sessionManager;
     private final GlobeReturnValidationService draftValidationService;
@@ -81,12 +80,12 @@ public class XmlExportController extends HttpServlet {
     }
 
     private void storeValidationResult(HttpServletRequest request, ValidationResult validationResult) {
-        request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+        request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
     }
 
     private void setFlashMessage(HttpServletRequest request, String message) {
         if (message != null && !message.isBlank()) {
-            request.getSession(true).setAttribute(FLASH_MESSAGE_SESSION_KEY, message);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_FLASH_MESSAGE, message);
         }
     }
 

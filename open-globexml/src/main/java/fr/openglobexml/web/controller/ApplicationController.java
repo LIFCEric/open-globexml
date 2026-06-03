@@ -25,6 +25,7 @@ import fr.openglobexml.service.workflow.GlobeWorkflowStep;
 import fr.openglobexml.web.util.DraftSessionManager;
 import fr.openglobexml.web.util.RequestParamUtils;
 import fr.openglobexml.web.util.WebNavigationUtils;
+import fr.openglobexml.web.util.WebSessionKeys;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -44,8 +45,6 @@ import java.util.Map;
 public class ApplicationController extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
-    private static final String VALIDATION_RESULT_SESSION_KEY = "currentGlobeValidationResult";
-    private static final String FLASH_MESSAGE_SESSION_KEY = "currentGlobeFlashMessage";
 
     private final GlobeApplicationService applicationService;
     private final GlobeReturnDraftService draftService;
@@ -109,7 +108,7 @@ public class ApplicationController extends HttpServlet {
             targetStep = ensureAccessibleStep(draft, currentStep);
         } else if (RequestParamUtils.isAction(request, "validate")) {
             ValidationResult validationResult = validationService.validateDraft(draft);
-            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
             targetStep = ensureAccessibleStep(draft, currentStep);
         } else if (RequestParamUtils.isAction(request, "apply-message-ref-suggestion")) {
             MessageSpec messageSpec = ensureMessageSpec(draft);
@@ -140,7 +139,7 @@ public class ApplicationController extends HttpServlet {
 
             ValidationResult validationResult = validateCurrentStep(draft, currentStep);
             addBindingMessages(validationResult, bindingResult);
-            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
 
             if (applied) {
                 setFlashMessage(request, "La r\u00E9f\u00E9rence DocRefId sugg\u00E9r\u00E9e a \u00E9t\u00E9 appliqu\u00E9e.");
@@ -158,7 +157,7 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getMessageSpec() : null,
                     draft != null ? draft.getFilingInfo() : null);
             addBindingMessages(validationResult, bindingResult);
-            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
             setFlashMessage(request, "La structure du bloc GeneralSection a ete mise a jour.");
 
             targetStep = GlobeWorkflowStep.GENERAL_SECTION;
@@ -172,7 +171,7 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getMessageSpec() : null,
                     draft != null ? draft.getFilingInfo() : null);
             addBindingMessages(validationResult, bindingResult);
-            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
             setFlashMessage(request, "La structure du bloc Summary a ete mise a jour.");
 
             targetStep = GlobeWorkflowStep.SUMMARY;
@@ -186,7 +185,7 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getMessageSpec() : null,
                     draft != null ? draft.getFilingInfo() : null);
             addBindingMessages(validationResult, bindingResult);
-            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
             setFlashMessage(request, "La structure du bloc JurisdictionSection a ete mise a jour.");
 
             targetStep = GlobeWorkflowStep.JURISDICTION_SECTION;
@@ -200,7 +199,7 @@ public class ApplicationController extends HttpServlet {
                     draft != null ? draft.getMessageSpec() : null,
                     draft != null ? draft.getFilingInfo() : null);
             addBindingMessages(validationResult, bindingResult);
-            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
             setFlashMessage(request, "La structure du bloc UTPRAttribution a ete mise a jour.");
 
             targetStep = GlobeWorkflowStep.UTPR_ATTRIBUTION;
@@ -210,7 +209,7 @@ public class ApplicationController extends HttpServlet {
 
             ValidationResult validationResult = validateCurrentStep(draft, currentStep);
             addBindingMessages(validationResult, bindingResult);
-            request.getSession(true).setAttribute(VALIDATION_RESULT_SESSION_KEY, validationResult);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT, validationResult);
             setFlashMessage(request, "Les donn\u00E9es du bloc ont \u00E9t\u00E9 enregistr\u00E9es dans le brouillon.");
 
             targetStep = ensureAccessibleStep(draft, currentStep);
@@ -572,10 +571,10 @@ public class ApplicationController extends HttpServlet {
         if (session == null) {
             return;
         }
-        Object validationResult = session.getAttribute(VALIDATION_RESULT_SESSION_KEY);
+        Object validationResult = session.getAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT);
         if (validationResult instanceof ValidationResult) {
             model.put("validationResult", validationResult);
-            session.removeAttribute(VALIDATION_RESULT_SESSION_KEY);
+            session.removeAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT);
         }
     }
 
@@ -584,30 +583,30 @@ public class ApplicationController extends HttpServlet {
         if (session == null) {
             return;
         }
-        Object flashMessage = session.getAttribute(FLASH_MESSAGE_SESSION_KEY);
+        Object flashMessage = session.getAttribute(WebSessionKeys.CURRENT_GLOBE_FLASH_MESSAGE);
         if (flashMessage instanceof String message && !message.isBlank()) {
             model.put("flashMessage", message);
         }
-        session.removeAttribute(FLASH_MESSAGE_SESSION_KEY);
+        session.removeAttribute(WebSessionKeys.CURRENT_GLOBE_FLASH_MESSAGE);
     }
 
     private void setFlashMessage(HttpServletRequest request, String message) {
         if (message != null && !message.isBlank()) {
-            request.getSession(true).setAttribute(FLASH_MESSAGE_SESSION_KEY, message);
+            request.getSession(true).setAttribute(WebSessionKeys.CURRENT_GLOBE_FLASH_MESSAGE, message);
         }
     }
 
     private void clearFlashValidationResult(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
-            session.removeAttribute(VALIDATION_RESULT_SESSION_KEY);
+            session.removeAttribute(WebSessionKeys.CURRENT_GLOBE_VALIDATION_RESULT);
         }
     }
 
     private void clearFlashMessage(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
-            session.removeAttribute(FLASH_MESSAGE_SESSION_KEY);
+            session.removeAttribute(WebSessionKeys.CURRENT_GLOBE_FLASH_MESSAGE);
         }
     }
 

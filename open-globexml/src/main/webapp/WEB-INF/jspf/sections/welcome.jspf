@@ -3,3 +3,14 @@
                         <div class="field-item"><strong>Brouillon</strong><br><span class="muted">Creez ou poursuivez une declaration en session.</span></div>
                         <div class="field-item"><strong>Sections</strong><br><span class="muted"><%= summaryCount %> syntheses, <%= jurisdictionCount %> juridictions, <%= utprCount %> UTPR.</span></div>
                     </div>
+
+                    <div class="note field-full">
+                        L'import remplace le brouillon actuellement conserve en session. Pensez a exporter votre
+                        brouillon avant de le remplacer.
+                    </div>
+
+                    <form class="form-actions" method="post" enctype="multipart/form-data"
+                            action="<%= request.getContextPath() %>/import/xml">
+                        <input type="file" name="xmlFile" accept=".xml,.gz,application/xml,text/xml" required>
+                        <button class="button button-primary" type="submit">Importer un XML existant</button>
+                    </form>
