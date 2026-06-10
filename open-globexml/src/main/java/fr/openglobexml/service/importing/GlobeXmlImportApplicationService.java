@@ -17,6 +17,7 @@ public class GlobeXmlImportApplicationService {
     private final GlobeXmlValidationService xsdValidationService;
     private final GlobeXmlImportService importService;
     private final GlobeReturnDraftService draftService;
+    private final JurisdictionSectionFacadeHydrationService facadeHydrationService;
     private final GlobeReturnValidationService applicationValidationService;
 
     public GlobeXmlImportApplicationService() {
@@ -24,6 +25,7 @@ public class GlobeXmlImportApplicationService {
                 new GlobeXmlValidationService(),
                 new GlobeXmlImportService(),
                 new GlobeReturnDraftService(),
+                new JurisdictionSectionFacadeHydrationService(),
                 new GlobeReturnValidationService());
     }
 
@@ -32,9 +34,24 @@ public class GlobeXmlImportApplicationService {
             GlobeXmlImportService importService,
             GlobeReturnDraftService draftService,
             GlobeReturnValidationService applicationValidationService) {
+        this(
+                xsdValidationService,
+                importService,
+                draftService,
+                new JurisdictionSectionFacadeHydrationService(),
+                applicationValidationService);
+    }
+
+    public GlobeXmlImportApplicationService(
+            GlobeXmlValidationService xsdValidationService,
+            GlobeXmlImportService importService,
+            GlobeReturnDraftService draftService,
+            JurisdictionSectionFacadeHydrationService facadeHydrationService,
+            GlobeReturnValidationService applicationValidationService) {
         this.xsdValidationService = xsdValidationService;
         this.importService = importService;
         this.draftService = draftService;
+        this.facadeHydrationService = facadeHydrationService;
         this.applicationValidationService = applicationValidationService;
     }
 
@@ -51,6 +68,7 @@ public class GlobeXmlImportApplicationService {
         try {
             GlobeReturn importedDraft = importService.importFromXml(xml, warnings);
             importedDraft = draftService.ensureDraft(importedDraft);
+            facadeHydrationService.hydrate(importedDraft);
             ValidationResult applicationValidationResult =
                     applicationValidationService.validateDraft(importedDraft);
             result.setDraft(importedDraft);

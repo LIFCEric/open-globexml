@@ -4,20 +4,30 @@ import fr.openglobexml.model.AccountingInfo;
 import fr.openglobexml.model.AdditionalDataPoint;
 import fr.openglobexml.model.DocSpec;
 import fr.openglobexml.model.EntityIdentification;
+import fr.openglobexml.model.EtrComputation;
+import fr.openglobexml.model.EtrException;
+import fr.openglobexml.model.EtrStatus;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GeneralSection;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.GlobeTax;
 import fr.openglobexml.model.JurisdictionSection;
+import fr.openglobexml.model.LowTaxJurisdiction;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.Tin;
+import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.UTPRAttribution;
 import fr.openglobexml.model.Upe;
 import fr.openglobexml.model.UtprAttributionLine;
+import fr.openglobexml.service.draft.GlobeReturnDraftService;
 import fr.openglobexml.service.export.GlobeXmlExportService;
+import fr.openglobexml.service.export.GlobeXmlValidationService;
+import fr.openglobexml.service.validation.GlobeReturnValidationService;
+import fr.openglobexml.service.validation.ValidationResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,6 +46,8 @@ public class GlobeXmlImportServiceTest {
         assertRepeatedSections();
         assertBooleanVariants();
         assertNamespaceVariants();
+        assertApplicationImportHydratesJurisdictionFacades();
+        assertMissingCanonicalFacadeDataDoesNotDefaultBooleans();
         assertInvalidXmlRejected();
     }
 
@@ -200,6 +212,149 @@ public class GlobeXmlImportServiceTest {
                 "Default GLOBE namespace should be imported");
     }
 
+    private static void assertApplicationImportHydratesJurisdictionFacades() {
+        String xml = """
+                <GLOBE_OECD xmlns="urn:oecd:ties:globe:v2">
+                  <MessageSpec><MessageRefId>FACADE-HYDRATION</MessageRefId></MessageSpec>
+                  <GLOBEBody>
+                    <Summary>
+                      <RecJurCode>FR</RecJurCode>
+                      <Jurisdiction><JurisdictionName>FR</JurisdictionName></Jurisdiction>
+                      <SafeHarbour>GIR1201</SafeHarbour>
+                    </Summary>
+                    <JurisdictionSection>
+                      <RecJurCode>FR</RecJurCode>
+                      <Jurisdiction>FR</Jurisdiction>
+                      <GLoBETax>
+                        <ETR>
+                          <ETRStatus>
+                            <ETRException>
+                              <Deminimis-SimplifiedNMCECalc>
+                                <Basis>GIR1601</Basis>
+                                <Average>
+                                  <Revenue>1000</Revenue>
+                                  <GlobeRevenue>900</GlobeRevenue>
+                                  <NetGlobeIncome>800</NetGlobeIncome>
+                                  <FANIL>700</FANIL>
+                                </Average>
+                              </Deminimis-SimplifiedNMCECalc>
+                              <TransitionalCbCRSafeHarbour>
+                                <Profit>42</Profit>
+                              </TransitionalCbCRSafeHarbour>
+                              <UTPRSafeHarbour>
+                                <CITRate>0.15</CITRate>
+                              </UTPRSafeHarbour>
+                            </ETRException>
+                            <ETRComputation>
+                              <OverallComputation>
+                                <FANIL>1000</FANIL>
+                                <NetGlobeIncome><Total>800</Total></NetGlobeIncome>
+                                <IncomeTaxExpense>120</IncomeTaxExpense>
+                                <ETRRate>0.125</ETRRate>
+                                <TopUpTaxPercentage>0.025</TopUpTaxPercentage>
+                                <AdjustedCoveredTax><Total>100</Total></AdjustedCoveredTax>
+                                <SubstanceExclusion><Total>25</Total></SubstanceExclusion>
+                                <ExcessProfits>775</ExcessProfits>
+                                <TopUpTax>20</TopUpTax>
+                              </OverallComputation>
+                            </ETRComputation>
+                          </ETRStatus>
+                        </ETR>
+                        <InitialIntActivity>
+                          <StartDate>2024-01-01</StartDate>
+                          <ReferenceJurisdiction>
+                            <ResCountryCode>FR</ResCountryCode>
+                            <TangibleAssetValue>100</TangibleAssetValue>
+                          </ReferenceJurisdiction>
+                          <OtherJurisdiction>
+                            <ResCountryCode>DE</ResCountryCode>
+                            <TangibleAssetValue>50</TangibleAssetValue>
+                          </OtherJurisdiction>
+                        </InitialIntActivity>
+                      </GLoBETax>
+                      <LowTaxJurisdiction>
+                        <TopUpTaxAmount>123</TopUpTaxAmount>
+                      </LowTaxJurisdiction>
+                    </JurisdictionSection>
+                  </GLOBEBody>
+                </GLOBE_OECD>
+                """;
+
+        GlobeXmlImportResult result = applicationImportWithoutXsdValidation().importXml(xml);
+
+        assertTrue(result.isImported(), "Application import should accept the hydration fixture");
+        JurisdictionSection section = result.getDraft().getJurisdictionSections().get(0);
+        SafeHarbourAndExclusion safeHarbour = section.getSafeHarbourAndExclusion();
+        assertTrue(safeHarbour != null, "SafeHarbour facade should be hydrated");
+        assertEquals("GIR1201", safeHarbour.getSelectedSafeHarbour(),
+                "Unambiguous Summary SafeHarbour should hydrate selectedSafeHarbour");
+        assertTrue(Boolean.TRUE.equals(safeHarbour.getTransitionalCbcrSafeHarbour()),
+                "Transitional CbCR safe harbour should hydrate as true when present");
+        assertTrue(Boolean.TRUE.equals(safeHarbour.getTransitionalUtprSafeHarbour()),
+                "UTPR safe harbour should hydrate as true when present");
+        assertTrue(Boolean.TRUE.equals(safeHarbour.getInitialPhaseOfInternationalActivity()),
+                "Initial international activity should hydrate as true when present");
+
+        EtrStatus status = section.getGlobeTax().getEtrs().get(0).getEtrStatus();
+        EtrComputation canonicalEtr = status.getEtrComputation();
+        assertTrue(canonicalEtr != null, "Canonical ETRComputation should be parsed");
+        assertEquals(BigDecimal.valueOf(1000), canonicalEtr.getFinancialAccountingNetIncomeOrLoss(),
+                "OverallComputation/FANIL should be imported");
+        assertEquals(BigDecimal.valueOf(800), canonicalEtr.getGlobeIncomeOrLoss(),
+                "OverallComputation/NetGlobeIncome/Total should be imported");
+        assertEquals(BigDecimal.valueOf(100), canonicalEtr.getAdjustedCoveredTaxes(),
+                "OverallComputation/AdjustedCoveredTax/Total should be imported");
+        assertEquals(new BigDecimal("0.125"), canonicalEtr.getEffectiveTaxRate(),
+                "OverallComputation/ETRRate should be imported without percentage conversion");
+        assertEquals(BigDecimal.valueOf(25), canonicalEtr.getSubstanceBasedIncomeExclusion(),
+                "OverallComputation/SubstanceExclusion/Total should be imported");
+
+        EtrComputation syntheticEtr = section.getEtrComputation();
+        assertTrue(syntheticEtr != null, "Synthetic ETR facade should be hydrated from canonical ETRComputation");
+        assertEquals(canonicalEtr.getEffectiveTaxRate(), syntheticEtr.getEffectiveTaxRate(),
+                "Synthetic ETR facade should reuse the canonical ETR rate");
+
+        EtrException exception = status.getEtrException();
+        assertTrue(exception.getDeMinimisSimplifiedNmceCalculation() != null,
+                "Deminimis-SimplifiedNMCECalc should be parsed when present");
+        assertEquals(BigDecimal.valueOf(900),
+                exception.getDeMinimisSimplifiedNmceCalculation().getGlobeRevenue(),
+                "Deminimis Average/GlobeRevenue should be imported");
+
+        LowTaxJurisdiction lowTax = section.getLowTaxJurisdiction();
+        assertEquals(BigDecimal.valueOf(123), lowTax.getTopUpTaxAmount(),
+                "LowTaxJurisdiction/TopUpTaxAmount should remain canonically imported");
+        TopUpTaxComputation topUpTax = section.getTopUpTaxComputation();
+        assertTrue(topUpTax == null,
+                "Top-up facade should stay empty when only the ambiguous global TopUpTaxAmount is present");
+    }
+
+    private static void assertMissingCanonicalFacadeDataDoesNotDefaultBooleans() {
+        String xml = """
+                <GLOBE_OECD xmlns="urn:oecd:ties:globe:v2">
+                  <GLOBEBody>
+                    <JurisdictionSection>
+                      <RecJurCode>FR</RecJurCode>
+                      <Jurisdiction>FR</Jurisdiction>
+                      <GLoBETax/>
+                    </JurisdictionSection>
+                  </GLOBEBody>
+                </GLOBE_OECD>
+                """;
+
+        GlobeXmlImportResult result = applicationImportWithoutXsdValidation().importXml(xml);
+
+        assertTrue(result.isImported(), "Application import should not crash without facade source data");
+        JurisdictionSection section = result.getDraft().getJurisdictionSections().get(0);
+        assertTrue(section.getSafeHarbourAndExclusion() == null,
+                "Missing safe harbour data should not create false boolean defaults");
+        assertTrue(section.getEtrComputation() == null,
+                "Missing canonical ETRComputation should not create a synthetic ETR facade");
+        assertTrue(section.getTopUpTaxComputation() == null,
+                "Missing top-up source data should not create a synthetic top-up facade");
+        assertEquals("FR", section.getJurisdictionCode(), "JurisdictionSection should still be imported normally");
+    }
+
     private static void assertInvalidXmlRejected() {
         assertThrows(() -> new GlobeXmlImportService().importFromXml(""),
                 "Empty direct import should be rejected");
@@ -215,6 +370,14 @@ public class GlobeXmlImportServiceTest {
         assertTrue(!invalidXsdResult.isImported(), "Invalid XSD import should be refused");
         assertTrue(invalidXsdResult.getXsdValidationResult().hasErrors(),
                 "Invalid XSD import should carry validation errors");
+    }
+
+    private static GlobeXmlImportApplicationService applicationImportWithoutXsdValidation() {
+        return new GlobeXmlImportApplicationService(
+                new AcceptingXsdValidationService(),
+                new GlobeXmlImportService(),
+                new GlobeReturnDraftService(),
+                new GlobeReturnValidationService());
     }
 
     private static GlobeReturn richDraft() {
@@ -362,5 +525,13 @@ public class GlobeXmlImportServiceTest {
             return;
         }
         throw new AssertionError(message);
+    }
+
+    private static final class AcceptingXsdValidationService extends GlobeXmlValidationService {
+
+        @Override
+        public ValidationResult validateXmlAgainstXsd(String xml) {
+            return new ValidationResult();
+        }
     }
 }

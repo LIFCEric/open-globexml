@@ -641,8 +641,9 @@ public class GlobeXmlImportService {
         }
         EtrStatus status = new EtrStatus();
         status.setEtrException(parseEtrException(child(element, "ETRException"), warnings));
+        status.setEtrComputation(parseEtrComputation(child(element, "ETRComputation"), warnings));
         warnUnknownChildren(element, "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus", warnings,
-                "ETRException");
+                "ETRException", "ETRComputation");
         return status;
     }
 
@@ -651,13 +652,116 @@ public class GlobeXmlImportService {
             return null;
         }
         EtrException exception = new EtrException();
+        exception.setDeMinimisSimplifiedNmceCalculation(parseDeMinimisSimplifiedNmceCalculation(
+                child(element, "Deminimis-SimplifiedNMCECalc"), warnings));
         exception.setTransitionalCbcrSafeHarbour(parseTransitionalCbcrSafeHarbour(
                 child(element, "TransitionalCbCRSafeHarbour"), warnings));
         exception.setUtprSafeHarbour(parseUtprSafeHarbour(child(element, "UTPRSafeHarbour"), warnings));
         warnUnknownChildren(element,
                 "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRException", warnings,
-                "TransitionalCbCRSafeHarbour", "UTPRSafeHarbour");
+                "Deminimis-SimplifiedNMCECalc", "TransitionalCbCRSafeHarbour", "UTPRSafeHarbour");
         return exception;
+    }
+
+    private DeMinimisSimplifiedNmceCalculation parseDeMinimisSimplifiedNmceCalculation(
+            Element element,
+            List<String> warnings) {
+        if (element == null) {
+            return null;
+        }
+        DeMinimisSimplifiedNmceCalculation calculation = new DeMinimisSimplifiedNmceCalculation();
+        calculation.setBasis(text(element, "Basis"));
+        Element average = child(element, "Average");
+        if (average != null) {
+            calculation.setRevenue(parseBigDecimal(text(average, "Revenue"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRException"
+                            + "/Deminimis-SimplifiedNMCECalc/Average/Revenue",
+                    warnings));
+            calculation.setGlobeRevenue(parseBigDecimal(text(average, "GlobeRevenue"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRException"
+                            + "/Deminimis-SimplifiedNMCECalc/Average/GlobeRevenue",
+                    warnings));
+            calculation.setNetGlobeIncome(parseBigDecimal(text(average, "NetGlobeIncome"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRException"
+                            + "/Deminimis-SimplifiedNMCECalc/Average/NetGlobeIncome",
+                    warnings));
+            calculation.setFinancialAccountingNetIncomeOrLoss(parseBigDecimal(text(average, "FANIL"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRException"
+                            + "/Deminimis-SimplifiedNMCECalc/Average/FANIL",
+                    warnings));
+            warnUnknownChildren(average,
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRException"
+                            + "/Deminimis-SimplifiedNMCECalc/Average",
+                    warnings, "Revenue", "GlobeRevenue", "NetGlobeIncome", "FANIL");
+        }
+        warnUnknownChildren(element,
+                "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRException"
+                        + "/Deminimis-SimplifiedNMCECalc",
+                warnings, "Basis", "FinancialData", "Average");
+        return calculation.hasAnyValue() ? calculation : null;
+    }
+
+    private EtrComputation parseEtrComputation(Element element, List<String> warnings) {
+        if (element == null) {
+            return null;
+        }
+        EtrComputation computation = new EtrComputation();
+        Element overallComputation = child(element, "OverallComputation");
+        if (overallComputation != null) {
+            computation.setFinancialAccountingNetIncomeOrLoss(parseBigDecimal(text(overallComputation, "FANIL"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation/FANIL",
+                    warnings));
+            Element netGlobeIncome = child(overallComputation, "NetGlobeIncome");
+            if (netGlobeIncome != null) {
+                computation.setGlobeIncomeOrLoss(parseBigDecimal(text(netGlobeIncome, "Total"),
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/NetGlobeIncome/Total",
+                        warnings));
+                warnUnknownChildren(netGlobeIncome,
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/NetGlobeIncome",
+                        warnings, "Total", "Adjustments", "IntShippingIncome");
+            }
+            Element adjustedCoveredTax = child(overallComputation, "AdjustedCoveredTax");
+            if (adjustedCoveredTax != null) {
+                computation.setAdjustedCoveredTaxes(parseBigDecimal(text(adjustedCoveredTax, "Total"),
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/AdjustedCoveredTax/Total",
+                        warnings));
+                warnUnknownChildren(adjustedCoveredTax,
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/AdjustedCoveredTax",
+                        warnings, "Total", "AggregrateCurrentTax", "Adjustments", "PostFilingAdjust",
+                        "DeemedDistTax", "DeferTaxAdjustAmt", "TransBlendCFC");
+            }
+            computation.setEffectiveTaxRate(parseBigDecimal(text(overallComputation, "ETRRate"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation/ETRRate",
+                    warnings));
+            Element substanceExclusion = child(overallComputation, "SubstanceExclusion");
+            if (substanceExclusion != null) {
+                computation.setSubstanceBasedIncomeExclusion(parseBigDecimal(text(substanceExclusion, "Total"),
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/SubstanceExclusion/Total",
+                        warnings));
+                warnUnknownChildren(substanceExclusion,
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/SubstanceExclusion",
+                        warnings, "Total", "PayrollCost", "PayrollMarkUp", "TangibleAssetValue",
+                        "TangibleAssetMarkup", "PEAllocation", "FTEAllocation");
+            }
+            warnUnknownChildren(overallComputation,
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation",
+                    warnings, "FANIL", "AdjustedFANIL", "NetGlobeIncome", "IncomeTaxExpense", "ETRRate",
+                    "TopUpTaxPercentage", "AdjustedCoveredTax", "SubstanceExclusion", "ExcessProfits",
+                    "AdditionalTopUpTax", "QDMTT", "TopUpTax", "ExcessNegTaxExpense");
+        }
+        warnUnknownChildren(element,
+                "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus/ETRComputation",
+                warnings, "CEComputation", "OverallComputation", "Non-MaterialCE");
+        return hasEtrComputationValue(computation) ? computation : null;
     }
 
     private TransitionalCbcrSafeHarbour parseTransitionalCbcrSafeHarbour(Element element, List<String> warnings) {
@@ -1109,6 +1213,16 @@ public class GlobeXmlImportService {
         }
         String trimmedValue = value.trim();
         return trimmedValue.isEmpty() ? null : trimmedValue;
+    }
+
+    private boolean hasEtrComputationValue(EtrComputation computation) {
+        return computation != null
+                && (computation.getFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getGlobeIncomeOrLoss() != null
+                        || computation.getAdjustedCoveredTaxes() != null
+                        || computation.getEffectiveTaxRate() != null
+                        || computation.getSubstanceBasedIncomeExclusion() != null
+                        || computation.getAdditionalTopUpTax() != null);
     }
 
     private void warnUnknownChildren(Element element, String path, List<String> warnings, String... knownChildren) {
