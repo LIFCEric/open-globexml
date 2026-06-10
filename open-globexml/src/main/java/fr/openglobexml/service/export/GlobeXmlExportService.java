@@ -5,8 +5,10 @@ import fr.openglobexml.model.AdditionalDataPoint;
 import fr.openglobexml.model.AdjustedCoveredTaxDifference;
 import fr.openglobexml.model.ConstituentEntity;
 import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.DeMinimisSimplifiedNmceCalculation;
 import fr.openglobexml.model.EntityIdentification;
 import fr.openglobexml.model.Etr;
+import fr.openglobexml.model.EtrComputation;
 import fr.openglobexml.model.EtrElection;
 import fr.openglobexml.model.EtrException;
 import fr.openglobexml.model.EtrStatus;
@@ -34,9 +36,11 @@ import fr.openglobexml.model.QiirException;
 import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.ReportDifference;
+import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
+import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.TransitionalCbcrSafeHarbour;
 import fr.openglobexml.model.UTPRAttribution;
 import fr.openglobexml.model.Upe;
@@ -79,10 +83,21 @@ public class GlobeXmlExportService {
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
+    private final JurisdictionSectionFacadeCanonicalizationService facadeCanonicalizationService;
+
+    public GlobeXmlExportService() {
+        this(new JurisdictionSectionFacadeCanonicalizationService());
+    }
+
+    public GlobeXmlExportService(JurisdictionSectionFacadeCanonicalizationService facadeCanonicalizationService) {
+        this.facadeCanonicalizationService = facadeCanonicalizationService;
+    }
+
     public String exportToXml(GlobeReturn draft) {
         if (draft == null) {
             throw new IllegalArgumentException("Le brouillon GloBE est obligatoire pour generer l'export XML.");
         }
+        facadeCanonicalizationService.canonicalize(draft);
 
         try {
             Document document = newDocument();
@@ -447,7 +462,7 @@ public class GlobeXmlExportService {
             return;
         }
         for (JurisdictionSection section : sections) {
-            if (section == null || !hasJurisdictionSectionData(section)) {
+            if (section == null || !hasJurisdictionSectionData(section) || !canAppendJurisdictionSection(section)) {
                 continue;
             }
             Element sectionElement = appendChild(parent, "JurisdictionSection");
@@ -540,7 +555,7 @@ public class GlobeXmlExportService {
             return;
         }
         for (Etr etr : etrs) {
-            if (etr == null || !etr.hasAnyValue()) {
+            if (!hasExportableEtrData(etr)) {
                 continue;
             }
             Element etrElement = appendChild(parent, "ETR");
@@ -552,23 +567,37 @@ public class GlobeXmlExportService {
 
     private void appendEtrStatus(Element parent, EtrStatus status) {
         Element statusElement = appendChild(parent, "ETRStatus");
-        if (status == null || !status.hasAnyValue()) {
+        if (status == null) {
             return;
         }
         appendEtrException(statusElement, status.getEtrException());
+        appendEtrComputation(statusElement, status.getEtrComputation());
     }
 
     private void appendEtrException(Element parent, EtrException exception) {
-        if (exception == null || !exception.hasAnyValue()) {
+        if (!hasExportableEtrException(exception)) {
             return;
         }
         Element exceptionElement = appendChild(parent, "ETRException");
+        appendDeMinimisSimplifiedNmceCalculation(
+                exceptionElement,
+                exception.getDeMinimisSimplifiedNmceCalculation());
         appendTransitionalCbcrSafeHarbour(exceptionElement, exception.getTransitionalCbcrSafeHarbour());
         appendUtprSafeHarbour(exceptionElement, exception.getUtprSafeHarbour());
     }
 
+    private void appendDeMinimisSimplifiedNmceCalculation(
+            Element parent,
+            DeMinimisSimplifiedNmceCalculation calculation) {
+        /*
+         * The XSD requires FinancialData entries with Year plus an Average block.
+         * The current Java model only stores the simplified Average values, so exporting
+         * this block would either be empty or XSD-invalid.
+         */
+    }
+
     private void appendTransitionalCbcrSafeHarbour(Element parent, TransitionalCbcrSafeHarbour safeHarbour) {
-        if (safeHarbour == null || !safeHarbour.hasAnyValue()) {
+        if (!canAppendTransitionalCbcrSafeHarbour(safeHarbour)) {
             return;
         }
         Element safeHarbourElement = appendChild(parent, "TransitionalCbCRSafeHarbour");
@@ -578,11 +607,43 @@ public class GlobeXmlExportService {
     }
 
     private void appendUtprSafeHarbour(Element parent, UtprSafeHarbour safeHarbour) {
-        if (safeHarbour == null || !safeHarbour.hasAnyValue()) {
+        if (!canAppendUtprSafeHarbour(safeHarbour)) {
             return;
         }
         Element safeHarbourElement = appendChild(parent, "UTPRSafeHarbour");
         appendText(safeHarbourElement, "CITRate", formatPercentage(safeHarbour.getCitRate()));
+    }
+
+    private void appendEtrComputation(Element parent, EtrComputation computation) {
+        if (!canAppendOverallComputation(computation)) {
+            return;
+        }
+        Element computationElement = appendChild(parent, "ETRComputation");
+        Element overallComputation = appendChild(computationElement, "OverallComputation");
+        appendText(overallComputation, "FANIL", formatInteger(computation.getFinancialAccountingNetIncomeOrLoss()));
+        appendText(overallComputation, "AdjustedFANIL",
+                formatInteger(computation.getAdjustedFinancialAccountingNetIncomeOrLoss()));
+        Element netGlobeIncome = appendChild(overallComputation, "NetGlobeIncome");
+        appendText(netGlobeIncome, "Total", formatInteger(computation.getGlobeIncomeOrLoss()));
+        appendText(overallComputation, "IncomeTaxExpense", formatInteger(computation.getIncomeTaxExpense()));
+        appendText(overallComputation, "ETRRate", formatPercentage(computation.getEffectiveTaxRate()));
+        appendText(overallComputation, "TopUpTaxPercentage", formatPercentage(computation.getTopUpTaxPercentage()));
+        /*
+         * adjustedCoveredTaxes, substanceBasedIncomeExclusion and additionalTopUpTax are facade totals.
+         * The corresponding XSD subtrees require more detailed canonical children, so they are not
+         * emitted here until the model captures those details.
+         */
+        appendText(overallComputation, "ExcessProfits", formatInteger(computation.getExcessProfits()));
+        appendText(overallComputation, "TopUpTax", formatInteger(computation.getTopUpTax()));
+        Element excessNegativeTaxExpense = appendChild(overallComputation, "ExcessNegTaxExpense");
+        appendText(excessNegativeTaxExpense, "PriorYearBalance",
+                formatInteger(computation.getExcessNegativeTaxExpensePriorYearBalance()));
+        appendText(excessNegativeTaxExpense, "GeneratedInRFY",
+                formatInteger(computation.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear()));
+        appendText(excessNegativeTaxExpense, "UtilizedInRFY",
+                formatInteger(computation.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear()));
+        appendText(excessNegativeTaxExpense, "Remaining",
+                formatInteger(computation.getExcessNegativeTaxExpenseRemaining()));
     }
 
     private void appendEtrElection(Element parent, EtrElection election) {
@@ -594,7 +655,7 @@ public class GlobeXmlExportService {
     }
 
     private void appendInitialInternationalActivity(Element parent, InitialInternationalActivity activity) {
-        if (activity == null || !activity.hasAnyValue()) {
+        if (!canAppendInitialInternationalActivity(activity)) {
             return;
         }
         Element activityElement = appendChild(parent, "InitialIntActivity");
@@ -886,6 +947,74 @@ public class GlobeXmlExportService {
         return normalizedValue.stripTrailingZeros().toPlainString();
     }
 
+    private boolean hasExportableEtrData(Etr etr) {
+        return etr != null
+                && (etr.getSubgroup() != null && etr.getSubgroup().hasAnyValue()
+                        || etr.getElection() != null && etr.getElection().hasAnyValue()
+                        || hasExportableEtrStatus(etr.getEtrStatus()));
+    }
+
+    private boolean hasExportableEtrStatus(EtrStatus status) {
+        return status != null
+                && (hasExportableEtrException(status.getEtrException())
+                        || canAppendOverallComputation(status.getEtrComputation()));
+    }
+
+    private boolean hasExportableEtrException(EtrException exception) {
+        return exception != null
+                && (canAppendDeMinimisSimplifiedNmceCalculation(
+                        exception.getDeMinimisSimplifiedNmceCalculation())
+                        || canAppendTransitionalCbcrSafeHarbour(exception.getTransitionalCbcrSafeHarbour())
+                        || canAppendUtprSafeHarbour(exception.getUtprSafeHarbour()));
+    }
+
+    private boolean canAppendDeMinimisSimplifiedNmceCalculation(
+            DeMinimisSimplifiedNmceCalculation calculation) {
+        return false;
+    }
+
+    private boolean canAppendTransitionalCbcrSafeHarbour(TransitionalCbcrSafeHarbour safeHarbour) {
+        return safeHarbour != null && safeHarbour.getProfit() != null;
+    }
+
+    private boolean canAppendUtprSafeHarbour(UtprSafeHarbour safeHarbour) {
+        return safeHarbour != null && safeHarbour.getCitRate() != null;
+    }
+
+    private boolean canAppendOverallComputation(EtrComputation computation) {
+        return computation != null
+                && computation.getFinancialAccountingNetIncomeOrLoss() != null
+                && computation.getAdjustedFinancialAccountingNetIncomeOrLoss() != null
+                && computation.getGlobeIncomeOrLoss() != null
+                && computation.getIncomeTaxExpense() != null
+                && computation.getEffectiveTaxRate() != null
+                && computation.getTopUpTaxPercentage() != null
+                && computation.getExcessProfits() != null
+                && computation.getTopUpTax() != null
+                && computation.getExcessNegativeTaxExpensePriorYearBalance() != null
+                && computation.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() != null
+                && computation.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() != null
+                && computation.getExcessNegativeTaxExpenseRemaining() != null;
+    }
+
+    private boolean canAppendInitialInternationalActivity(InitialInternationalActivity activity) {
+        return activity != null
+                && activity.getStartDate() != null
+                && hasText(activity.getReferenceJurisdictionCode())
+                && activity.getReferenceTangibleAssetValue() != null
+                && activity.getOtherJurisdictions() != null
+                && activity.getOtherJurisdictions().stream()
+                        .anyMatch(jurisdiction -> jurisdiction != null
+                                && hasText(jurisdiction.getJurisdictionCode())
+                                && jurisdiction.getTangibleAssetValue() != null);
+    }
+
+    private boolean canAppendJurisdictionSection(JurisdictionSection section) {
+        return hasTextValue(section.getRecipientJurisdictionCodes())
+                && hasText(section.getJurisdictionCode())
+                && hasCompleteDocSpec(section.getDocSpec());
+    }
+
     private boolean hasGeneralSectionData(GeneralSection section) {
         return section != null
                 && (hasDocSpecData(section.getDocSpec())
@@ -966,6 +1095,9 @@ public class GlobeXmlExportService {
                         || hasText(section.getLocalCurrencyCode())
                         || section.getGlobeTax() != null && section.getGlobeTax().hasAnyValue()
                         || section.getLowTaxJurisdiction() != null && section.getLowTaxJurisdiction().hasAnyValue()
+                        || hasSafeHarbourFacadeData(section.getSafeHarbourAndExclusion())
+                        || hasEtrComputationData(section.getEtrComputation())
+                        || hasTopUpTaxComputationData(section.getTopUpTaxComputation())
                         || hasText(section.getAdditionalInfo())
                         || hasAdditionalDataPointData(section.getAdditionalDataPoints()));
     }
@@ -997,6 +1129,48 @@ public class GlobeXmlExportService {
                 && (hasText(docSpec.getDocTypeIndic())
                         || hasText(docSpec.getDocRefId())
                         || hasText(docSpec.getCorrDocRefId()));
+    }
+
+    private boolean hasCompleteDocSpec(DocSpec docSpec) {
+        return docSpec != null && hasText(docSpec.getDocTypeIndic()) && hasText(docSpec.getDocRefId());
+    }
+
+    private boolean hasSafeHarbourFacadeData(SafeHarbourAndExclusion safeHarbour) {
+        return safeHarbour != null
+                && (hasText(safeHarbour.getSelectedSafeHarbour())
+                        || safeHarbour.getDeMinimisElection() != null
+                        || safeHarbour.getTransitionalCbcrSafeHarbour() != null
+                        || safeHarbour.getTransitionalUtprSafeHarbour() != null
+                        || safeHarbour.getQdmttSafeHarbour() != null
+                        || safeHarbour.getInitialPhaseOfInternationalActivity() != null);
+    }
+
+    private boolean hasEtrComputationData(EtrComputation computation) {
+        return computation != null
+                && (computation.getFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getAdjustedFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getGlobeIncomeOrLoss() != null
+                        || computation.getAdjustedCoveredTaxes() != null
+                        || computation.getIncomeTaxExpense() != null
+                        || computation.getEffectiveTaxRate() != null
+                        || computation.getTopUpTaxPercentage() != null
+                        || computation.getSubstanceBasedIncomeExclusion() != null
+                        || computation.getAdditionalTopUpTax() != null
+                        || computation.getExcessProfits() != null
+                        || computation.getTopUpTax() != null
+                        || computation.getExcessNegativeTaxExpensePriorYearBalance() != null
+                        || computation.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseRemaining() != null);
+    }
+
+    private boolean hasTopUpTaxComputationData(TopUpTaxComputation computation) {
+        return computation != null
+                && (computation.getQdmttTopUpTax() != null
+                        || computation.getGlobeTopUpTax() != null
+                        || computation.getDomesticTopUpTax() != null
+                        || computation.getAllocatedTopUpTax() != null
+                        || computation.getResidualTopUpTax() != null);
     }
 
     private boolean hasAdditionalDataPointData(List<AdditionalDataPoint> points) {

@@ -712,6 +712,11 @@ public class GlobeXmlImportService {
                     "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
                             + "/ETRComputation/OverallComputation/FANIL",
                     warnings));
+            computation.setAdjustedFinancialAccountingNetIncomeOrLoss(parseBigDecimal(
+                    text(overallComputation, "AdjustedFANIL"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation/AdjustedFANIL",
+                    warnings));
             Element netGlobeIncome = child(overallComputation, "NetGlobeIncome");
             if (netGlobeIncome != null) {
                 computation.setGlobeIncomeOrLoss(parseBigDecimal(text(netGlobeIncome, "Total"),
@@ -735,9 +740,17 @@ public class GlobeXmlImportService {
                         warnings, "Total", "AggregrateCurrentTax", "Adjustments", "PostFilingAdjust",
                         "DeemedDistTax", "DeferTaxAdjustAmt", "TransBlendCFC");
             }
+            computation.setIncomeTaxExpense(parseBigDecimal(text(overallComputation, "IncomeTaxExpense"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation/IncomeTaxExpense",
+                    warnings));
             computation.setEffectiveTaxRate(parseBigDecimal(text(overallComputation, "ETRRate"),
                     "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
                             + "/ETRComputation/OverallComputation/ETRRate",
+                    warnings));
+            computation.setTopUpTaxPercentage(parseBigDecimal(text(overallComputation, "TopUpTaxPercentage"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation/TopUpTaxPercentage",
                     warnings));
             Element substanceExclusion = child(overallComputation, "SubstanceExclusion");
             if (substanceExclusion != null) {
@@ -750,6 +763,41 @@ public class GlobeXmlImportService {
                                 + "/ETRComputation/OverallComputation/SubstanceExclusion",
                         warnings, "Total", "PayrollCost", "PayrollMarkUp", "TangibleAssetValue",
                         "TangibleAssetMarkup", "PEAllocation", "FTEAllocation");
+            }
+            computation.setExcessProfits(parseBigDecimal(text(overallComputation, "ExcessProfits"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation/ExcessProfits",
+                    warnings));
+            computation.setTopUpTax(parseBigDecimal(text(overallComputation, "TopUpTax"),
+                    "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                            + "/ETRComputation/OverallComputation/TopUpTax",
+                    warnings));
+            Element excessNegativeTaxExpense = child(overallComputation, "ExcessNegTaxExpense");
+            if (excessNegativeTaxExpense != null) {
+                computation.setExcessNegativeTaxExpensePriorYearBalance(parseBigDecimal(
+                        text(excessNegativeTaxExpense, "PriorYearBalance"),
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/ExcessNegTaxExpense/PriorYearBalance",
+                        warnings));
+                computation.setExcessNegativeTaxExpenseGeneratedInReportingFiscalYear(parseBigDecimal(
+                        text(excessNegativeTaxExpense, "GeneratedInRFY"),
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/ExcessNegTaxExpense/GeneratedInRFY",
+                        warnings));
+                computation.setExcessNegativeTaxExpenseUtilizedInReportingFiscalYear(parseBigDecimal(
+                        text(excessNegativeTaxExpense, "UtilizedInRFY"),
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/ExcessNegTaxExpense/UtilizedInRFY",
+                        warnings));
+                computation.setExcessNegativeTaxExpenseRemaining(parseBigDecimal(
+                        text(excessNegativeTaxExpense, "Remaining"),
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/ExcessNegTaxExpense/Remaining",
+                        warnings));
+                warnUnknownChildren(excessNegativeTaxExpense,
+                        "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
+                                + "/ETRComputation/OverallComputation/ExcessNegTaxExpense",
+                        warnings, "PriorYearBalance", "GeneratedInRFY", "UtilizedInRFY", "Remaining");
             }
             warnUnknownChildren(overallComputation,
                     "/GLOBE_OECD/GLOBEBody/JurisdictionSection/GLoBETax/ETR/ETRStatus"
@@ -1218,11 +1266,20 @@ public class GlobeXmlImportService {
     private boolean hasEtrComputationValue(EtrComputation computation) {
         return computation != null
                 && (computation.getFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getAdjustedFinancialAccountingNetIncomeOrLoss() != null
                         || computation.getGlobeIncomeOrLoss() != null
                         || computation.getAdjustedCoveredTaxes() != null
+                        || computation.getIncomeTaxExpense() != null
                         || computation.getEffectiveTaxRate() != null
+                        || computation.getTopUpTaxPercentage() != null
                         || computation.getSubstanceBasedIncomeExclusion() != null
-                        || computation.getAdditionalTopUpTax() != null);
+                        || computation.getAdditionalTopUpTax() != null
+                        || computation.getExcessProfits() != null
+                        || computation.getTopUpTax() != null
+                        || computation.getExcessNegativeTaxExpensePriorYearBalance() != null
+                        || computation.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseRemaining() != null);
     }
 
     private void warnUnknownChildren(Element element, String path, List<String> warnings, String... knownChildren) {

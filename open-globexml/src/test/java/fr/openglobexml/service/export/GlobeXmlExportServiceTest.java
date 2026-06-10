@@ -2,12 +2,16 @@ package fr.openglobexml.service.export;
 
 import fr.openglobexml.model.AccountingInfo;
 import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.EtrComputation;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GlobeReturn;
+import fr.openglobexml.model.GlobeTax;
+import fr.openglobexml.model.JurisdictionSection;
 import fr.openglobexml.model.JurisdictionSubgroup;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.ReportingPeriod;
+import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
@@ -20,6 +24,7 @@ import org.w3c.dom.Document;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,6 +54,12 @@ public class GlobeXmlExportServiceTest {
         assertSummaryWithSubgroupExport();
         assertRepeatedSummaryForDistinctSubgroups();
         assertSummaryValidationRules();
+        assertJurisdictionFacadeSafeHarbourExportsToExistingSummary();
+        assertJurisdictionFacadeSafeHarbourCreatesSummaryWhenExportable();
+        assertJurisdictionFacadeSafeHarbourDoesNotDuplicateSummaryCode();
+        assertFacadeSafeHarbourBooleansDoNotCreateEmptyExceptionBlocks();
+        assertCanonicalEtrComputationExport();
+        assertNoFacadeExportRemainsStable();
     }
 
     private static GlobeReturn minimalDraft() {
@@ -178,6 +189,107 @@ public class GlobeXmlExportServiceTest {
         assertHasValidationCode(validationService.validateSummary(invalidRanges), "enum.invalid");
     }
 
+    private static void assertJurisdictionFacadeSafeHarbourExportsToExistingSummary() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        draft.setSummaries(List.of(summary("FR2024123456789SUM008", "FR", null, null, null)));
+        draft.setJurisdictionSections(List.of(jurisdictionSectionWithSafeHarbour(
+                "FR2024123456789JUR001",
+                "FR",
+                "GIR1201")));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertContains(xml, "<SafeHarbour>GIR1201</SafeHarbour>");
+        assertCount(xml, "<Summary>", 1);
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertJurisdictionFacadeSafeHarbourCreatesSummaryWhenExportable() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        draft.setJurisdictionSections(List.of(jurisdictionSectionWithSafeHarbour(
+                "FR2024123456789JUR002",
+                "FR",
+                "GIR1203")));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertContains(xml, "<Summary>");
+        assertContains(xml, "<JurisdictionName>FR</JurisdictionName>");
+        assertContains(xml, "<SafeHarbour>GIR1203</SafeHarbour>");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertJurisdictionFacadeSafeHarbourDoesNotDuplicateSummaryCode() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        Summary summary = summary("FR2024123456789SUM009", "FR", null, null, null);
+        summary.setSafeHarbours(List.of("GIR1201"));
+        draft.setSummaries(List.of(summary));
+        draft.setJurisdictionSections(List.of(jurisdictionSectionWithSafeHarbour(
+                "FR2024123456789JUR003",
+                "FR",
+                "GIR1201")));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertCount(xml, "<SafeHarbour>GIR1201</SafeHarbour>", 1);
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertFacadeSafeHarbourBooleansDoNotCreateEmptyExceptionBlocks() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        JurisdictionSection section = jurisdictionSection("FR2024123456789JUR004", "FR");
+        SafeHarbourAndExclusion safeHarbour = new SafeHarbourAndExclusion();
+        safeHarbour.setTransitionalCbcrSafeHarbour(Boolean.TRUE);
+        safeHarbour.setTransitionalUtprSafeHarbour(Boolean.TRUE);
+        safeHarbour.setInitialPhaseOfInternationalActivity(Boolean.TRUE);
+        section.setSafeHarbourAndExclusion(safeHarbour);
+        draft.setJurisdictionSections(List.of(section));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertNotContains(xml, "<TransitionalCbCRSafeHarbour>");
+        assertNotContains(xml, "<UTPRSafeHarbour>");
+        assertNotContains(xml, "<InitialIntActivity>");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertCanonicalEtrComputationExport() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        JurisdictionSection section = jurisdictionSection("FR2024123456789JUR005", "FR");
+        section.setEtrComputation(completeOverallComputation());
+        draft.setJurisdictionSections(List.of(section));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+
+        assertContains(xml, "<ETRComputation>");
+        assertContains(xml, "<OverallComputation>");
+        assertContains(xml, "<FANIL>1000</FANIL>");
+        assertContains(xml, "<AdjustedFANIL>950</AdjustedFANIL>");
+        assertContains(xml, "<NetGlobeIncome>");
+        assertContains(xml, "<IncomeTaxExpense>120</IncomeTaxExpense>");
+        assertContains(xml, "<ETRRate>0.12</ETRRate>");
+        assertContains(xml, "<TopUpTaxPercentage>0.03</TopUpTaxPercentage>");
+        assertContains(xml, "<ExcessProfits>700</ExcessProfits>");
+        assertContains(xml, "<TopUpTax>21</TopUpTax>");
+        assertContains(xml, "<ExcessNegTaxExpense>");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertNoFacadeExportRemainsStable() {
+        GlobeReturn draft = minimalDraft();
+        GlobeXmlExportService exportService = new GlobeXmlExportService();
+
+        String firstXml = exportService.exportToXml(draft);
+        String secondXml = exportService.exportToXml(draft);
+
+        assertEquals(firstXml, secondXml, "Export without jurisdiction facades should remain stable");
+    }
+
     private static void assertMessageRefIdLengthValidation() {
         GlobeReturn draft = minimalDraft();
         draft.getMessageSpec().setMessageRefId("FR2024FR" + "A".repeat(163));
@@ -207,6 +319,43 @@ public class GlobeXmlExportServiceTest {
         return summary;
     }
 
+    private static JurisdictionSection jurisdictionSection(String docRefId, String jurisdictionCode) {
+        JurisdictionSection section = new JurisdictionSection();
+        section.setDocSpec(docSpec(docRefId));
+        section.setRecipientJurisdictionCodes(List.of("FR"));
+        section.setJurisdictionCode(jurisdictionCode);
+        section.setGlobeTax(new GlobeTax());
+        return section;
+    }
+
+    private static JurisdictionSection jurisdictionSectionWithSafeHarbour(
+            String docRefId,
+            String jurisdictionCode,
+            String safeHarbourCode) {
+        JurisdictionSection section = jurisdictionSection(docRefId, jurisdictionCode);
+        SafeHarbourAndExclusion safeHarbour = new SafeHarbourAndExclusion();
+        safeHarbour.setSelectedSafeHarbour(safeHarbourCode);
+        section.setSafeHarbourAndExclusion(safeHarbour);
+        return section;
+    }
+
+    private static EtrComputation completeOverallComputation() {
+        EtrComputation computation = new EtrComputation();
+        computation.setFinancialAccountingNetIncomeOrLoss(BigDecimal.valueOf(1000));
+        computation.setAdjustedFinancialAccountingNetIncomeOrLoss(BigDecimal.valueOf(950));
+        computation.setGlobeIncomeOrLoss(BigDecimal.valueOf(800));
+        computation.setIncomeTaxExpense(BigDecimal.valueOf(120));
+        computation.setEffectiveTaxRate(new BigDecimal("0.12"));
+        computation.setTopUpTaxPercentage(new BigDecimal("0.03"));
+        computation.setExcessProfits(BigDecimal.valueOf(700));
+        computation.setTopUpTax(BigDecimal.valueOf(21));
+        computation.setExcessNegativeTaxExpensePriorYearBalance(BigDecimal.ZERO);
+        computation.setExcessNegativeTaxExpenseGeneratedInReportingFiscalYear(BigDecimal.ZERO);
+        computation.setExcessNegativeTaxExpenseUtilizedInReportingFiscalYear(BigDecimal.ZERO);
+        computation.setExcessNegativeTaxExpenseRemaining(BigDecimal.ZERO);
+        return computation;
+    }
+
     private static JurisdictionSubgroup subgroup(String tinValue, String issuedBy, String typeOfTin, String type) {
         JurisdictionSubgroup subgroup = new JurisdictionSubgroup();
         Tin tin = new Tin(tinValue);
@@ -224,9 +373,21 @@ public class GlobeXmlExportServiceTest {
         return docSpec;
     }
 
+    private static void assertEquals(Object expected, Object actual, String message) {
+        if (expected == null ? actual != null : !expected.equals(actual)) {
+            throw new AssertionError(message + " - expected " + expected + " but found " + actual);
+        }
+    }
+
     private static void assertContains(String xml, String expectedText) {
         if (!xml.contains(expectedText)) {
             throw new AssertionError("XML should contain " + expectedText);
+        }
+    }
+
+    private static void assertNotContains(String xml, String unexpectedText) {
+        if (xml.contains(unexpectedText)) {
+            throw new AssertionError("XML should not contain " + unexpectedText);
         }
     }
 

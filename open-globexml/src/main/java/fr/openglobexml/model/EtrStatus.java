@@ -32,10 +32,19 @@ public class EtrStatus {
     private boolean hasEtrComputationValue(EtrComputation value) {
         return value != null
                 && (value.getFinancialAccountingNetIncomeOrLoss() != null
+                        || value.getAdjustedFinancialAccountingNetIncomeOrLoss() != null
                         || value.getGlobeIncomeOrLoss() != null
                         || value.getAdjustedCoveredTaxes() != null
+                        || value.getIncomeTaxExpense() != null
                         || value.getEffectiveTaxRate() != null
+                        || value.getTopUpTaxPercentage() != null
                         || value.getSubstanceBasedIncomeExclusion() != null
-                        || value.getAdditionalTopUpTax() != null);
+                        || value.getAdditionalTopUpTax() != null
+                        || value.getExcessProfits() != null
+                        || value.getTopUpTax() != null
+                        || value.getExcessNegativeTaxExpensePriorYearBalance() != null
+                        || value.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() != null
+                        || value.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() != null
+                        || value.getExcessNegativeTaxExpenseRemaining() != null);
     }
 }

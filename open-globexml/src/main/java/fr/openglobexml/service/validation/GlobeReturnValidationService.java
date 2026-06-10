@@ -1151,6 +1151,7 @@ public class GlobeReturnValidationService {
             return;
         }
         checkUnitPercentage(result, path + ".effectiveTaxRate", computation.getEffectiveTaxRate());
+        checkUnitPercentage(result, path + ".topUpTaxPercentage", computation.getTopUpTaxPercentage());
     }
 
     private void validateTopUpTaxComputation(

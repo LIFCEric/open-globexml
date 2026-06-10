@@ -123,20 +123,51 @@ public class JurisdictionSectionFacadeHydrationService {
         if (target.getFinancialAccountingNetIncomeOrLoss() == null) {
             target.setFinancialAccountingNetIncomeOrLoss(source.getFinancialAccountingNetIncomeOrLoss());
         }
+        if (target.getAdjustedFinancialAccountingNetIncomeOrLoss() == null) {
+            target.setAdjustedFinancialAccountingNetIncomeOrLoss(
+                    source.getAdjustedFinancialAccountingNetIncomeOrLoss());
+        }
         if (target.getGlobeIncomeOrLoss() == null) {
             target.setGlobeIncomeOrLoss(source.getGlobeIncomeOrLoss());
         }
         if (target.getAdjustedCoveredTaxes() == null) {
             target.setAdjustedCoveredTaxes(source.getAdjustedCoveredTaxes());
         }
+        if (target.getIncomeTaxExpense() == null) {
+            target.setIncomeTaxExpense(source.getIncomeTaxExpense());
+        }
         if (target.getEffectiveTaxRate() == null) {
             target.setEffectiveTaxRate(source.getEffectiveTaxRate());
+        }
+        if (target.getTopUpTaxPercentage() == null) {
+            target.setTopUpTaxPercentage(source.getTopUpTaxPercentage());
         }
         if (target.getSubstanceBasedIncomeExclusion() == null) {
             target.setSubstanceBasedIncomeExclusion(source.getSubstanceBasedIncomeExclusion());
         }
         if (target.getAdditionalTopUpTax() == null) {
             target.setAdditionalTopUpTax(source.getAdditionalTopUpTax());
+        }
+        if (target.getExcessProfits() == null) {
+            target.setExcessProfits(source.getExcessProfits());
+        }
+        if (target.getTopUpTax() == null) {
+            target.setTopUpTax(source.getTopUpTax());
+        }
+        if (target.getExcessNegativeTaxExpensePriorYearBalance() == null) {
+            target.setExcessNegativeTaxExpensePriorYearBalance(
+                    source.getExcessNegativeTaxExpensePriorYearBalance());
+        }
+        if (target.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() == null) {
+            target.setExcessNegativeTaxExpenseGeneratedInReportingFiscalYear(
+                    source.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear());
+        }
+        if (target.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() == null) {
+            target.setExcessNegativeTaxExpenseUtilizedInReportingFiscalYear(
+                    source.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear());
+        }
+        if (target.getExcessNegativeTaxExpenseRemaining() == null) {
+            target.setExcessNegativeTaxExpenseRemaining(source.getExcessNegativeTaxExpenseRemaining());
         }
     }
 
@@ -191,11 +222,20 @@ public class JurisdictionSectionFacadeHydrationService {
     private boolean hasEtrComputationValue(EtrComputation computation) {
         return computation != null
                 && (computation.getFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getAdjustedFinancialAccountingNetIncomeOrLoss() != null
                         || computation.getGlobeIncomeOrLoss() != null
                         || computation.getAdjustedCoveredTaxes() != null
+                        || computation.getIncomeTaxExpense() != null
                         || computation.getEffectiveTaxRate() != null
+                        || computation.getTopUpTaxPercentage() != null
                         || computation.getSubstanceBasedIncomeExclusion() != null
-                        || computation.getAdditionalTopUpTax() != null);
+                        || computation.getAdditionalTopUpTax() != null
+                        || computation.getExcessProfits() != null
+                        || computation.getTopUpTax() != null
+                        || computation.getExcessNegativeTaxExpensePriorYearBalance() != null
+                        || computation.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseRemaining() != null);
     }
 
     private String firstText(List<String> values) {
