@@ -4,6 +4,7 @@ import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GlobeReturn;
 import fr.openglobexml.model.MessageSpec;
+import fr.openglobexml.service.export.GzipCompressionService;
 import fr.openglobexml.service.export.GlobeXmlExportService;
 import fr.openglobexml.service.export.GlobeXmlValidationService;
 import fr.openglobexml.service.identifier.FrenchIdentifierService;
@@ -17,10 +18,13 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Dedicated download endpoint for the current session draft XML export.
@@ -28,13 +32,17 @@ import java.time.LocalDate;
 @WebServlet("/export/xml")
 public class XmlExportController extends HttpServlet {
 
+    static final long MAX_UNCOMPRESSED_FILE_SIZE_BYTES = 20L * 1024L * 1024L;
     private static final long serialVersionUID = 1L;
+    private static final DateTimeFormatter FILE_TIMESTAMP_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss-SSS'Z'");
 
     private final DraftSessionManager sessionManager;
     private final GlobeReturnValidationService draftValidationService;
     private final GlobeXmlExportService exportService;
     private final GlobeXmlValidationService xmlValidationService;
     private final FrenchIdentifierService frenchIdentifierService;
+    private final GzipCompressionService gzipCompressionService;
 
     public XmlExportController() {
         this.sessionManager = new DraftSessionManager();
@@ -42,6 +50,7 @@ public class XmlExportController extends HttpServlet {
         this.exportService = new GlobeXmlExportService();
         this.xmlValidationService = new GlobeXmlValidationService();
         this.frenchIdentifierService = new FrenchIdentifierService();
+        this.gzipCompressionService = new GzipCompressionService();
     }
 
     @Override
@@ -71,12 +80,23 @@ public class XmlExportController extends HttpServlet {
             return;
         }
 
-        byte[] xmlBytes = exportService.exportToUtf8Bytes(draft);
-        response.setCharacterEncoding("UTF-8");
-        response.setContentType("application/xml; charset=UTF-8");
+        byte[] xmlBytes = xml.getBytes(StandardCharsets.UTF_8);
+        if (xmlBytes.length > MAX_UNCOMPRESSED_FILE_SIZE_BYTES) {
+            ValidationResult sizeValidationResult = new ValidationResult();
+            sizeValidationResult.addBlocking("xml", "xml.export.tooLarge",
+                    "Le fichier XML depasse la limite de 20 Mo avant compression. Scindez la declaration avant depot.");
+            storeValidationResult(request, sizeValidationResult);
+            setFlashMessage(request, "Export XML refuse : le fichier depasse la limite de 20 Mo avant compression.");
+            redirectToExportStep(request, response);
+            return;
+        }
+
+        byte[] gzipBytes = gzipCompressionService.compress(xmlBytes);
+        response.setContentType("application/gzip");
+        response.setHeader("Content-Encoding", "gzip");
         response.setHeader("Content-Disposition", "attachment; filename=\"" + buildFileName(draft) + "\"");
-        response.setContentLengthLong(xmlBytes.length);
-        response.getOutputStream().write(xmlBytes);
+        response.setContentLengthLong(gzipBytes.length);
+        response.getOutputStream().write(gzipBytes);
     }
 
     private void storeValidationResult(HttpServletRequest request, ValidationResult validationResult) {
@@ -96,29 +116,30 @@ public class XmlExportController extends HttpServlet {
     }
 
     private String buildFileName(GlobeReturn draft) {
-        String siren = frenchIdentifierService.normalizeSirenOrIdsp(resolveSiren(draft));
-        if (siren == null || siren.isBlank()) {
-            siren = "SANS_SIREN";
+        String declarantIdentifier = frenchIdentifierService.normalizeSirenOrIdsp(resolveDeclarantIdentifier(draft));
+        if (declarantIdentifier == null || declarantIdentifier.isBlank()) {
+            declarantIdentifier = "SANSID";
         }
 
-        int year = resolveReportingYear(draft);
-        return "GIR_" + siren + "_" + year + ".xml";
+        int filingYear = resolveFilingYear(draft);
+        String timestamp = FILE_TIMESTAMP_FORMATTER.format(OffsetDateTime.now(ZoneOffset.UTC));
+        return "P2_" + filingYear + "_" + declarantIdentifier + "_" + timestamp + ".xml.gz";
     }
 
-    private String resolveSiren(GlobeReturn draft) {
+    private String resolveDeclarantIdentifier(GlobeReturn draft) {
         FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
         FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
         return filingEntity != null ? filingEntity.getTin() : null;
     }
 
-    private int resolveReportingYear(GlobeReturn draft) {
+    private int resolveFilingYear(GlobeReturn draft) {
+        FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
+        if (filingInfo != null && filingInfo.getPeriod() != null && filingInfo.getPeriod().getStartDate() != null) {
+            return filingInfo.getPeriod().getStartDate().getYear();
+        }
         MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
         if (messageSpec != null && messageSpec.getReportingPeriod() != null) {
             return messageSpec.getReportingPeriod().getYear();
-        }
-        FilingInfo filingInfo = draft != null ? draft.getFilingInfo() : null;
-        if (filingInfo != null && filingInfo.getPeriod() != null && filingInfo.getPeriod().getEndDate() != null) {
-            return filingInfo.getPeriod().getEndDate().getYear();
         }
         return LocalDate.now().getYear();
     }
