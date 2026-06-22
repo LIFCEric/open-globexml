@@ -163,6 +163,7 @@ Voir :
 
 | Fichier | Objet |
 |---|---|
+| [`CHANGELOG.md`](CHANGELOG.md) | Historique des modifications notables et préparation des futures releases. |
 | [`DISCLAIMER.md`](DISCLAIMER.md) | Limites du projet, absence de conseil fiscal et absence de garantie de dépôt. |
 | [`NOTICE.md`](NOTICE.md) | Mentions projet, ressources tierces, absence d'approbation officielle. |
 | [`SECURITY.md`](SECURITY.md) | Politique de signalement des vulnérabilités et anomalies sensibles. |
