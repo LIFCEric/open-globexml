@@ -142,13 +142,13 @@ L'import d'un XML ou GZIP existant permet également de reprendre un fichier dan
 
 ## Ressources XSD et documentation officielle
 
-Le projet embarque actuellement trois schémas XSD utilisés comme ressources techniques pour la validation XML :
+Le projet embarque trois schémas XSD utilisés comme ressources techniques pour la validation XML :
 
 - `open-globexml/src/main/resources/xsd/GLOBEXML_v1.0.xsd`
 - `open-globexml/src/main/resources/xsd/oecdglobetypes_v5.0.xsd`
 - `open-globexml/src/main/resources/xsd/isoglobetypes_v1.1.xsd`
 
-Ces fichiers sont traités comme des ressources tierces. Leurs mentions d'origine doivent être conservées.
+La décision du projet est de conserver ces XSD dans le dépôt, car ils sont publics, mis à disposition par l'OCDE et nécessaires à la validation XML locale. Ils restent toutefois des ressources techniques tierces : leurs mentions d'origine doivent être conservées et toute mise à jour doit être documentée.
 
 Les guides officiels, formulaires, annexes, captures de plateformes, logos institutionnels et publications administratives ne doivent pas être republies dans ce dépôt sans vérification préalable des droits de redistribution.
 
@@ -221,7 +221,7 @@ Les priorités de stabilisation sont :
 
 - compléter les tests applicatifs ;
 - documenter davantage le mapping entre formulaires et XSD ;
-- confirmer définitivement la politique de redistribution des XSD ;
+- maintenir une veille sur les versions et conditions de réutilisation des XSD ;
 - renforcer les contrôles de sécurité sur l'import XML/GZIP ;
 - préparer des releases versionnées ;
 - enrichir la documentation utilisateur.
