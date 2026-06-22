@@ -1,0 +1,19 @@
+        <aside class="sidebar">
+            <h2>Workflow</h2>
+            <div class="progress-track"><div class="progress-fill" style="width: <%= completionPercentage %>%;"></div></div>
+            <div class="muted" style="margin-top: 8px;"><%= completionPercentage %>% complete</div>
+            <div class="workflow">
+                <% for (GlobeWorkflowStep step : workflowSteps) {
+                    boolean accessible = Boolean.TRUE.equals(accessibleSteps.get(step));
+                %>
+                    <form action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="go-step">
+                        <input type="hidden" name="step" value="<%= html(step.getCode()) %>">
+                        <button type="submit" class="<%= step == currentStep ? "current" : "" %>" <%= accessible ? "" : "disabled" %>>
+                            <strong><%= html(step.getLabel()) %></strong><br>
+                            <span class="muted"><%= html(step.getDescription()) %></span>
+                        </button>
+                    </form>
+                <% } %>
+            </div>
+        </aside>

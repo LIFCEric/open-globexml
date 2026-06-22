@@ -1,0 +1,463 @@
+<%@ page import="fr.openglobexml.model.AccountingInfo" %>
+<%@ page import="fr.openglobexml.model.AdditionalDataPoint" %>
+<%@ page import="fr.openglobexml.model.ConstituentEntity" %>
+<%@ page import="fr.openglobexml.model.DeMinimisSimplifiedNmceCalculation" %>
+<%@ page import="fr.openglobexml.model.DocSpec" %>
+<%@ page import="fr.openglobexml.model.EntityIdentification" %>
+<%@ page import="fr.openglobexml.model.Etr" %>
+<%@ page import="fr.openglobexml.model.EtrComputation" %>
+<%@ page import="fr.openglobexml.model.EtrElection" %>
+<%@ page import="fr.openglobexml.model.EtrException" %>
+<%@ page import="fr.openglobexml.model.EtrStatus" %>
+<%@ page import="fr.openglobexml.model.ExcludedEntity" %>
+<%@ page import="fr.openglobexml.model.FilingEntity" %>
+<%@ page import="fr.openglobexml.model.FilingInfo" %>
+<%@ page import="fr.openglobexml.model.GeneralSection" %>
+<%@ page import="fr.openglobexml.model.GlobeReturn" %>
+<%@ page import="fr.openglobexml.model.GlobeTax" %>
+<%@ page import="fr.openglobexml.model.IirAllocation" %>
+<%@ page import="fr.openglobexml.model.InitialInternationalActivity" %>
+<%@ page import="fr.openglobexml.model.JurisdictionSection" %>
+<%@ page import="fr.openglobexml.model.JurisdictionSubgroup" %>
+<%@ page import="fr.openglobexml.model.JurisdictionTaxingRight" %>
+<%@ page import="fr.openglobexml.model.LowTaxConstituentEntity" %>
+<%@ page import="fr.openglobexml.model.LowTaxJurisdiction" %>
+<%@ page import="fr.openglobexml.model.MessageSpec" %>
+<%@ page import="fr.openglobexml.model.Ownership" %>
+<%@ page import="fr.openglobexml.model.OwnershipChange" %>
+<%@ page import="fr.openglobexml.model.ParentEntityAllocation" %>
+<%@ page import="fr.openglobexml.model.PreOwnership" %>
+<%@ page import="fr.openglobexml.model.Qiir" %>
+<%@ page import="fr.openglobexml.model.QiirException" %>
+<%@ page import="fr.openglobexml.model.Qutpr" %>
+<%@ page import="fr.openglobexml.model.ReportingPeriod" %>
+<%@ page import="fr.openglobexml.model.ReportDifference" %>
+<%@ page import="fr.openglobexml.model.SafeHarbourAndExclusion" %>
+<%@ page import="fr.openglobexml.model.Summary" %>
+<%@ page import="fr.openglobexml.model.SummaryTaxingRight" %>
+<%@ page import="fr.openglobexml.model.Tin" %>
+<%@ page import="fr.openglobexml.model.TopUpTaxComputation" %>
+<%@ page import="fr.openglobexml.model.TransitionalCbcrSafeHarbour" %>
+<%@ page import="fr.openglobexml.model.UTPRAttribution" %>
+<%@ page import="fr.openglobexml.model.Upe" %>
+<%@ page import="fr.openglobexml.model.UtprAttributionLine" %>
+<%@ page import="fr.openglobexml.model.UtprJurisdiction" %>
+<%@ page import="fr.openglobexml.model.UtprSafeHarbour" %>
+<%@ page import="fr.openglobexml.service.docspec.DocSpecFormModel" %>
+<%@ page import="fr.openglobexml.service.reference.ReferenceOption" %>
+<%@ page import="fr.openglobexml.service.validation.ValidationMessage" %>
+<%@ page import="fr.openglobexml.service.validation.ValidationResult" %>
+<%@ page import="fr.openglobexml.service.validation.ValidationSeverity" %>
+<%@ page import="fr.openglobexml.service.workflow.GlobeWorkflowStep" %>
+<%@ page import="java.math.BigDecimal" %>
+<%@ page import="java.time.LocalDate" %>
+<%@ page import="java.time.LocalDateTime" %>
+<%@ page import="java.time.format.DateTimeFormatter" %>
+<%@ page import="java.util.Collections" %>
+<%@ page import="java.util.List" %>
+<%@ page import="java.util.Map" %>
+<%!
+    private static final DateTimeFormatter DATE_TIME_LOCAL_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+
+    private String html(Object value) {
+        if (value == null) {
+            return "";
+        }
+        return String.valueOf(value)
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
+    private String displayValue(Object value) {
+        return value == null || String.valueOf(value).isBlank() ? "Non renseigne" : String.valueOf(value);
+    }
+
+    private String dateValue(LocalDate value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private String dateTimeLocalValue(LocalDateTime value) {
+        return value == null ? "" : value.withSecond(0).withNano(0).format(DATE_TIME_LOCAL_FORMATTER);
+    }
+
+    private String commaSeparated(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        for (String value : values) {
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(',');
+            }
+            builder.append(value.trim());
+        }
+        return builder.toString();
+    }
+
+    private boolean isFrance(String value) {
+        return value != null && "FR".equalsIgnoreCase(value.trim());
+    }
+
+    private boolean containsFrance(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return false;
+        }
+        for (String value : values) {
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            String[] parts = value.split(",");
+            for (String part : parts) {
+                if (isFrance(part)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private String selected(String currentValue, String optionValue) {
+        return currentValue != null && currentValue.equals(optionValue) ? "selected" : "";
+    }
+
+    private String selected(Boolean currentValue, boolean optionValue) {
+        return currentValue != null && currentValue.booleanValue() == optionValue ? "selected" : "";
+    }
+
+    private String decimalDisplay(BigDecimal value) {
+        return value == null ? "" : value.stripTrailingZeros().toPlainString();
+    }
+
+    private String percentageDisplay(BigDecimal value) {
+        return value == null ? "" : value.multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString();
+    }
+
+    private String countLabel(String singular, String plural, int count) {
+        return count + " " + (count > 1 ? plural : singular);
+    }
+
+    private int size(List<?> values) {
+        return values != null ? values.size() : 0;
+    }
+
+    private boolean hasText(Object value) {
+        return value != null && !String.valueOf(value).isBlank();
+    }
+
+    private Tin primaryTin(EntityIdentification identification) {
+        return identification != null && identification.getTins() != null && !identification.getTins().isEmpty()
+                ? identification.getTins().get(0)
+                : null;
+    }
+
+    private String tinValue(Tin tin) {
+        return tin != null ? tin.getValue() : null;
+    }
+
+    private String tinIssuedBy(Tin tin) {
+        return tin != null ? tin.getIssuedBy() : null;
+    }
+
+    private String tinType(Tin tin) {
+        return tin != null ? tin.getTypeOfTin() : null;
+    }
+
+    private String tinSummary(Tin tin) {
+        return tin != null && hasText(tin.getValue()) ? tin.getValue() : "TIN non renseigne";
+    }
+
+    private boolean containsOption(List<ReferenceOption> options, String value) {
+        if (options == null || value == null) {
+            return false;
+        }
+        for (ReferenceOption option : options) {
+            if (option != null && value.equals(option.getCode())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String detailsOpen(boolean shouldOpen) {
+        return shouldOpen ? "open" : "";
+    }
+
+    private String completionBadge(boolean complete) {
+        return complete
+                ? "<span class=\"badge ok\">Complet</span>"
+                : "<span class=\"badge warn\">A completer</span>";
+    }
+
+    private String optionalBadge(boolean hasValue) {
+        return hasValue ? completionBadge(true) : "<span class=\"badge muted\">Optionnel</span>";
+    }
+
+    private String validationBadge(ValidationResult validationResult, String fieldPrefix, boolean complete) {
+        if (hasValidationError(validationResult, fieldPrefix)) {
+            return "<span class=\"badge error\">Erreur</span>";
+        }
+        return completionBadge(complete);
+    }
+
+    private boolean hasValidationError(ValidationResult validationResult, String fieldPrefix) {
+        if (validationResult == null || fieldPrefix == null || !validationResult.hasMessages()) {
+            return false;
+        }
+        for (ValidationMessage message : validationResult.getMessages()) {
+            if (message == null || message.getFieldPath() == null) {
+                continue;
+            }
+            if ((message.getSeverity() == ValidationSeverity.ERROR
+                    || message.getSeverity() == ValidationSeverity.BLOCKING)
+                    && message.getFieldPath().startsWith(fieldPrefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String validationClass(ValidationSeverity severity) {
+        if (severity == ValidationSeverity.BLOCKING) {
+            return "blocking";
+        }
+        if (severity == ValidationSeverity.ERROR) {
+            return "error";
+        }
+        if (severity == ValidationSeverity.WARNING) {
+            return "warning";
+        }
+        return "info";
+    }
+
+    private String renderDocSpecFields(DocSpecFormModel model, ValidationResult validationResult) {
+        if (model == null) {
+            return "";
+        }
+        DocSpec docSpec = model.getDocSpec();
+        String prefix = model.getFieldPrefix();
+        String validationPath = hasText(model.getValidationPath()) ? model.getValidationPath() : prefix;
+        String currentDocType = docSpec != null ? docSpec.getDocTypeIndic() : null;
+
+        StringBuilder builder = new StringBuilder();
+        builder.append("<details class=\"accordion accordion-nested\" open>");
+        builder.append("<summary class=\"accordion-summary\"><span><span class=\"accordion-title\">Références documentaires</span>");
+        builder.append("<span class=\"accordion-subtitle\">");
+        builder.append(html(model.getBlockLabel()));
+        builder.append(" - DocSpec</span></span><span class=\"docspec-badges\">");
+        builder.append(renderDocSpecModeBadges(currentDocType));
+        builder.append(validationBadge(validationResult, validationPath, docSpec != null && docSpec.isComplete()));
+        builder.append("</span></summary>");
+        builder.append("<div class=\"accordion-body\"><div class=\"mini-grid\">");
+        builder.append("<div class=\"field\"><label>Type de document <span class=\"required\">*</span></label><select name=\"");
+        builder.append(html(prefix)).append(".docTypeIndic\"><option value=\"\">Non renseigné</option>");
+        for (ReferenceOption option : model.getDocTypeIndicOptions()) {
+            builder.append("<option value=\"").append(html(option.getCode())).append("\" ")
+                    .append(selected(currentDocType, option.getCode())).append(">")
+                    .append(html(option.getCode())).append(" - ").append(html(option.getLabel()))
+                    .append("</option>");
+        }
+        builder.append("</select></div>");
+        builder.append("<div class=\"field\"><label>Référence du document <span class=\"required\">*</span></label><input maxlength=\"200\" name=\"");
+        builder.append(html(prefix)).append(".docRefId\" value=\"")
+                .append(html(docSpec != null ? docSpec.getDocRefId() : null)).append("\"></div>");
+        builder.append("<div class=\"field\"><label>Référence du document corrigé</label><input maxlength=\"200\" name=\"");
+        builder.append(html(prefix)).append(".corrDocRefId\" value=\"")
+                .append(html(docSpec != null ? docSpec.getCorrDocRefId() : null)).append("\"></div>");
+        builder.append("<div class=\"note field-full\">DocTypeIndic indique si le bloc correspond ÃƒÂ  une nouvelle donnée, une correction, une suppression ou un test. DocRefId doit ÃƒÂªtre unique pour chaque bloc documentaire transmis. CorrDocRefId ne doit ÃƒÂªtre renseigné que lorsque le bloc corrige ou supprime un document déjÃƒÂ  transmis.</div>");
+        builder.append(renderDocRefSuggestion(model));
+        builder.append("</div></div></details>");
+        return builder.toString();
+    }
+
+    private String renderDocRefSuggestion(DocSpecFormModel model) {
+        String explanation = model.getDocRefIdExplanation();
+        boolean hasSuggestion = hasText(model.getSuggestedDocRefId());
+        if (!hasSuggestion && !hasText(explanation)) {
+            return "";
+        }
+
+        StringBuilder builder = new StringBuilder();
+        builder.append("<div class=\"note field-full docspec-suggestion\">");
+        builder.append("<div><strong>Suggestion DocRefId</strong>");
+        if (hasSuggestion) {
+            builder.append("<br><code>").append(html(model.getSuggestedDocRefId())).append("</code>");
+        }
+        if (hasText(explanation)) {
+            builder.append("<p class=\"muted\">").append(html(explanation)).append("</p>");
+        }
+        if (hasText(model.getDocRefIdFormat()) || hasText(model.getDocRefIdExample())) {
+            builder.append("<p class=\"muted\">Format : ").append(html(model.getDocRefIdFormat()))
+                    .append(" Ã‚Â· Exemple : ").append(html(model.getDocRefIdExample())).append("</p>");
+        }
+        builder.append("</div>");
+        if (model.isCanSuggestDocRefId() && hasText(model.getSuggestionAction())) {
+            builder.append("<button class=\"button button-secondary\" type=\"submit\" name=\"action\" value=\"")
+                    .append(html(model.getSuggestionAction())).append("\">Appliquer la suggestion</button>");
+        }
+        builder.append("</div>");
+        return builder.toString();
+    }
+
+    private String renderDocSpecModeBadges(String docTypeIndic) {
+        if (!hasText(docTypeIndic)) {
+            return "";
+        }
+        String normalizedValue = docTypeIndic.trim();
+        StringBuilder builder = new StringBuilder();
+        if ("OECD1".equals(normalizedValue) || "OECD11".equals(normalizedValue)) {
+            builder.append("<span class=\"badge ok\">Nouvelle donnée</span>");
+        } else if ("OECD2".equals(normalizedValue) || "OECD12".equals(normalizedValue)) {
+            builder.append("<span class=\"badge warn\">Correction</span>");
+        } else if ("OECD3".equals(normalizedValue) || "OECD13".equals(normalizedValue)) {
+            builder.append("<span class=\"badge warn\">Suppression</span>");
+        } else if ("OECD0".equals(normalizedValue) || "OECD10".equals(normalizedValue)) {
+            builder.append("<span class=\"badge muted\">Renvoi</span>");
+        }
+        if ("OECD10".equals(normalizedValue)
+                || "OECD11".equals(normalizedValue)
+                || "OECD12".equals(normalizedValue)
+                || "OECD13".equals(normalizedValue)) {
+            builder.append("<span class=\"badge muted\">Donnée de test</span>");
+        }
+        return builder.toString();
+    }
+%>
+<%
+    GlobeReturn draft = (GlobeReturn) request.getAttribute("draft");
+    List<GlobeWorkflowStep> workflowSteps = (List<GlobeWorkflowStep>) request.getAttribute("workflowSteps");
+    if (workflowSteps == null) {
+        workflowSteps = Collections.emptyList();
+    }
+    GlobeWorkflowStep currentStep = (GlobeWorkflowStep) request.getAttribute("currentStep");
+    if (currentStep == null) {
+        currentStep = GlobeWorkflowStep.WELCOME;
+    }
+    int completionPercentage = request.getAttribute("completionPercentage") instanceof Number
+            ? ((Number) request.getAttribute("completionPercentage")).intValue()
+            : 0;
+    ValidationResult validationResult = (ValidationResult) request.getAttribute("validationResult");
+    Map<GlobeWorkflowStep, Boolean> accessibleSteps =
+            (Map<GlobeWorkflowStep, Boolean>) request.getAttribute("accessibleSteps");
+    if (accessibleSteps == null) {
+        accessibleSteps = Collections.emptyMap();
+    }
+    boolean canGoPrevious = Boolean.TRUE.equals(request.getAttribute("canGoPrevious"));
+    boolean canGoNext = Boolean.TRUE.equals(request.getAttribute("canGoNext"));
+    String appAction = request.getContextPath() + "/app";
+    String flashMessage = request.getAttribute("flashMessage") instanceof String
+            ? (String) request.getAttribute("flashMessage")
+            : null;
+
+    MessageSpec messageSpec = draft != null ? draft.getMessageSpec() : null;
+    FilingInfo filingInfo = (FilingInfo) request.getAttribute("filingInfo");
+    if (filingInfo == null && draft != null) {
+        filingInfo = draft.getFilingInfo();
+    }
+    FilingEntity filingEntity = filingInfo != null ? filingInfo.getFilingEntity() : null;
+    AccountingInfo accountingInfo = filingInfo != null ? filingInfo.getAccountingInfo() : null;
+    ReportingPeriod filingPeriod = filingInfo != null ? filingInfo.getPeriod() : null;
+    DocSpec filingDocSpec = filingInfo != null ? filingInfo.getDocSpec() : null;
+    GeneralSection generalSection = draft != null ? draft.getGeneralSection() : null;
+    DocSpec generalDocSpec = generalSection != null ? generalSection.getDocSpec() : null;
+    List<Summary> summaries = (List<Summary>) request.getAttribute("summaries");
+    if (summaries == null && draft != null) {
+        summaries = draft.getSummaries();
+    }
+    if (summaries == null) {
+        summaries = Collections.emptyList();
+    }
+    List<JurisdictionSection> jurisdictionSections =
+            (List<JurisdictionSection>) request.getAttribute("jurisdictionSections");
+    if (jurisdictionSections == null && draft != null) {
+        jurisdictionSections = draft.getJurisdictionSections();
+    }
+    if (jurisdictionSections == null) {
+        jurisdictionSections = Collections.emptyList();
+    }
+    List<UTPRAttribution> utprAttributions =
+            (List<UTPRAttribution>) request.getAttribute("utprAttributions");
+    if (utprAttributions == null && draft != null) {
+        utprAttributions = draft.getUtprAttributions();
+    }
+    if (utprAttributions == null) {
+        utprAttributions = Collections.emptyList();
+    }
+
+    List<ReferenceOption> messageTypeIndicOptions =
+            (List<ReferenceOption>) request.getAttribute("messageTypeIndicOptions");
+    List<ReferenceOption> docTypeIndicOptions =
+            (List<ReferenceOption>) request.getAttribute("docTypeIndicOptions");
+    DocSpecFormModel filingDocSpecForm = (DocSpecFormModel) request.getAttribute("filingDocSpecForm");
+    DocSpecFormModel generalDocSpecForm = (DocSpecFormModel) request.getAttribute("generalDocSpecForm");
+    List<DocSpecFormModel> summaryDocSpecForms =
+            (List<DocSpecFormModel>) request.getAttribute("summaryDocSpecForms");
+    List<DocSpecFormModel> jurisdictionDocSpecForms =
+            (List<DocSpecFormModel>) request.getAttribute("jurisdictionDocSpecForms");
+    List<DocSpecFormModel> utprDocSpecForms =
+            (List<DocSpecFormModel>) request.getAttribute("utprDocSpecForms");
+    List<ReferenceOption> commonCountryCodes =
+            (List<ReferenceOption>) request.getAttribute("commonCountryCodes");
+    List<ReferenceOption> commonCurrencyCodes =
+            (List<ReferenceOption>) request.getAttribute("commonCurrencyCodes");
+    List<ReferenceOption> tinTypeOptions = (List<ReferenceOption>) request.getAttribute("tinTypeOptions");
+    List<ReferenceOption> safeHarbourOptions =
+            (List<ReferenceOption>) request.getAttribute("safeHarbourOptions");
+    List<ReferenceOption> etrRangeOptions =
+            (List<ReferenceOption>) request.getAttribute("etrRangeOptions");
+    List<ReferenceOption> qdmttTopUpTaxRangeOptions =
+            (List<ReferenceOption>) request.getAttribute("qdmttTopUpTaxRangeOptions");
+    List<ReferenceOption> globeTopUpTaxRangeOptions =
+            (List<ReferenceOption>) request.getAttribute("globeTopUpTaxRangeOptions");
+    List<ReferenceOption> typeOfSubGroupOptions =
+            (List<ReferenceOption>) request.getAttribute("typeOfSubGroupOptions");
+    List<ReferenceOption> etrTypeOfSubGroupOptions =
+            (List<ReferenceOption>) request.getAttribute("etrTypeOfSubGroupOptions");
+    List<ReferenceOption> deMinimisSimpleBasisOptions =
+            (List<ReferenceOption>) request.getAttribute("deMinimisSimpleBasisOptions");
+    List<ReferenceOption> rulesOptions = (List<ReferenceOption>) request.getAttribute("rulesOptions");
+    List<ReferenceOption> globeStatusOptions = (List<ReferenceOption>) request.getAttribute("globeStatusOptions");
+    List<ReferenceOption> ownershipTypeOptions = (List<ReferenceOption>) request.getAttribute("ownershipTypeOptions");
+    List<ReferenceOption> excludedUpeStatusOptions =
+            (List<ReferenceOption>) request.getAttribute("excludedUpeStatusOptions");
+    List<ReferenceOption> excludedEntityTypeOptions =
+            (List<ReferenceOption>) request.getAttribute("excludedEntityTypeOptions");
+    List<ReferenceOption> popeIpeOptions = (List<ReferenceOption>) request.getAttribute("popeIpeOptions");
+    List<ReferenceOption> preGlobeStatusOptions =
+            (List<ReferenceOption>) request.getAttribute("preGlobeStatusOptions");
+    if (messageTypeIndicOptions == null) messageTypeIndicOptions = Collections.emptyList();
+    if (docTypeIndicOptions == null) docTypeIndicOptions = Collections.emptyList();
+    if (summaryDocSpecForms == null) summaryDocSpecForms = Collections.emptyList();
+    if (jurisdictionDocSpecForms == null) jurisdictionDocSpecForms = Collections.emptyList();
+    if (utprDocSpecForms == null) utprDocSpecForms = Collections.emptyList();
+    if (commonCountryCodes == null) commonCountryCodes = Collections.emptyList();
+    if (commonCurrencyCodes == null) commonCurrencyCodes = Collections.emptyList();
+    if (tinTypeOptions == null) tinTypeOptions = Collections.emptyList();
+    if (safeHarbourOptions == null) safeHarbourOptions = Collections.emptyList();
+    if (etrRangeOptions == null) etrRangeOptions = Collections.emptyList();
+    if (qdmttTopUpTaxRangeOptions == null) qdmttTopUpTaxRangeOptions = Collections.emptyList();
+    if (globeTopUpTaxRangeOptions == null) globeTopUpTaxRangeOptions = Collections.emptyList();
+    if (typeOfSubGroupOptions == null) typeOfSubGroupOptions = Collections.emptyList();
+    if (etrTypeOfSubGroupOptions == null) etrTypeOfSubGroupOptions = Collections.emptyList();
+    if (deMinimisSimpleBasisOptions == null) deMinimisSimpleBasisOptions = Collections.emptyList();
+    if (rulesOptions == null) rulesOptions = Collections.emptyList();
+    if (globeStatusOptions == null) globeStatusOptions = Collections.emptyList();
+    if (ownershipTypeOptions == null) ownershipTypeOptions = Collections.emptyList();
+    if (excludedUpeStatusOptions == null) excludedUpeStatusOptions = Collections.emptyList();
+    if (excludedEntityTypeOptions == null) excludedEntityTypeOptions = Collections.emptyList();
+    if (popeIpeOptions == null) popeIpeOptions = Collections.emptyList();
+    if (preGlobeStatusOptions == null) preGlobeStatusOptions = Collections.emptyList();
+    Map<String, String> utprAttributionHelp =
+            (Map<String, String>) request.getAttribute("utprAttributionHelp");
+    if (utprAttributionHelp == null) utprAttributionHelp = Collections.emptyMap();
+
+    int summaryCount = draft != null && draft.getSummaries() != null ? draft.getSummaries().size() : 0;
+    int jurisdictionCount = draft != null && draft.getJurisdictionSections() != null ? draft.getJurisdictionSections().size() : 0;
+    int utprCount = draft != null && draft.getUtprAttributions() != null ? draft.getUtprAttributions().size() : 0;
+%>

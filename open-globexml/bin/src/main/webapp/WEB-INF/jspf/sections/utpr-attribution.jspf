@@ -1,0 +1,205 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <datalist id="utpr-country-options"><% for (ReferenceOption option : commonCountryCodes) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <%
+                            String recJurCodeHelp = utprAttributionHelp.get("RecJurCode");
+                            String resCountryCodeHelp = utprAttributionHelp.get("ResCountryCode");
+                            String carryForwardHelp = utprAttributionHelp.get("UTPRTopUpTaxCarryForward");
+                            String employeesHelp = utprAttributionHelp.get("Employees");
+                            String tangibleAssetHelp = utprAttributionHelp.get("TangibleAssetValue");
+                            String utprPercentageHelp = utprAttributionHelp.get("UTPRPercentage");
+                            String attributedHelp = utprAttributionHelp.get("UTPRTopUpTaxAttributed");
+                            String cashTaxExpenseHelp = utprAttributionHelp.get("AddCashTaxExpense");
+                            String carriedForwardHelp = utprAttributionHelp.get("UTPRTopUpTaxCarriedForward");
+                            String additionalDataPointHelp = utprAttributionHelp.get("AdditionalDataPoint");
+                            String additionalDescriptionHelp = utprAttributionHelp.get("AdditionalDataPoint Description");
+                            String additionalAmountHelp = utprAttributionHelp.get("AdditionalDataPoint Amount");
+                            String additionalPercentageHelp = utprAttributionHelp.get("AdditionalDataPoint Percentage");
+                            String additionalBooleanHelp = utprAttributionHelp.get("AdditionalDataPoint Boolean");
+                            String additionalTextHelp = utprAttributionHelp.get("AdditionalDataPoint Text");
+                        %>
+                        <div class="accordion-controls">
+                            <button class="button button-secondary" type="button" data-open-all="utpr-accordions">Tout ouvrir</button>
+                            <button class="button button-secondary" type="button" data-close-all="utpr-accordions">Tout replier</button>
+                            <button class="button button-secondary" type="submit" name="action" value="add-utpr-attribution">Ajouter un bloc UTPRAttribution</button>
+                        </div>
+                        <div class="form-intro" aria-label="<%= html("Aide Attribution UTPR") %>">
+                            <section class="help-card">
+                                <h3>Attribution UTPR / RBII</h3>
+                                <p>Cette section permet de déclarer l'attribution de l'impôt complémentaire au titre de la règle sur les bénéfices insuffisamment imposés. Elle est distincte des calculs UTPR détaillés dans les sections juridictionnelles.</p>
+                                <p>Chaque bloc UTPRAttribution doit préciser les juridictions destinataires, puis au moins une ligne d'attribution par juridiction concernée.</p>
+                            </section>
+                            <aside class="help-card">
+                                <h3>Note de saisie</h3>
+                                <p>Les montants sont saisis en unités entières. Les pourcentages sont saisis en pourcentage lisible : saisir 15 pour 15 %, et non 0,15.</p>
+                            </aside>
+                        </div>
+                        <div id="utpr-accordions" class="accordion-stack">
+                            <details class="accordion" open data-keep-open="true">
+                                <summary class="accordion-summary"><span><span class="accordion-title">Attribution UTPR / RBII</span><span class="accordion-subtitle"><%= html(countLabel("bloc", "blocs", size(utprAttributions))) %></span></span><span><%= validationBadge(validationResult, "utprAttributions", !utprAttributions.isEmpty()) %></span></summary>
+                                <div class="accordion-body">
+                                    <% if (utprAttributions.isEmpty()) { %>
+                                        <div class="empty">Aucun bloc UTPRAttribution n'est encore créé.</div>
+                                    <% } else { for (int i = 0; i < utprAttributions.size(); i++) {
+                                        UTPRAttribution attribution = utprAttributions.get(i);
+                                        String attributionPrefix = "utprAttributions[" + i + "]";
+                                        DocSpecFormModel docSpecForm = i < utprDocSpecForms.size() ? utprDocSpecForms.get(i) : null;
+                                        List<String> recJurCodes = attribution != null ? attribution.getRecipientJurisdictionCodes() : Collections.emptyList();
+                                        List<UtprAttributionLine> attributionLines = attribution != null ? attribution.getAttributionLines() : Collections.emptyList();
+                                        List<AdditionalDataPoint> additionalDataPoints = attribution != null ? attribution.getAdditionalDataPoints() : Collections.emptyList();
+                                        boolean complete = attribution != null && attribution.isComplete();
+                                        boolean suggestFrenchRecipient = recJurCodes == null || recJurCodes.isEmpty();
+                                    %>
+                                        <details class="accordion accordion-nested" <%= detailsOpen(!complete) %>>
+                                            <summary class="accordion-summary">
+                                                <span><span class="accordion-title">UTPRAttribution <%= i + 1 %> - <%= html(countLabel("destinataire", "destinataires", size(recJurCodes))) %></span><span class="accordion-subtitle"><%= html(countLabel("ligne Attribution", "lignes Attribution", size(attributionLines))) %> - <%= html(countLabel("AdditionalDataPoint", "AdditionalDataPoint", size(additionalDataPoints))) %></span></span>
+                                                <span><%= validationBadge(validationResult, attributionPrefix, complete) %></span>
+                                            </summary>
+                                            <div class="accordion-actions"><button class="button button-danger" type="submit" name="action" value="remove-utpr-attribution:<%= i %>">Supprimer le bloc UTPRAttribution</button></div>
+                                            <div class="accordion-body">
+                                                <%= renderDocSpecFields(docSpecForm, validationResult) %>
+                                                <div class="quick-defaults" aria-label="<%= html("Pré-saisie France pour ce bloc UTPRAttribution") %>">
+                                                    <strong>Pré-saisie France</strong>
+                                                    <div class="quick-default-item"><span>RecJurCode</span><code>FR</code></div>
+                                                    <div class="quick-default-item"><span>ResCountryCode, si la juridiction d'attribution est française</span><code>FR</code></div>
+                                                    <div class="quick-default-item"><span>UTPRPercentage</span><span>Saisir en pourcentage lisible</span></div>
+                                                    <div class="quick-default-item"><span>Montants</span><span>Saisir en unités entières</span></div>
+                                                    <% if (suggestFrenchRecipient) { %>
+                                                        <small class="field-help">RecJurCode est vide : FR est proposé comme repère visuel, sans écraser ni enregistrer de valeur tant que vous ne le saisissez pas.</small>
+                                                    <% } else { %>
+                                                        <small class="field-help">Les juridictions déjà saisies sont conservées ; FR n'est pas forcé.</small>
+                                                    <% } %>
+                                                </div>
+                                                <details class="accordion accordion-nested" open>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Juridictions destinataires</span><span class="accordion-subtitle">RecJurCode</span></span><span><%= validationBadge(validationResult, attributionPrefix + ".recipientJurisdictionCodes", recJurCodes != null && !recJurCodes.isEmpty()) %></span></summary>
+                                                    <div class="accordion-body">
+                                                        <div class="mini-grid">
+                                                            <div class="field field-full">
+                                                                <label>RecJurCode <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide RecJurCode") %>" data-tooltip="<%= html(recJurCodeHelp) %>">?</span></label>
+                                                                <input name="<%= attributionPrefix %>.recipientJurisdictionCodes" value="<%= html(commaSeparated(recJurCodes)) %>" list="utpr-country-options" placeholder="<%= html("FR") %>">
+                                                                <small class="field-help">Pour un dépôt français ou une juridiction destinataire française, saisir FR. Plusieurs juridictions peuvent être séparées par des virgules.</small>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </details>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(attributionLines == null || attributionLines.isEmpty()) %>>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Attribution</span><span class="accordion-subtitle"><%= html(countLabel("ligne", "lignes", size(attributionLines))) %></span></span><span><%= validationBadge(validationResult, attributionPrefix + ".attributionLines", attributionLines != null && !attributionLines.isEmpty()) %></span></summary>
+                                                    <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-utpr-attribution-line:<%= i %>">Ajouter une ligne d'attribution</button></div>
+                                                    <div class="accordion-body">
+                                                        <% if (attributionLines == null || attributionLines.isEmpty()) { %>
+                                                            <div class="empty">Aucune ligne Attribution n'est encore créée.</div>
+                                                        <% } else { for (int j = 0; j < attributionLines.size(); j++) {
+                                                            UtprAttributionLine line = attributionLines.get(j);
+                                                            String linePrefix = attributionPrefix + ".attributionLines[" + j + "]";
+                                                            boolean lineComplete = line != null && line.isComplete();
+                                                        %>
+                                                            <details class="accordion accordion-nested" open>
+                                                                <summary class="accordion-summary"><span><span class="accordion-title">Attribution <%= j + 1 %> - <%= html(displayValue(line != null ? line.getJurisdictionCode() : null)) %></span><span class="accordion-subtitle">UTPRPercentage <%= html(percentageDisplay(line != null ? line.getUtprPercentage() : null)) %>%</span></span><span><%= validationBadge(validationResult, linePrefix, lineComplete) %></span></summary>
+                                                                <div class="accordion-actions"><button class="button button-danger" type="submit" name="action" value="remove-utpr-attribution-line:<%= i %>:<%= j %>">Supprimer la ligne</button></div>
+                                                                <div class="accordion-body">
+                                                                    <div class="subsection-help" role="note">
+                                                                        <strong>Contrôle de cohérence</strong>
+                                                                        <ul class="line-checklist">
+                                                                            <li>Juridiction renseignée.</li>
+                                                                            <li>Pourcentage UTPR saisi en pourcentage lisible.</li>
+                                                                            <li>Montants saisis en unités entières.</li>
+                                                                            <li>Reports entrant et sortant explicitement renseignés, même à 0.</li>
+                                                                        </ul>
+                                                                    </div>
+                                                                    <div class="mini-grid">
+                                                                        <div class="field">
+                                                                            <label>ResCountryCode <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide ResCountryCode") %>" data-tooltip="<%= html(resCountryCodeHelp) %>">?</span></label>
+                                                                            <input name="<%= linePrefix %>.jurisdictionCode" maxlength="2" value="<%= html(line != null ? line.getJurisdictionCode() : null) %>" list="utpr-country-options" placeholder="<%= html("FR") %>">
+                                                                            <small class="field-help">Code pays sur deux lettres. Exemple : FR, DE, IT, ES.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>UTPRTopUpTaxCarryForward <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide UTPRTopUpTaxCarryForward") %>" data-tooltip="<%= html(carryForwardHelp) %>">?</span></label>
+                                                                            <input type="number" step="1" inputmode="decimal" name="<%= linePrefix %>.utprTopUpTaxCarryForward" value="<%= html(decimalDisplay(line != null ? line.getUtprTopUpTaxCarryForward() : null)) %>" placeholder="<%= html("0") %>">
+                                                                            <small class="field-help">Montant entier. Utiliser 0 lorsqu'il n'existe aucun report entrant.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>Employees <span class="badge muted">Optionnel</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Employees") %>" data-tooltip="<%= html(employeesHelp) %>">?</span></label>
+                                                                            <input type="number" step="1" inputmode="decimal" name="<%= linePrefix %>.employees" value="<%= html(decimalDisplay(line != null ? line.getEmployees() : null)) %>" placeholder="<%= html("Nombre de salariés") %>">
+                                                                            <small class="field-help">Champ optionnel. Renseigner uniquement si la clé d'attribution utilise les salariés.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>TangibleAssetValue <span class="badge muted">Optionnel</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide TangibleAssetValue") %>" data-tooltip="<%= html(tangibleAssetHelp) %>">?</span></label>
+                                                                            <input type="number" step="1" inputmode="decimal" name="<%= linePrefix %>.tangibleAssetValue" value="<%= html(decimalDisplay(line != null ? line.getTangibleAssetValue() : null)) %>" placeholder="<%= html("Valeur des actifs corporels") %>">
+                                                                            <small class="field-help">Champ optionnel. Renseigner uniquement si la clé d'attribution utilise les actifs corporels.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>UTPRPercentage (%) <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide UTPRPercentage") %>" data-tooltip="<%= html(utprPercentageHelp) %>">?</span></label>
+                                                                            <input type="number" step="0.0001" inputmode="decimal" name="<%= linePrefix %>.utprPercentage" value="<%= html(percentageDisplay(line != null ? line.getUtprPercentage() : null)) %>" placeholder="<%= html("Ex. 15 pour 15 %") %>">
+                                                                            <small class="field-help percent-help">Le formulaire convertit automatiquement le pourcentage lisible en valeur XML entre 0 et 1.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>UTPRTopUpTaxAttributed <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide UTPRTopUpTaxAttributed") %>" data-tooltip="<%= html(attributedHelp) %>">?</span></label>
+                                                                            <input type="number" step="1" inputmode="decimal" name="<%= linePrefix %>.allocatedTopUpTaxAmount" value="<%= html(decimalDisplay(line != null ? line.getAllocatedTopUpTaxAmount() : null)) %>" placeholder="<%= html("Montant attribué") %>">
+                                                                            <small class="field-help">Montant entier attribué à cette juridiction.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>AddCashTaxExpense <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide AddCashTaxExpense") %>" data-tooltip="<%= html(cashTaxExpenseHelp) %>">?</span></label>
+                                                                            <input type="number" step="1" inputmode="decimal" name="<%= linePrefix %>.additionalCashTaxExpense" value="<%= html(decimalDisplay(line != null ? line.getAdditionalCashTaxExpense() : null)) %>" placeholder="<%= html("0") %>">
+                                                                            <small class="field-help">Montant entier. Utiliser 0 si aucune charge additionnelle n'est constatée.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>UTPRTopUpTaxCarriedForward <span class="required">*</span> <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide UTPRTopUpTaxCarriedForward") %>" data-tooltip="<%= html(carriedForwardHelp) %>">?</span></label>
+                                                                            <input type="number" step="1" inputmode="decimal" name="<%= linePrefix %>.utprTopUpTaxCarriedForward" value="<%= html(decimalDisplay(line != null ? line.getUtprTopUpTaxCarriedForward() : null)) %>" placeholder="<%= html("0") %>">
+                                                                            <small class="field-help">Montant entier. Utiliser 0 si aucun report sortant ne subsiste.</small>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </details>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+                                                <details class="accordion accordion-nested" <%= detailsOpen(additionalDataPoints != null && !additionalDataPoints.isEmpty()) %>>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">AdditionalDataPoint <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide AdditionalDataPoint") %>" data-tooltip="<%= html(additionalDataPointHelp) %>">?</span></span><span class="accordion-subtitle"><%= html(countLabel("point", "points", size(additionalDataPoints))) %></span></span><span><%= optionalBadge(additionalDataPoints != null && !additionalDataPoints.isEmpty()) %></span></summary>
+                                                    <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-utpr-additional-data-point:<%= i %>">Ajouter un AdditionalDataPoint</button></div>
+                                                    <div class="accordion-body">
+                                                        <div class="subsection-help" role="note">
+                                                            <p>Les AdditionalDataPoint permettent d'ajouter une information complémentaire exportable dans le XML. Ils ne doivent pas remplacer les champs structurés lorsqu'un champ dédié existe.</p>
+                                                        </div>
+                                                        <% if (additionalDataPoints == null || additionalDataPoints.isEmpty()) { %>
+                                                            <div class="empty">Aucun AdditionalDataPoint n'est renseigné.</div>
+                                                        <% } else { for (int j = 0; j < additionalDataPoints.size(); j++) {
+                                                            AdditionalDataPoint point = additionalDataPoints.get(j);
+                                                            String pointPrefix = attributionPrefix + ".additionalDataPoints[" + j + "]";
+                                                        %>
+                                                            <div class="field-grid">
+                                                                <div class="field">
+                                                                    <label>Description <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Description") %>" data-tooltip="<%= html(additionalDescriptionHelp) %>">?</span></label>
+                                                                    <input maxlength="170" name="<%= pointPrefix %>.description" value="<%= html(point != null ? point.getDescription() : null) %>" placeholder="<%= html("Nature de l'information complémentaire") %>">
+                                                                    <small class="field-help">Exemple : justification de l'attribution UTPR.</small>
+                                                                </div>
+                                                                <div class="field">
+                                                                    <label>Amount <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Amount") %>" data-tooltip="<%= html(additionalAmountHelp) %>">?</span></label>
+                                                                    <input type="number" step="1" inputmode="decimal" name="<%= pointPrefix %>.amount" value="<%= html(decimalDisplay(point != null ? point.getAmount() : null)) %>">
+                                                                </div>
+                                                                <div class="field">
+                                                                    <label>Percentage (%) <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Percentage") %>" data-tooltip="<%= html(additionalPercentageHelp) %>">?</span></label>
+                                                                    <input type="number" step="0.0001" inputmode="decimal" name="<%= pointPrefix %>.percentage" value="<%= html(percentageDisplay(point != null ? point.getPercentage() : null)) %>">
+                                                                </div>
+                                                                <div class="field">
+                                                                    <label>Boolean <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Boolean") %>" data-tooltip="<%= html(additionalBooleanHelp) %>">?</span></label>
+                                                                    <select name="<%= pointPrefix %>.booleanValue"><option value="">Non renseigné</option><option value="true" <%= selected(point != null ? point.getBooleanValue() : null, true) %>>true</option><option value="false" <%= selected(point != null ? point.getBooleanValue() : null, false) %>>false</option></select>
+                                                                </div>
+                                                                <div class="field field-full">
+                                                                    <label>Text <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Aide Text") %>" data-tooltip="<%= html(additionalTextHelp) %>">?</span></label>
+                                                                    <textarea maxlength="4000" name="<%= pointPrefix %>.text" placeholder="<%= html("Commentaire ou précision libre") %>"><%= html(point != null ? point.getText() : null) %></textarea>
+                                                                    <small class="field-help">Ne pas y saisir une donnée déjà couverte par un champ structuré.</small>
+                                                                </div>
+                                                                <div class="field"><label>&nbsp;</label><button class="button button-danger" type="submit" name="action" value="remove-utpr-additional-data-point:<%= i %>:<%= j %>">Supprimer l'AdditionalDataPoint</button></div>
+                                                            </div>
+                                                        <% } } %>
+                                                    </div>
+                                                </details>
+                                            </div>
+                                        </details>
+                                    <% } } %>
+                                </div>
+                            </details>
+                        </div>
+                        <div class="form-actions"><button class="button button-primary" type="submit" name="action" value="save-step">Enregistrer ce bloc</button></div>
+                    </form>

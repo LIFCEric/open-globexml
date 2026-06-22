@@ -1,0 +1,161 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%
+    Map<String, String> messageSpecHelp = (Map<String, String>) request.getAttribute("messageSpecHelp");
+    if (messageSpecHelp == null) {
+        messageSpecHelp = Collections.emptyMap();
+    }
+    String suggestedMessageRefId = request.getAttribute("suggestedMessageRefId") instanceof String
+            ? (String) request.getAttribute("suggestedMessageRefId")
+            : null;
+    boolean canSuggestMessageRefId = Boolean.TRUE.equals(request.getAttribute("canSuggestMessageRefId"));
+    String messageRefIdExplanation = request.getAttribute("messageRefIdExplanation") instanceof String
+            ? (String) request.getAttribute("messageRefIdExplanation")
+            : null;
+    String messageRefIdFormat = request.getAttribute("messageRefIdFormat") instanceof String
+            ? (String) request.getAttribute("messageRefIdFormat")
+            : null;
+    String messageRefIdExample = request.getAttribute("messageRefIdExample") instanceof String
+            ? (String) request.getAttribute("messageRefIdExample")
+            : null;
+    boolean isFrenchFiling = Boolean.TRUE.equals(request.getAttribute("isFrenchFiling"));
+%>
+                    <form class="block-form" action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="save-step">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <datalist id="message-spec-country-options"><% for (ReferenceOption option : commonCountryCodes) { %><option value="<%= html(option.getCode()) %>"><%= html(option.getLabel()) %></option><% } %></datalist>
+                        <div class="form-intro">
+                            <div class="help-card">
+                                <h3>Référence unique du message</h3>
+                                <p>Le MessageRefId identifie de manière unique le message GIR transmis. Pour un dépôt français, la référence peut être construite à partir de l'année de reporting, du pays FR, du SIREN ou IDSP de l'entité déclarante, puis d'un horodatage technique.</p>
+                                <p><strong>Note :</strong> Cette référence doit être stable, unique, sans espace, sans tiret et sans underscore.</p>
+                            </div>
+                            <div class="quick-defaults" aria-label="<%= html("Format MessageRefId") %>">
+                                <div class="quick-default-item"><span>Format attendu pour un dépôt français</span></div>
+                                <% if (hasText(messageRefIdFormat)) { %>
+                                    <div class="quick-default-item"><span>Format</span><code><%= html(messageRefIdFormat) %></code></div>
+                                <% } %>
+                                <% if (hasText(messageRefIdExample)) { %>
+                                    <div class="quick-default-item"><span>Exemple</span><code><%= html(messageRefIdExample) %></code></div>
+                                <% } %>
+                            </div>
+                        </div>
+                        <div class="mini-grid">
+                            <div class="field">
+                                <label>TransmittingCountry <span class="required">*</span></label>
+                                <input name="messageSpec.transmittingCountry" maxlength="2" list="message-spec-country-options" placeholder="<%= html("FR") %>" value="<%= html(messageSpec != null ? messageSpec.getTransmittingCountry() : null) %>">
+                                <% if (hasText(messageSpecHelp.get("TransmittingCountry"))) { %>
+                                    <small class="field-help"><%= html(messageSpecHelp.get("TransmittingCountry")) %></small>
+                                <% } %>
+                            </div>
+                            <div class="field">
+                                <label>ReceivingCountry <span class="required">*</span></label>
+                                <input name="messageSpec.receivingCountry" maxlength="2" list="message-spec-country-options" placeholder="<%= html("FR") %>" value="<%= html(messageSpec != null ? messageSpec.getReceivingCountry() : null) %>">
+                                <% if (hasText(messageSpecHelp.get("ReceivingCountry"))) { %>
+                                    <small class="field-help"><%= html(messageSpecHelp.get("ReceivingCountry")) %></small>
+                                <% } %>
+                            </div>
+                            <div class="field">
+                                <label>MessageType <span class="required">*</span></label>
+                                <input name="messageSpec.messageType" placeholder="<%= html("GIR") %>" value="<%= html(messageSpec != null ? messageSpec.getMessageType() : null) %>">
+                                <% if (hasText(messageSpecHelp.get("MessageType"))) { %>
+                                    <small class="field-help"><%= html(messageSpecHelp.get("MessageType")) %></small>
+                                <% } %>
+                            </div>
+                            <div class="field"><label>MessageTypeIndic <span class="required">*</span></label><select name="messageSpec.messageTypeIndic">
+                                <option value="">Non renseigne</option>
+                                <% String messageTypeIndic = messageSpec != null ? messageSpec.getMessageTypeIndic() : null;
+                                for (ReferenceOption option : messageTypeIndicOptions) { %>
+                                    <option value="<%= html(option.getCode()) %>" <%= selected(messageTypeIndic, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option>
+                                <% } %>
+                            </select></div>
+                            <div class="field field-full">
+                                <label for="message-ref-id">
+                                    MessageRefId <span class="required">*</span>
+                                    <span class="tooltip-trigger"
+                                          tabindex="0"
+                                          aria-label="<%= html("Aide MessageRefId") %>"
+                                          data-tooltip="<%= html("Identifiant unique du message. Pour un dépôt français : FR + année + FR + SIREN/IDSP + suffixe DyyyyMMddHHmmss.") %>">?</span>
+                                </label>
+                                <input id="message-ref-id"
+                                       name="messageSpec.messageRefId"
+                                       maxlength="170"
+                                       autocomplete="off"
+                                       spellcheck="false"
+                                       inputmode="text"
+                                       placeholder="<%= html(messageRefIdExample) %>"
+                                       aria-describedby="message-ref-help message-ref-format message-ref-checklist"
+                                       value="<%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %>">
+                                <small id="message-ref-help" class="field-help">Référence unique, sans espace, sans tiret, sans underscore. Pour un dépôt français, elle devrait commencer par FR + année de reporting + FR.</small>
+                                <% if (isFrenchFiling) { %>
+                                    <small class="field-help">Dépôt français détecté : privilégier la suggestion calculée si ReportingPeriod et le SIREN / IDSP déclarant sont disponibles.</small>
+                                <% } %>
+                                <div id="message-ref-format" class="format-example">
+                                    <strong>Format attendu pour un dépôt français</strong>
+                                    <% if (hasText(messageRefIdFormat)) { %>
+                                        <span>Format : <code><%= html(messageRefIdFormat) %></code></span>
+                                    <% } %>
+                                    <% if (hasText(messageRefIdExample)) { %>
+                                        <span>Exemple : <code><%= html(messageRefIdExample) %></code></span>
+                                    <% } %>
+                                </div>
+                            </div>
+                            <div class="field field-full">
+                                <% if (canSuggestMessageRefId && hasText(suggestedMessageRefId)) { %>
+                                    <div class="suggestion-card suggestion-card-available">
+                                        <h3>Suggestion disponible</h3>
+                                        <input class="message-ref-preview" type="text" readonly aria-label="<%= html("Suggestion MessageRefId") %>" value="<%= html(suggestedMessageRefId) %>">
+                                        <% if (hasText(messageRefIdExplanation)) { %>
+                                            <p><%= html(messageRefIdExplanation) %></p>
+                                        <% } %>
+                                        <div class="suggestion-actions">
+                                            <button type="button"
+                                                    class="button button-secondary"
+                                                    data-fill-target="messageSpec.messageRefId"
+                                                    data-fill-value="<%= html(suggestedMessageRefId) %>"
+                                                    data-fill-feedback="message-ref-copy-feedback">Utiliser cette référence</button>
+                                            <small id="message-ref-copy-feedback" class="copy-feedback" aria-live="polite"></small>
+                                        </div>
+                                    </div>
+                                <% } else { %>
+                                    <div class="suggestion-card suggestion-card-unavailable">
+                                        <h3>Suggestion indisponible</h3>
+                                        <% if (hasText(messageRefIdExplanation)) { %>
+                                            <p><%= html(messageRefIdExplanation) %></p>
+                                        <% } %>
+                                        <p>La suggestion nécessite :</p>
+                                        <ul class="checklist-help">
+                                            <li>ReportingPeriod renseigné dans MessageSpec</li>
+                                            <li>SIREN ou IDSP de l'entité déclarante renseigné dans FilingInfo</li>
+                                        </ul>
+                                    </div>
+                                <% } %>
+                            </div>
+                            <div class="field field-full">
+                                <div class="subsection-help" id="message-ref-checklist">
+                                    <h3>Contrôles attendus</h3>
+                                    <ul class="checklist-help">
+                                        <li>Aucun espace</li>
+                                        <li>Aucun tiret</li>
+                                        <li>Aucun underscore</li>
+                                        <li>Uniquement caractères alphanumériques</li>
+                                        <li>Préfixe recommandé pour un dépôt France : FR + année + FR</li>
+                                        <li>Unicité à garantir pour chaque message transmis</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>ReportingPeriod <span class="required">*</span></label>
+                                <input type="date" name="messageSpec.reportingPeriod" value="<%= html(dateValue(messageSpec != null ? messageSpec.getReportingPeriod() : null)) %>">
+                                <small class="field-help">L'année de ReportingPeriod sert à construire le préfixe du MessageRefId.</small>
+                            </div>
+                            <div class="field">
+                                <label>Timestamp <span class="required">*</span></label>
+                                <input type="datetime-local" name="messageSpec.timestamp" value="<%= html(dateTimeLocalValue(messageSpec != null ? messageSpec.getTimestamp() : null)) %>">
+                                <small class="field-help">L'horodatage peut contribuer à l'unicité technique de la référence.</small>
+                            </div>
+                            <div class="field"><label>SendingEntityIN</label><input name="messageSpec.sendingEntityIn" value="<%= html(messageSpec != null ? messageSpec.getSendingEntityIn() : null) %>"></div>
+                            <div class="field field-full"><label>Contact</label><textarea name="messageSpec.contact"><%= html(messageSpec != null ? messageSpec.getContact() : null) %></textarea></div>
+                            <div class="field field-full"><label>Warning</label><textarea name="messageSpec.warning"><%= html(messageSpec != null ? messageSpec.getWarning() : null) %></textarea></div>
+                        </div>
+                        <div class="form-actions"><button class="button button-primary" type="submit">Enregistrer ce bloc</button></div>
+                    </form>

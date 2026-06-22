@@ -1,0 +1,52 @@
+                    <div class="field-grid">
+                        <div class="field-item">
+                            <strong>Etat du brouillon</strong><br>
+                            <span class="muted"><%= completionPercentage %>% du parcours renseigne</span>
+                        </div>
+                        <div class="field-item">
+                            <strong>Message</strong><br>
+                            <span class="muted"><%= html(messageSpec != null ? messageSpec.getMessageRefId() : null) %></span>
+                        </div>
+                        <div class="field-item">
+                            <strong>Entite declarante</strong><br>
+                            <span class="muted"><%= html(filingEntity != null ? filingEntity.getDisplayName() : null) %></span>
+                        </div>
+                        <div class="field-item">
+                            <strong>Periode</strong><br>
+                            <span class="muted"><%= html(filingPeriod != null ? dateValue(filingPeriod.getStartDate()) + " / " + dateValue(filingPeriod.getEndDate()) : null) %></span>
+                        </div>
+                        <div class="field-item">
+                            <strong>Blocs declaratifs</strong><br>
+                            <span class="muted">
+                                <%= summaryCount %> synthese(s),
+                                <%= jurisdictionCount %> juridiction(s),
+                                <%= utprCount %> attribution(s) UTPR
+                            </span>
+                        </div>
+                        <div class="field-item">
+                            <strong>Fichier final</strong><br>
+                            <span class="muted">XML UTF-8 valide XSD, compresse GZIP (.xml.gz)</span>
+                        </div>
+                    </div>
+
+                    <div class="note field-full">
+                        L'export utilise les informations actuellement enregistrees dans la session HTTP. En cas
+                        d'erreur de validation applicative ou XSD, le telechargement est interrompu et les messages
+                        sont affiches sur cet ecran. Le fichier XML non compresse est egalement controle avant
+                        compression afin de respecter la limite de 20 Mo applicable avant depot.
+                    </div>
+
+                    <form class="form-actions" method="get" action="<%= request.getContextPath() %>/export/xml">
+                        <button class="button button-primary" type="submit">Generer et telecharger le fichier XML compresse (.gz)</button>
+                    </form>
+
+                    <div class="note field-full">
+                        L'import remplace le brouillon actuellement conserve en session. Pensez a exporter votre
+                        brouillon avant de le remplacer.
+                    </div>
+
+                    <form class="form-actions" method="post" enctype="multipart/form-data"
+                            action="<%= request.getContextPath() %>/import/xml">
+                        <input type="file" name="xmlFile" accept=".xml,.gz,application/xml,text/xml,application/gzip" required>
+                        <button class="button button-secondary" type="submit">Importer un XML existant</button>
+                    </form>

@@ -1,0 +1,17 @@
+                <div class="step-actions" style="margin-top:18px;">
+                    <form action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="previous">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <button class="button button-secondary" type="submit" <%= canGoPrevious ? "" : "disabled" %>>Precedent</button>
+                    </form>
+                    <form action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="next">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <button class="button button-primary" type="submit" <%= canGoNext ? "" : "disabled" %>>Suivant</button>
+                    </form>
+                    <form action="<%= html(appAction) %>" method="post">
+                        <input type="hidden" name="action" value="validate">
+                        <input type="hidden" name="step" value="<%= html(currentStep.getCode()) %>">
+                        <button class="button button-secondary" type="submit">Valider le brouillon</button>
+                    </form>
+                </div>
