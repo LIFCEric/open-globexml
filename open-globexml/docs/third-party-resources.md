@@ -6,9 +6,15 @@ Ce document recense les ressources externes utiles au projet Open GloBeXML et fi
 
 Le depot doit contenir uniquement ce qui est necessaire au fonctionnement et a l'audit du code source.
 
-- Les schemas XSD techniques necessaires a la validation XML peuvent etre conserves dans `src/main/resources/xsd/`, sous reserve de respecter les conditions de reutilisation applicables a leur source.
+- Les schemas XSD techniques necessaires a la validation XML sont conserves dans `src/main/resources/xsd/`, car ils sont publics et mis a disposition par l'OCDE comme ressources techniques du standard GIR.
 - Les guides utilisateurs, formulaires, annexes, supports PDF et autres documents volumineux de reference ne doivent pas etre republies dans le depot, sauf autorisation claire et necessite documentee.
 - Les documents officiels doivent etre cites par leur titre, leur auteur, leur version et leur source officielle, sans utiliser de logo ni laisser entendre une approbation officielle du projet.
+
+## Decision relative aux XSD OCDE
+
+La decision du projet est de conserver les XSD OCDE embarques, car l'application en a besoin pour effectuer la validation XML locale et parce que ces schemas sont publics et mis a disposition par l'OCDE.
+
+Cette conservation ne transforme pas les XSD en code propre Open GloBeXML : ils restent des ressources techniques tierces. Leurs mentions d'origine doivent etre preservees et toute mise a jour doit etre tracee.
 
 ## Schemas actuellement embarques
 
