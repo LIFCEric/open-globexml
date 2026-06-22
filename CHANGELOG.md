@@ -9,7 +9,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 ### À venir
 
 - Stabilisation du cycle de releases publiques.
-- Clarification définitive de la politique de redistribution des XSD embarqués.
+- Veille sur les versions et conditions de réutilisation des XSD embarqués.
 - Amélioration de la couverture de tests.
 - Renforcement progressif des contrôles de sécurité sur l'import XML/GZIP.
 - Enrichissement de la documentation utilisateur et développeur.
@@ -32,6 +32,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 - Import d'un fichier `.xml` ou `.gz` existant pour reprise en brouillon modifiable.
 - Documentation technique et fonctionnelle dans `docs/`.
 - Documentation des ressources tierces et précautions de redistribution.
+- Décision documentée de conserver les XSD OCDE embarqués comme ressources techniques tierces publiques nécessaires à la validation XML locale.
 - Audit préalable avant publication open source.
 - Licence Apache License, Version 2.0.
 - Fichiers de gouvernance open source : `README.md`, `NOTICE.md`, `DISCLAIMER.md`, `CONTRIBUTING.md`, `SECURITY.md`.
