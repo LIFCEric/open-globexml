@@ -1,2 +1,64 @@
-/build/
+# Build Java / Maven
 /target/
+/build/
+/out/
+*.class
+*.war
+*.ear
+*.jar
+
+# Logs and runtime files
+*.log
+*.tmp
+*.temp
+*.pid
+*.stackdump
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.secret
+*.key
+*.pem
+*.p12
+*.pfx
+secrets.*
+application-local.*
+
+# IDE and editor metadata
+.classpath
+.project
+.settings/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.code-workspace
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated or user-provided GIR files
+*.xml.gz
+*.gz
+*_CRM_*.xml
+P2_*.xml
+P2_*.xml.gz
+exports/
+imports/
+uploads/
+
+# Test reports and coverage
+/surefire-reports/
+/failsafe-reports/
+/coverage/
+*.exec
+
+# Node assets, if a future frontend build is added
+node_modules/
+dist/
