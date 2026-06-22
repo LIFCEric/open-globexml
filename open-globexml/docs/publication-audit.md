@@ -1,6 +1,7 @@
 # Audit prealable avant publication open source
 
 Date de creation : 2026-06-22
+Date de mise a jour : 2026-06-22
 
 Ce document formalise les controles effectues et les actions a mener avant l'ouverture publique du depot Open GloBeXML.
 
@@ -34,7 +35,7 @@ Les recherches suivantes ont ete lancees dans le depot :
 
 Le fichier `.gitignore` a ete etendu pour couvrir :
 
-- artefacts Java/Maven : `target/`, `build/`, `*.war`, `*.class` ;
+- artefacts Java/Maven : `target/`, `build/`, `bin/`, `*.war`, `*.class` ;
 - journaux et fichiers temporaires ;
 - fichiers d'environnement et secrets locaux ;
 - metadonnees IDE : Eclipse, IntelliJ, VS Code ;
@@ -60,6 +61,12 @@ Le fichier `docs/third-party-resources.md` documente :
 - les precautions de citation ;
 - l'absence d'approbation officielle par l'OCDE ou la DGFiP.
 
+### 4. Decision relative aux XSD OCDE
+
+La decision du projet est de conserver les XSD OCDE dans le depot, car ils sont publics, mis a disposition par l'OCDE et necessaires a la validation XML locale.
+
+Les XSD restent traites comme des ressources techniques tierces : leurs mentions d'origine doivent etre conservees, ils ne doivent pas etre modifies sans traçabilite et toute mise a jour doit etre documentee.
+
 ## Points restant a traiter avant ouverture publique
 
 ### Historique Git
@@ -75,10 +82,6 @@ trufflehog git file://. --only-verified
 
 Si un secret ou une donnee confidentielle est retrouve dans l'historique, ne pas simplement supprimer le fichier dans un nouveau commit : il faudra reecrire l'historique avec `git filter-repo` ou BFG Repo-Cleaner, puis regenerer tout secret potentiellement expose.
 
-### XSD OCDE
-
-Les XSD sont actuellement embarques car l'application les charge depuis `src/main/resources/xsd/` pour la validation. Avant publication, confirmer la possibilite de redistribution des schemas eux-memes. A defaut, remplacer les XSD par une procedure documentee permettant a l'utilisateur de les telecharger depuis les sources officielles et de les placer localement.
-
 ### Documents officiels
 
 Ne pas ajouter au depot les guides PDF, annexes, formulaires ou captures institutionnelles. Preferer des liens ou references bibliographiques vers les sources officielles.
@@ -91,8 +94,6 @@ Les exemples actuels utilisent des valeurs generiques telles que `123456789`, `c
 
 Le depot peut continuer sa preparation open source sous reserve de :
 
-1. finaliser la licence du code ;
-2. confirmer ou ajuster le traitement des XSD ;
-3. executer un scan local de secrets et d'historique Git ;
-4. retirer les derniers fichiers IDE si souhaite ;
-5. ajouter les fichiers open source usuels : `LICENSE`, `NOTICE`, `DISCLAIMER.md`, `SECURITY.md`, `CONTRIBUTING.md`.
+1. executer un scan local de secrets et d'historique Git ;
+2. retirer les derniers fichiers IDE si souhaite ;
+3. finaliser les derniers controles de publication GitHub avant passage public.
