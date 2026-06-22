@@ -1,3 +1,0 @@
-    <% if (flashMessage != null && !flashMessage.isBlank()) { %>
-        <div class="flash"><%= html(flashMessage) %></div>
-    <% } %>
