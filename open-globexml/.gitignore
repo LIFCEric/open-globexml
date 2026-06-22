@@ -1,6 +1,7 @@
 # Build Java / Maven
 /target/
 /build/
+/bin/
 /out/
 *.class
 *.war
