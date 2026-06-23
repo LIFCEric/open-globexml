@@ -204,6 +204,8 @@
                                                             String etrPrefix = sectionPrefix + ".globeTax.etrs[" + j + "]";
                                                             JurisdictionSubgroup etrSubgroup = etr != null ? etr.getSubgroup() : null;
                                                             Tin etrTin = etrSubgroup != null ? etrSubgroup.getTin() : null;
+                                                            String etrTinIssuedByValue = tinIssuedBy(etrTin);
+                                                            String etrTinTypeValue = tinType(etrTin);
                                                             EtrStatus status = etr != null ? etr.getEtrStatus() : null;
                                                             EtrException exception = status != null ? status.getEtrException() : null;
                                                             DeMinimisSimplifiedNmceCalculation deMinimis = exception != null ? exception.getDeMinimisSimplifiedNmceCalculation() : null;
@@ -223,6 +225,20 @@
                                                                         <div class="field">
                                                                             <label>SubGroup TIN / SIREN / IDSP <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("TIN du sous-groupe ETR. Pour une entité française, saisir le SIREN ou l'IDSP.") %>" data-tooltip="<%= html("TIN du sous-groupe ETR. Pour une entité française, saisir le SIREN ou l'IDSP.") %>">?</span></label>
                                                                             <input name="<%= html(etrPrefix) %>.subgroup.tin.value" value="<%= html(tinValue(etrTin)) %>">
+                                                                            <small class="field-help">Pour un sous-groupe ETR français : SIREN ou IDSP sans espace.</small>
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>TIN issuedBy <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Juridiction ayant émis le TIN. Pour un SIREN ou IDSP français : FR.") %>" data-tooltip="<%= html("Juridiction ayant émis le TIN. Pour un SIREN ou IDSP français : FR.") %>">?</span></label>
+                                                                            <input name="<%= html(etrPrefix) %>.subgroup.tin.issuedBy" maxlength="2" placeholder="FR" value="<%= html(etrTinIssuedByValue) %>" list="jur-country-options">
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>TypeOfTIN <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("GIR3001 pour un SIREN ou IDSP français ; GIR3002 pour un équivalent fonctionnel ; GIR3003 pour un numéro GIR désigné ; GIR3004 si NOTIN.") %>" data-tooltip="<%= html("GIR3001 pour un SIREN ou IDSP français ; GIR3002 pour un équivalent fonctionnel ; GIR3003 pour un numéro GIR désigné ; GIR3004 si NOTIN.") %>">?</span></label>
+                                                                            <select name="<%= html(etrPrefix) %>.subgroup.tin.typeOfTin">
+                                                                                <option value="">Non renseigné</option>
+                                                                                <% if (hasText(etrTinTypeValue) && !containsOption(tinTypeOptions, etrTinTypeValue)) { %><option value="<%= html(etrTinTypeValue) %>" selected><%= html(etrTinTypeValue) %></option><% } %>
+                                                                                <% for (ReferenceOption option : tinTypeOptions) { %><option value="<%= html(option.getCode()) %>" <%= selected(etrTinTypeValue, option.getCode()) %>><%= html(option.getCode()) %> - <%= html(option.getLabel()) %></option><% } %>
+                                                                            </select>
+                                                                            <small class="field-help">Pour un SIREN ou IDSP français : GIR3001.</small>
                                                                         </div>
                                                                         <div class="field">
                                                                             <label>ETR TypeofSubGroup <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Qualification du sous-groupe dans le calcul ETR.") %>" data-tooltip="<%= html("Qualification du sous-groupe dans le calcul ETR.") %>">?</span></label>
@@ -240,6 +256,10 @@
                                                                         <div class="field">
                                                                             <label>TransitionalCbCR Profit <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Montants utilisés pour le régime transitoire CbCR Safe Harbour.") %>" data-tooltip="<%= html("Montants utilisés pour le régime transitoire CbCR Safe Harbour.") %>">?</span></label>
                                                                             <input type="number" step="0.01" name="<%= html(etrPrefix) %>.etrStatus.etrException.transitionalCbcrSafeHarbour.profit" value="<%= html(decimalDisplay(cbcr != null ? cbcr.getProfit() : null)) %>">
+                                                                        </div>
+                                                                        <div class="field">
+                                                                            <label>TransitionalCbCR IncomeTax <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Impôts couverts simplifiés utilisés pour le test ETR simplifié du Transitional CbCR Safe Harbour.") %>" data-tooltip="<%= html("Impôts couverts simplifiés utilisés pour le test ETR simplifié du Transitional CbCR Safe Harbour.") %>">?</span></label>
+                                                                            <input type="number" step="0.01" name="<%= html(etrPrefix) %>.etrStatus.etrException.transitionalCbcrSafeHarbour.incomeTax" value="<%= html(decimalDisplay(cbcr != null ? cbcr.getIncomeTax() : null)) %>">
                                                                         </div>
                                                                         <div class="field">
                                                                             <label>UTPRSafeHarbour CITRate (%) <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Taux d'impôt sur les sociétés utilisé pour le régime de protection UTPR.") %>" data-tooltip="<%= html("Taux d'impôt sur les sociétés utilisé pour le régime de protection UTPR.") %>">?</span></label>

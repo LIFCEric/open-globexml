@@ -2,7 +2,10 @@ package fr.openglobexml.service.export;
 
 import fr.openglobexml.model.AccountingInfo;
 import fr.openglobexml.model.DocSpec;
+import fr.openglobexml.model.Etr;
 import fr.openglobexml.model.EtrComputation;
+import fr.openglobexml.model.EtrException;
+import fr.openglobexml.model.EtrStatus;
 import fr.openglobexml.model.FilingEntity;
 import fr.openglobexml.model.FilingInfo;
 import fr.openglobexml.model.GlobeReturn;
@@ -15,6 +18,7 @@ import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
+import fr.openglobexml.model.TransitionalCbcrSafeHarbour;
 import fr.openglobexml.service.validation.GlobeReturnValidationService;
 import fr.openglobexml.service.validation.ValidationMessage;
 import fr.openglobexml.service.validation.ValidationResult;
@@ -59,6 +63,9 @@ public class GlobeXmlExportServiceTest {
         assertJurisdictionFacadeSafeHarbourDoesNotDuplicateSummaryCode();
         assertFacadeSafeHarbourBooleansDoNotCreateEmptyExceptionBlocks();
         assertCanonicalEtrComputationExport();
+        assertTransitionalCbcrSafeHarbourIncomeTaxExport();
+        assertEtrSubgroupTinAttributesExport();
+        assertEtrSubgroupNotinExport();
         assertNoFacadeExportRemainsStable();
     }
 
@@ -280,6 +287,71 @@ public class GlobeXmlExportServiceTest {
         assertXsdValidation(xml);
     }
 
+    private static void assertTransitionalCbcrSafeHarbourIncomeTaxExport() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        JurisdictionSection section = jurisdictionSection("FR2024123456789JUR006", "FR");
+        section.getGlobeTax().setEtrs(List.of(etrWithCbcr(
+                subgroup("987654321", "FR", "GIR3001", "GIR1601"),
+                BigDecimal.valueOf(1000),
+                BigDecimal.valueOf(100),
+                BigDecimal.valueOf(15))));
+        draft.setJurisdictionSections(List.of(section));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+        String safeHarbourXml = elementXml(xml, "TransitionalCbCRSafeHarbour");
+
+        assertContains(safeHarbourXml, "<Revenue>1000</Revenue>");
+        assertContains(safeHarbourXml, "<Profit>100</Profit>");
+        assertContains(safeHarbourXml, "<IncomeTax>15</IncomeTax>");
+        assertBefore(safeHarbourXml, "Revenue", "Profit");
+        assertBefore(safeHarbourXml, "Profit", "IncomeTax");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertEtrSubgroupTinAttributesExport() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        JurisdictionSection section = jurisdictionSection("FR2024123456789JUR007", "FR");
+        section.getGlobeTax().setEtrs(List.of(etrWithCbcr(
+                subgroup("987654322", "FR", "GIR3001", "GIR1601"),
+                BigDecimal.valueOf(1000),
+                BigDecimal.valueOf(100),
+                BigDecimal.valueOf(15))));
+        draft.setJurisdictionSections(List.of(section));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+        String tinXml = elementContaining(xml, "TIN", "987654322");
+
+        assertContains(xml, "<SubGroup>");
+        assertContains(tinXml, "issuedBy=\"FR\"");
+        assertContains(tinXml, "TypeOfTIN=\"GIR3001\"");
+        assertNotContains(tinXml, "unknown=");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
+    private static void assertEtrSubgroupNotinExport() throws Exception {
+        GlobeReturn draft = minimalDraft();
+        JurisdictionSection section = jurisdictionSection("FR2024123456789JUR008", "FR");
+        JurisdictionSubgroup subgroup = subgroup("NOTIN", "FR", "GIR3001", "GIR1601");
+        subgroup.getTin().setUnknown(Boolean.FALSE);
+        section.getGlobeTax().setEtrs(List.of(etrWithCbcr(
+                subgroup,
+                BigDecimal.valueOf(1000),
+                BigDecimal.valueOf(100),
+                BigDecimal.valueOf(15))));
+        draft.setJurisdictionSections(List.of(section));
+
+        String xml = new GlobeXmlExportService().exportToXml(draft);
+        String tinXml = elementContaining(xml, "TIN", "NOTIN");
+
+        assertContains(tinXml, "unknown=\"true\"");
+        assertContains(tinXml, "TypeOfTIN=\"GIR3004\"");
+        assertNotContains(tinXml, "issuedBy=");
+        assertWellFormed(xml);
+        assertXsdValidation(xml);
+    }
+
     private static void assertNoFacadeExportRemainsStable() {
         GlobeReturn draft = minimalDraft();
         GlobeXmlExportService exportService = new GlobeXmlExportService();
@@ -366,6 +438,28 @@ public class GlobeXmlExportServiceTest {
         return subgroup;
     }
 
+    private static Etr etrWithCbcr(
+            JurisdictionSubgroup subgroup,
+            BigDecimal revenue,
+            BigDecimal profit,
+            BigDecimal incomeTax) {
+        TransitionalCbcrSafeHarbour safeHarbour = new TransitionalCbcrSafeHarbour();
+        safeHarbour.setRevenue(revenue);
+        safeHarbour.setProfit(profit);
+        safeHarbour.setIncomeTax(incomeTax);
+
+        EtrException exception = new EtrException();
+        exception.setTransitionalCbcrSafeHarbour(safeHarbour);
+
+        EtrStatus status = new EtrStatus();
+        status.setEtrException(exception);
+
+        Etr etr = new Etr();
+        etr.setSubgroup(subgroup);
+        etr.setEtrStatus(status);
+        return etr;
+    }
+
     private static DocSpec docSpec(String docRefId) {
         DocSpec docSpec = new DocSpec();
         docSpec.setDocTypeIndic("OECD1");
@@ -389,6 +483,31 @@ public class GlobeXmlExportServiceTest {
         if (xml.contains(unexpectedText)) {
             throw new AssertionError("XML should not contain " + unexpectedText);
         }
+    }
+
+    private static String elementXml(String xml, String elementName) {
+        String startTag = "<" + elementName + ">";
+        String endTag = "</" + elementName + ">";
+        int start = xml.indexOf(startTag);
+        int end = xml.indexOf(endTag, start);
+        if (start < 0 || end < 0) {
+            throw new AssertionError("XML should contain element " + elementName);
+        }
+        return xml.substring(start, end + endTag.length());
+    }
+
+    private static String elementContaining(String xml, String elementName, String value) {
+        String endTag = "</" + elementName + ">";
+        String valueMarker = ">" + value + endTag;
+        int valueIndex = xml.indexOf(valueMarker);
+        if (valueIndex < 0) {
+            throw new AssertionError("XML should contain " + elementName + " with value " + value);
+        }
+        int start = xml.lastIndexOf("<" + elementName, valueIndex);
+        if (start < 0) {
+            throw new AssertionError("XML should contain opening tag for " + elementName);
+        }
+        return xml.substring(start, valueIndex + valueMarker.length());
     }
 
     private static void assertCount(String xml, String expectedText, int expectedCount) {
