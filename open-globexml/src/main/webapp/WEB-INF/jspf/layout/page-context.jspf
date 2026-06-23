@@ -151,6 +151,77 @@
         return value != null && !String.valueOf(value).isBlank();
     }
 
+    private boolean sameCode(String left, String right) {
+        return hasText(left) && hasText(right) && left.trim().equalsIgnoreCase(right.trim());
+    }
+
+    private boolean hasTextValue(List<String> values) {
+        if (values == null) {
+            return false;
+        }
+        for (String value : values) {
+            if (hasText(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String presenceLabel(boolean present) {
+        return present ? "Oui" : "Absent";
+    }
+
+    private EtrException etrException(Etr etr) {
+        EtrStatus status = etr != null ? etr.getEtrStatus() : null;
+        return status != null ? status.getEtrException() : null;
+    }
+
+    private boolean hasTransitionalCbcrSafeHarbour(List<Etr> etrs) {
+        if (etrs == null) {
+            return false;
+        }
+        for (Etr etr : etrs) {
+            EtrException exception = etrException(etr);
+            if (exception != null && exception.getTransitionalCbcrSafeHarbour() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasUtprSafeHarbour(List<Etr> etrs) {
+        if (etrs == null) {
+            return false;
+        }
+        for (Etr etr : etrs) {
+            EtrException exception = etrException(etr);
+            if (exception != null && exception.getUtprSafeHarbour() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String summarySafeHarbourDisplay(List<Summary> summaries, String jurisdictionCode) {
+        if (!hasText(jurisdictionCode) || summaries == null) {
+            return "Absent";
+        }
+        String safeHarbour = null;
+        int matchingSummaries = 0;
+        for (Summary summary : summaries) {
+            if (summary == null || !sameCode(jurisdictionCode, summary.getJurisdictionCode())
+                    || !hasTextValue(summary.getSafeHarbours())) {
+                continue;
+            }
+            matchingSummaries++;
+            if (matchingSummaries > 1) {
+                return "Ambigu : plusieurs Summary";
+            }
+            safeHarbour = commaSeparated(summary.getSafeHarbours());
+        }
+        return hasText(safeHarbour) ? safeHarbour : "Absent";
+    }
+
     private Tin primaryTin(EntityIdentification identification) {
         return identification != null && identification.getTins() != null && !identification.getTins().isEmpty()
                 ? identification.getTins().get(0)

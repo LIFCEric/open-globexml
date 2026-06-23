@@ -16,10 +16,8 @@ import fr.openglobexml.model.JurisdictionSection;
 import fr.openglobexml.model.LowTaxJurisdiction;
 import fr.openglobexml.model.MessageSpec;
 import fr.openglobexml.model.ReportingPeriod;
-import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.Tin;
-import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.UTPRAttribution;
 import fr.openglobexml.model.Upe;
 import fr.openglobexml.model.UtprAttributionLine;
@@ -46,7 +44,7 @@ public class GlobeXmlImportServiceTest {
         assertRepeatedSections();
         assertBooleanVariants();
         assertNamespaceVariants();
-        assertApplicationImportHydratesJurisdictionFacades();
+        assertApplicationImportKeepsCanonicalJurisdictionDataWithoutFacades();
         assertMissingCanonicalFacadeDataDoesNotDefaultBooleans();
         assertInvalidXmlRejected();
     }
@@ -212,7 +210,7 @@ public class GlobeXmlImportServiceTest {
                 "Default GLOBE namespace should be imported");
     }
 
-    private static void assertApplicationImportHydratesJurisdictionFacades() {
+    private static void assertApplicationImportKeepsCanonicalJurisdictionDataWithoutFacades() {
         String xml = """
                 <GLOBE_OECD xmlns="urn:oecd:ties:globe:v2">
                   <MessageSpec><MessageRefId>FACADE-HYDRATION</MessageRefId></MessageSpec>
@@ -283,17 +281,12 @@ public class GlobeXmlImportServiceTest {
         GlobeXmlImportResult result = applicationImportWithoutXsdValidation().importXml(xml);
 
         assertTrue(result.isImported(), "Application import should accept the hydration fixture");
+        Summary summary = result.getDraft().getSummaries().get(0);
+        assertEquals("GIR1201", summary.getSafeHarbours().get(0),
+                "Summary SafeHarbour should remain canonically imported");
         JurisdictionSection section = result.getDraft().getJurisdictionSections().get(0);
-        SafeHarbourAndExclusion safeHarbour = section.getSafeHarbourAndExclusion();
-        assertTrue(safeHarbour != null, "SafeHarbour facade should be hydrated");
-        assertEquals("GIR1201", safeHarbour.getSelectedSafeHarbour(),
-                "Unambiguous Summary SafeHarbour should hydrate selectedSafeHarbour");
-        assertTrue(Boolean.TRUE.equals(safeHarbour.getTransitionalCbcrSafeHarbour()),
-                "Transitional CbCR safe harbour should hydrate as true when present");
-        assertTrue(Boolean.TRUE.equals(safeHarbour.getTransitionalUtprSafeHarbour()),
-                "UTPR safe harbour should hydrate as true when present");
-        assertTrue(Boolean.TRUE.equals(safeHarbour.getInitialPhaseOfInternationalActivity()),
-                "Initial international activity should hydrate as true when present");
+        assertTrue(section.getSafeHarbourAndExclusion() == null,
+                "Application import should not rebuild editable SafeHarbour facades");
 
         EtrStatus status = section.getGlobeTax().getEtrs().get(0).getEtrStatus();
         EtrComputation canonicalEtr = status.getEtrComputation();
@@ -309,10 +302,8 @@ public class GlobeXmlImportServiceTest {
         assertEquals(BigDecimal.valueOf(25), canonicalEtr.getSubstanceBasedIncomeExclusion(),
                 "OverallComputation/SubstanceExclusion/Total should be imported");
 
-        EtrComputation syntheticEtr = section.getEtrComputation();
-        assertTrue(syntheticEtr != null, "Synthetic ETR facade should be hydrated from canonical ETRComputation");
-        assertEquals(canonicalEtr.getEffectiveTaxRate(), syntheticEtr.getEffectiveTaxRate(),
-                "Synthetic ETR facade should reuse the canonical ETR rate");
+        assertTrue(section.getEtrComputation() == null,
+                "Application import should not rebuild editable ETR computation facades");
 
         EtrException exception = status.getEtrException();
         assertTrue(exception.getDeMinimisSimplifiedNmceCalculation() != null,
@@ -324,9 +315,8 @@ public class GlobeXmlImportServiceTest {
         LowTaxJurisdiction lowTax = section.getLowTaxJurisdiction();
         assertEquals(BigDecimal.valueOf(123), lowTax.getTopUpTaxAmount(),
                 "LowTaxJurisdiction/TopUpTaxAmount should remain canonically imported");
-        TopUpTaxComputation topUpTax = section.getTopUpTaxComputation();
-        assertTrue(topUpTax == null,
-                "Top-up facade should stay empty when only the ambiguous global TopUpTaxAmount is present");
+        assertTrue(section.getTopUpTaxComputation() == null,
+                "Application import should not rebuild editable top-up tax facades");
     }
 
     private static void assertMissingCanonicalFacadeDataDoesNotDefaultBooleans() {
@@ -349,9 +339,9 @@ public class GlobeXmlImportServiceTest {
         assertTrue(section.getSafeHarbourAndExclusion() == null,
                 "Missing safe harbour data should not create false boolean defaults");
         assertTrue(section.getEtrComputation() == null,
-                "Missing canonical ETRComputation should not create a synthetic ETR facade");
+                "Missing canonical ETRComputation should not create a legacy ETR facade");
         assertTrue(section.getTopUpTaxComputation() == null,
-                "Missing top-up source data should not create a synthetic top-up facade");
+                "Missing top-up source data should not create a legacy top-up facade");
         assertEquals("FR", section.getJurisdictionCode(), "JurisdictionSection should still be imported normally");
     }
 

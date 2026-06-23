@@ -16,7 +16,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Projects UI-only jurisdiction facades into canonical GIR blocks before XML export.
+ * Legacy migration only. Do not expose facade fields in the UI.
+ *
+ * <p>The normal XML export path no longer invokes this service. It is kept only
+ * for explicit migration of older drafts that already contain jurisdiction
+ * facade data.</p>
  */
 public class JurisdictionSectionFacadeCanonicalizationService {
 

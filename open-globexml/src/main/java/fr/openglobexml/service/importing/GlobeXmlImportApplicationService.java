@@ -17,7 +17,6 @@ public class GlobeXmlImportApplicationService {
     private final GlobeXmlValidationService xsdValidationService;
     private final GlobeXmlImportService importService;
     private final GlobeReturnDraftService draftService;
-    private final JurisdictionSectionFacadeHydrationService facadeHydrationService;
     private final GlobeReturnValidationService applicationValidationService;
 
     public GlobeXmlImportApplicationService() {
@@ -51,7 +50,11 @@ public class GlobeXmlImportApplicationService {
         this.xsdValidationService = xsdValidationService;
         this.importService = importService;
         this.draftService = draftService;
-        this.facadeHydrationService = facadeHydrationService;
+        /*
+         * Legacy migration only. Do not expose facade fields in the UI.
+         * The injected hydration service is accepted for source compatibility but
+         * import now leaves JurisdictionSection display data backed by canonical XML blocks.
+         */
         this.applicationValidationService = applicationValidationService;
     }
 
@@ -68,7 +71,6 @@ public class GlobeXmlImportApplicationService {
         try {
             GlobeReturn importedDraft = importService.importFromXml(xml, warnings);
             importedDraft = draftService.ensureDraft(importedDraft);
-            facadeHydrationService.hydrate(importedDraft);
             ValidationResult applicationValidationResult =
                     applicationValidationService.validateDraft(importedDraft);
             result.setDraft(importedDraft);

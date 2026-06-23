@@ -58,9 +58,9 @@ public class GlobeXmlExportServiceTest {
         assertSummaryWithSubgroupExport();
         assertRepeatedSummaryForDistinctSubgroups();
         assertSummaryValidationRules();
-        assertJurisdictionFacadeSafeHarbourExportsToExistingSummary();
-        assertJurisdictionFacadeSafeHarbourCreatesSummaryWhenExportable();
-        assertJurisdictionFacadeSafeHarbourDoesNotDuplicateSummaryCode();
+        assertJurisdictionFacadeSafeHarbourDoesNotModifyExistingSummary();
+        assertJurisdictionFacadeSafeHarbourDoesNotCreateSummary();
+        assertJurisdictionFacadeEtrComputationDoesNotExport();
         assertFacadeSafeHarbourBooleansDoNotCreateEmptyExceptionBlocks();
         assertCanonicalEtrComputationExport();
         assertTransitionalCbcrSafeHarbourIncomeTaxExport();
@@ -196,7 +196,7 @@ public class GlobeXmlExportServiceTest {
         assertHasValidationCode(validationService.validateSummary(invalidRanges), "enum.invalid");
     }
 
-    private static void assertJurisdictionFacadeSafeHarbourExportsToExistingSummary() throws Exception {
+    private static void assertJurisdictionFacadeSafeHarbourDoesNotModifyExistingSummary() throws Exception {
         GlobeReturn draft = minimalDraft();
         draft.setSummaries(List.of(summary("FR2024123456789SUM008", "FR", null, null, null)));
         draft.setJurisdictionSections(List.of(jurisdictionSectionWithSafeHarbour(
@@ -206,13 +206,13 @@ public class GlobeXmlExportServiceTest {
 
         String xml = new GlobeXmlExportService().exportToXml(draft);
 
-        assertContains(xml, "<SafeHarbour>GIR1201</SafeHarbour>");
+        assertNotContains(xml, "<SafeHarbour>GIR1201</SafeHarbour>");
         assertCount(xml, "<Summary>", 1);
         assertWellFormed(xml);
         assertXsdValidation(xml);
     }
 
-    private static void assertJurisdictionFacadeSafeHarbourCreatesSummaryWhenExportable() throws Exception {
+    private static void assertJurisdictionFacadeSafeHarbourDoesNotCreateSummary() throws Exception {
         GlobeReturn draft = minimalDraft();
         draft.setJurisdictionSections(List.of(jurisdictionSectionWithSafeHarbour(
                 "FR2024123456789JUR002",
@@ -221,26 +221,24 @@ public class GlobeXmlExportServiceTest {
 
         String xml = new GlobeXmlExportService().exportToXml(draft);
 
-        assertContains(xml, "<Summary>");
-        assertContains(xml, "<JurisdictionName>FR</JurisdictionName>");
-        assertContains(xml, "<SafeHarbour>GIR1203</SafeHarbour>");
+        assertNotContains(xml, "<Summary>");
+        assertNotContains(xml, "<SafeHarbour>GIR1203</SafeHarbour>");
         assertWellFormed(xml);
         assertXsdValidation(xml);
     }
 
-    private static void assertJurisdictionFacadeSafeHarbourDoesNotDuplicateSummaryCode() throws Exception {
+    private static void assertJurisdictionFacadeEtrComputationDoesNotExport() throws Exception {
         GlobeReturn draft = minimalDraft();
-        Summary summary = summary("FR2024123456789SUM009", "FR", null, null, null);
-        summary.setSafeHarbours(List.of("GIR1201"));
-        draft.setSummaries(List.of(summary));
-        draft.setJurisdictionSections(List.of(jurisdictionSectionWithSafeHarbour(
+        JurisdictionSection section = jurisdictionSection(
                 "FR2024123456789JUR003",
-                "FR",
-                "GIR1201")));
+                "FR");
+        section.setEtrComputation(completeOverallComputation());
+        draft.setJurisdictionSections(List.of(section));
 
         String xml = new GlobeXmlExportService().exportToXml(draft);
 
-        assertCount(xml, "<SafeHarbour>GIR1201</SafeHarbour>", 1);
+        assertNotContains(xml, "<ETRComputation>");
+        assertNotContains(xml, "<OverallComputation>");
         assertWellFormed(xml);
         assertXsdValidation(xml);
     }
@@ -267,7 +265,9 @@ public class GlobeXmlExportServiceTest {
     private static void assertCanonicalEtrComputationExport() throws Exception {
         GlobeReturn draft = minimalDraft();
         JurisdictionSection section = jurisdictionSection("FR2024123456789JUR005", "FR");
-        section.setEtrComputation(completeOverallComputation());
+        section.getGlobeTax().setEtrs(List.of(etrWithComputation(
+                subgroup("987654320", "FR", "GIR3001", "GIR1601"),
+                completeOverallComputation())));
         draft.setJurisdictionSections(List.of(section));
 
         String xml = new GlobeXmlExportService().exportToXml(draft);
@@ -453,6 +453,16 @@ public class GlobeXmlExportServiceTest {
 
         EtrStatus status = new EtrStatus();
         status.setEtrException(exception);
+
+        Etr etr = new Etr();
+        etr.setSubgroup(subgroup);
+        etr.setEtrStatus(status);
+        return etr;
+    }
+
+    private static Etr etrWithComputation(JurisdictionSubgroup subgroup, EtrComputation computation) {
+        EtrStatus status = new EtrStatus();
+        status.setEtrComputation(computation);
 
         Etr etr = new Etr();
         etr.setSubgroup(subgroup);

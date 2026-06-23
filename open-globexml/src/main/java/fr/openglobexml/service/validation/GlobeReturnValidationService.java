@@ -32,6 +32,7 @@ import fr.openglobexml.model.QiirException;
 import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.ReportDifference;
+import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
@@ -461,15 +462,78 @@ public class GlobeReturnValidationService {
         checkCurrencyCode(result, path + ".localCurrencyCode", jurisdictionSection.getLocalCurrencyCode());
         validateJurisdictionTaxingRights(result, path + ".taxingRights", jurisdictionSection.getTaxingRights());
         validateGlobeTax(result, path + ".globeTax", jurisdictionSection.getGlobeTax());
-        validateEtrComputation(result, path + ".etrComputation", jurisdictionSection.getEtrComputation());
-        validateTopUpTaxComputation(result, path + ".topUpTaxComputation",
-                jurisdictionSection.getTopUpTaxComputation());
+        warnLegacyJurisdictionFacades(result, path, jurisdictionSection);
         validateLowTaxJurisdiction(result, path + ".lowTaxJurisdiction",
                 jurisdictionSection.getLowTaxJurisdiction());
         validateAdditionalDataPoints(result, path + ".additionalDataPoints",
                 jurisdictionSection.getAdditionalDataPoints());
 
         return result;
+    }
+
+    private void warnLegacyJurisdictionFacades(
+            ValidationResult result,
+            String path,
+            JurisdictionSection jurisdictionSection) {
+        if (hasSafeHarbourFacadeData(jurisdictionSection.getSafeHarbourAndExclusion())) {
+            result.addWarning(
+                    path + ".safeHarbourAndExclusion",
+                    "jurisdictionSection.safeHarbourFacade.ignored",
+                    "Anciennes donnees de synthese en lecture seule : saisir les SafeHarbour dans Summary "
+                            + "ou dans les exceptions ETR detaillees pour qu'elles soient exportees.");
+        }
+        if (hasEtrComputationData(jurisdictionSection.getEtrComputation())) {
+            result.addWarning(
+                    path + ".etrComputation",
+                    "jurisdictionSection.etrFacade.ignored",
+                    "Ancien calcul ETR de facade ignore par l'export : saisir le calcul dans "
+                            + "GLoBETax / ETR / ETRStatus / ETRComputation.");
+        }
+        if (hasTopUpTaxComputationData(jurisdictionSection.getTopUpTaxComputation())) {
+            result.addWarning(
+                    path + ".topUpTaxComputation",
+                    "jurisdictionSection.topUpTaxFacade.ignored",
+                    "Ancien calcul top-up tax de facade ignore par l'export : saisir le montant exportable "
+                            + "dans LowTaxJurisdiction / TopUpTaxAmount ou dans les blocs canoniques disponibles.");
+        }
+    }
+
+    private boolean hasSafeHarbourFacadeData(SafeHarbourAndExclusion safeHarbour) {
+        return safeHarbour != null
+                && (hasText(safeHarbour.getSelectedSafeHarbour())
+                        || safeHarbour.getDeMinimisElection() != null
+                        || safeHarbour.getTransitionalCbcrSafeHarbour() != null
+                        || safeHarbour.getTransitionalUtprSafeHarbour() != null
+                        || safeHarbour.getQdmttSafeHarbour() != null
+                        || safeHarbour.getInitialPhaseOfInternationalActivity() != null);
+    }
+
+    private boolean hasEtrComputationData(EtrComputation computation) {
+        return computation != null
+                && (computation.getFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getAdjustedFinancialAccountingNetIncomeOrLoss() != null
+                        || computation.getGlobeIncomeOrLoss() != null
+                        || computation.getAdjustedCoveredTaxes() != null
+                        || computation.getIncomeTaxExpense() != null
+                        || computation.getEffectiveTaxRate() != null
+                        || computation.getTopUpTaxPercentage() != null
+                        || computation.getSubstanceBasedIncomeExclusion() != null
+                        || computation.getAdditionalTopUpTax() != null
+                        || computation.getExcessProfits() != null
+                        || computation.getTopUpTax() != null
+                        || computation.getExcessNegativeTaxExpensePriorYearBalance() != null
+                        || computation.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() != null
+                        || computation.getExcessNegativeTaxExpenseRemaining() != null);
+    }
+
+    private boolean hasTopUpTaxComputationData(TopUpTaxComputation computation) {
+        return computation != null
+                && (computation.getQdmttTopUpTax() != null
+                        || computation.getGlobeTopUpTax() != null
+                        || computation.getDomesticTopUpTax() != null
+                        || computation.getAllocatedTopUpTax() != null
+                        || computation.getResidualTopUpTax() != null);
     }
 
     private void validateJurisdictionTaxingRights(

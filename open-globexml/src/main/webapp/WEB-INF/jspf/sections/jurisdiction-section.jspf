@@ -47,11 +47,19 @@
                                         GlobeTax globeTax = section != null ? section.getGlobeTax() : null;
                                         List<Etr> etrs = globeTax != null ? globeTax.getEtrs() : Collections.emptyList();
                                         InitialInternationalActivity initialActivity = globeTax != null ? globeTax.getInitialInternationalActivity() : null;
-                                        SafeHarbourAndExclusion safeHarbour = section != null ? section.getSafeHarbourAndExclusion() : null;
-                                        EtrComputation syntheticEtr = section != null ? section.getEtrComputation() : null;
-                                        TopUpTaxComputation syntheticTopUp = section != null ? section.getTopUpTaxComputation() : null;
+                                        boolean hasDetailedCbcrSafeHarbour = hasTransitionalCbcrSafeHarbour(etrs);
+                                        boolean hasDetailedUtprSafeHarbour = hasUtprSafeHarbour(etrs);
+                                        boolean hasInitialActivity = initialActivity != null && initialActivity.hasAnyValue();
                                         LowTaxJurisdiction lowTax = section != null ? section.getLowTaxJurisdiction() : null;
                                         List<LowTaxConstituentEntity> lowTaxEntities = lowTax != null ? lowTax.getLowTaxConstituentEntities() : Collections.emptyList();
+                                        String summarySafeHarbour = summarySafeHarbourDisplay(summaries, jurisdictionValue);
+                                        boolean hasSummarySafeHarbour = !"Absent".equals(summarySafeHarbour);
+                                        boolean hasCanonicalSynthesis = etrs != null && !etrs.isEmpty()
+                                                || hasDetailedCbcrSafeHarbour
+                                                || hasDetailedUtprSafeHarbour
+                                                || hasInitialActivity
+                                                || lowTax != null && lowTax.getTopUpTaxAmount() != null
+                                                || hasSummarySafeHarbour;
                                         boolean complete = section != null && section.isComplete();
                                         String topUpSummary = lowTax != null && lowTax.getTopUpTaxAmount() != null ? decimalDisplay(lowTax.getTopUpTaxAmount()) : "TopUpTaxAmount non renseigné";
                                     %>
@@ -186,13 +194,13 @@
                                                         <% } } %>
                                                     </div>
                                                 </details>
-                                                <details class="accordion accordion-nested" <%= detailsOpen(etrs == null || etrs.isEmpty()) %>>
+                                                <details id="jurisdiction-<%= html(i) %>-globe-tax" class="accordion accordion-nested" <%= detailsOpen(etrs == null || etrs.isEmpty()) %>>
                                                     <summary class="accordion-summary"><span><span class="accordion-title">GLoBETax</span><span class="accordion-subtitle"><%= html(countLabel("ETR", "ETR", size(etrs))) %> et InitialInternationalActivity</span></span><span><%= validationBadge(validationResult, sectionPrefix + ".globeTax", globeTax != null) %></span></summary>
                                                     <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-etr:<%= html(i) %>">Ajouter une ETR</button></div>
                                                     <div class="accordion-body">
                                                         <div class="help-card tax-block-help">
                                                             <h3>GLoBETax</h3>
-                                                            <p>Le bloc GLoBETax rassemble les éléments de calcul ou d'exception liés au taux effectif d'imposition et aux régimes de protection. Dans cette version, certains champs sont saisis de manière synthétique.</p>
+                                                            <p>Le bloc GLoBETax rassemble les éléments de calcul ou d'exception liés au taux effectif d'imposition et aux régimes de protection. Les données saisies ici alimentent les blocs XML détaillés lorsque les champs requis sont complets.</p>
                                                         </div>
                                                         <% if (etrs == null || etrs.isEmpty()) { %>
                                                             <div class="help-card tax-block-help">
@@ -283,9 +291,9 @@
                                                                             <select name="<%= html(etrPrefix) %>.election.simplifiedReporting"><option value="">Non renseigné</option><option value="true" <%= selected(election != null ? election.getSimplifiedReporting() : null, true) %>>Oui</option><option value="false" <%= selected(election != null ? election.getSimplifiedReporting() : null, false) %>>Non</option></select>
                                                                         </div>
                                                                         <div class="field field-full">
-                                                                            <label>Election synthétique / TODO XSD</label>
+                                                                            <label>ElectionDetails (note interne non exportée)</label>
                                                                             <textarea name="<%= html(etrPrefix) %>.election.electionDetails"><%= html(election != null ? election.getElectionDetails() : null) %></textarea>
-                                                                            <small class="field-help synthetic-warning">Champ temporaire de saisie synthétique. Le mapping XSD détaillé des élections reste à finaliser.</small>
+                                                                            <small class="field-help synthetic-warning">Champ non exporté dans le XML actuel ; utiliser SimplifiedReporting pour la donnée canonique disponible.</small>
                                                                         </div>
                                                                     </div>
                                                                 </div>
@@ -325,66 +333,49 @@
                                                         </details>
                                                     </div>
                                                 </details>
-                                                <details class="accordion accordion-nested">
-                                                    <summary class="accordion-summary"><span><span class="accordion-title">Régimes de protection et calculs synthétiques</span><span class="accordion-subtitle">Safe harbour, ETR et top-up tax façade</span></span><span><%= optionalBadge(safeHarbour != null || syntheticEtr != null || syntheticTopUp != null) %></span></summary>
+                                                <details class="accordion accordion-nested" open>
+                                                    <summary class="accordion-summary"><span><span class="accordion-title">Synthèse non éditable des données canoniques</span><span class="accordion-subtitle">Données issues des blocs XML détaillés</span></span><span><%= optionalBadge(hasCanonicalSynthesis) %></span></summary>
                                                     <div class="accordion-body">
                                                         <div class="help-card synthetic-warning">
-                                                            <h3>Champs de façade</h3>
-                                                            <p>Cette zone regroupe des champs de façade pour saisir les safe harbours, les données ETR synthétiques et les montants d'impôt complémentaire. Elle doit être utilisée avec prudence lorsque le détail XSD complet n'est pas encore modélisé.</p>
+                                                            <h3>Synthèse en lecture seule</h3>
+                                                            <p>Les anciens champs de façade ont été retirés afin d'éviter toute saisie non exportée. Les données doivent être saisies dans les blocs XML canoniques ci-dessous.</p>
                                                         </div>
                                                         <div class="mini-grid">
                                                             <div class="field">
-                                                                <label>SafeHarbour <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Régime de protection applicable, si la juridiction en bénéficie.") %>" data-tooltip="<%= html("Régime de protection applicable, si la juridiction en bénéficie.") %>">?</span></label>
-                                                                <input name="<%= html(sectionPrefix) %>.safeHarbourAndExclusion.selectedSafeHarbour" value="<%= html(safeHarbour != null ? safeHarbour.getSelectedSafeHarbour() : null) %>" list="jur-safe-options">
+                                                                <label>Lignes ETR</label>
+                                                                <strong><%= html(countLabel("ligne ETR", "lignes ETR", size(etrs))) %></strong>
                                                             </div>
                                                             <div class="field">
-                                                                <label>DeMinimisElection <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Indiquer si l'élection de minimis est applicable.") %>" data-tooltip="<%= html("Indiquer si l'élection de minimis est applicable.") %>">?</span></label>
-                                                                <select name="<%= html(sectionPrefix) %>.safeHarbourAndExclusion.deMinimisElection"><option value="">Non renseigné</option><option value="true" <%= selected(safeHarbour != null ? safeHarbour.getDeMinimisElection() : null, true) %>>Oui</option><option value="false" <%= selected(safeHarbour != null ? safeHarbour.getDeMinimisElection() : null, false) %>>Non</option></select>
+                                                                <label>TransitionalCbCRSafeHarbour détaillé</label>
+                                                                <strong><%= html(presenceLabel(hasDetailedCbcrSafeHarbour)) %></strong>
                                                             </div>
                                                             <div class="field">
-                                                                <label>TransitionalCbCRSafeHarbour <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Indiquer si le régime transitoire CbCR Safe Harbour est appliqué.") %>" data-tooltip="<%= html("Indiquer si le régime transitoire CbCR Safe Harbour est appliqué.") %>">?</span></label>
-                                                                <select name="<%= html(sectionPrefix) %>.safeHarbourAndExclusion.transitionalCbcrSafeHarbour"><option value="">Non renseigné</option><option value="true" <%= selected(safeHarbour != null ? safeHarbour.getTransitionalCbcrSafeHarbour() : null, true) %>>Oui</option><option value="false" <%= selected(safeHarbour != null ? safeHarbour.getTransitionalCbcrSafeHarbour() : null, false) %>>Non</option></select>
+                                                                <label>UTPRSafeHarbour détaillé</label>
+                                                                <strong><%= html(presenceLabel(hasDetailedUtprSafeHarbour)) %></strong>
                                                             </div>
                                                             <div class="field">
-                                                                <label>FANIL total <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Résultat comptable financier net total.") %>" data-tooltip="<%= html("Résultat comptable financier net total.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.etrComputation.financialAccountingNetIncomeOrLoss" value="<%= html(decimalDisplay(syntheticEtr != null ? syntheticEtr.getFinancialAccountingNetIncomeOrLoss() : null)) %>">
+                                                                <label>InitialInternationalActivity</label>
+                                                                <strong><%= html(presenceLabel(hasInitialActivity)) %></strong>
                                                             </div>
                                                             <div class="field">
-                                                                <label>NetGloBEIncome total <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Résultat net GloBE total.") %>" data-tooltip="<%= html("Résultat net GloBE total.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.etrComputation.globeIncomeOrLoss" value="<%= html(decimalDisplay(syntheticEtr != null ? syntheticEtr.getGlobeIncomeOrLoss() : null)) %>">
+                                                                <label>LowTaxJurisdiction / TopUpTaxAmount</label>
+                                                                <strong><%= html(lowTax != null && lowTax.getTopUpTaxAmount() != null ? decimalDisplay(lowTax.getTopUpTaxAmount()) : "Absent") %></strong>
                                                             </div>
                                                             <div class="field">
-                                                                <label>AdjustedCoveredTax total <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Impôts couverts ajustés.") %>" data-tooltip="<%= html("Impôts couverts ajustés.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.etrComputation.adjustedCoveredTaxes" value="<%= html(decimalDisplay(syntheticEtr != null ? syntheticEtr.getAdjustedCoveredTaxes() : null)) %>">
+                                                                <label>SafeHarbour depuis Summary</label>
+                                                                <strong><%= html(summarySafeHarbour) %></strong>
                                                             </div>
-                                                            <div class="field">
-                                                                <label>EffectiveTaxRate (%) <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Taux effectif d'imposition. Saisir 15 pour 15 %.") %>" data-tooltip="<%= html("Taux effectif d'imposition. Saisir 15 pour 15 %.") %>">?</span></label>
-                                                                <input type="number" step="0.0001" name="<%= html(sectionPrefix) %>.etrComputation.effectiveTaxRate" value="<%= html(percentageDisplay(syntheticEtr != null ? syntheticEtr.getEffectiveTaxRate() : null)) %>">
-                                                            </div>
-                                                            <div class="field">
-                                                                <label>SBIE <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Substance-Based Income Exclusion.") %>" data-tooltip="<%= html("Substance-Based Income Exclusion.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.etrComputation.substanceBasedIncomeExclusion" value="<%= html(decimalDisplay(syntheticEtr != null ? syntheticEtr.getSubstanceBasedIncomeExclusion() : null)) %>">
-                                                            </div>
-                                                            <div class="field">
-                                                                <label>AdditionalTopUpTax <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Impôt complémentaire additionnel.") %>" data-tooltip="<%= html("Impôt complémentaire additionnel.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.etrComputation.additionalTopUpTax" value="<%= html(decimalDisplay(syntheticEtr != null ? syntheticEtr.getAdditionalTopUpTax() : null)) %>">
-                                                            </div>
-                                                            <div class="field">
-                                                                <label>QDMTT TopUpTax <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Impôt complémentaire domestique qualifié.") %>" data-tooltip="<%= html("Impôt complémentaire domestique qualifié.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.topUpTaxComputation.qdmttTopUpTax" value="<%= html(decimalDisplay(syntheticTopUp != null ? syntheticTopUp.getQdmttTopUpTax() : null)) %>">
-                                                            </div>
-                                                            <div class="field">
-                                                                <label>GLoBE TopUpTax <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Impôt complémentaire GloBE.") %>" data-tooltip="<%= html("Impôt complémentaire GloBE.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.topUpTaxComputation.globeTopUpTax" value="<%= html(decimalDisplay(syntheticTopUp != null ? syntheticTopUp.getGlobeTopUpTax() : null)) %>">
-                                                            </div>
-                                                            <div class="field">
-                                                                <label>Domestic TopUpTax <span class="tooltip-trigger" tabindex="0" aria-label="<%= html("Impôt complémentaire domestique.") %>" data-tooltip="<%= html("Impôt complémentaire domestique.") %>">?</span></label>
-                                                                <input type="number" step="0.01" name="<%= html(sectionPrefix) %>.topUpTaxComputation.domesticTopUpTax" value="<%= html(decimalDisplay(syntheticTopUp != null ? syntheticTopUp.getDomesticTopUpTax() : null)) %>">
-                                                            </div>
+                                                        </div>
+                                                        <div class="accordion-actions">
+                                                            <a class="button button-secondary" href="#jurisdiction-<%= html(i) %>-globe-tax">Modifier les lignes ETR</a>
+                                                            <a class="button button-secondary" href="#jurisdiction-<%= html(i) %>-globe-tax">Renseigner Transitional CbCR Safe Harbour dans une ligne ETR</a>
+                                                            <a class="button button-secondary" href="#jurisdiction-<%= html(i) %>-globe-tax">Renseigner UTPR Safe Harbour dans une ligne ETR</a>
+                                                            <a class="button button-secondary" href="#jurisdiction-<%= html(i) %>-low-tax">Renseigner LowTaxJurisdiction / TopUpTaxAmount</a>
+                                                            <a class="button button-secondary" href="<%= html(appAction) %>?step=summary">Renseigner les SafeHarbour dans la section Summary</a>
                                                         </div>
                                                     </div>
                                                 </details>
-                                                <details class="accordion accordion-nested" <%= detailsOpen(lowTax != null && lowTax.hasAnyValue()) %>>
+                                                <details id="jurisdiction-<%= html(i) %>-low-tax" class="accordion accordion-nested" <%= detailsOpen(lowTax != null && lowTax.hasAnyValue()) %>>
                                                     <summary class="accordion-summary"><span><span class="accordion-title">LowTaxJurisdiction / Impôt complémentaire</span><span class="accordion-subtitle"><%= html(countLabel("LTCE", "LTCE", size(lowTaxEntities))) %></span></span><span><%= lowTax != null && lowTax.hasAnyValue() ? validationBadge(validationResult, sectionPrefix + ".lowTaxJurisdiction", lowTax.getTopUpTaxAmount() != null) : optionalBadge(false) %></span></summary>
                                                     <div class="accordion-actions"><button class="button button-secondary" type="submit" name="action" value="add-low-tax-ce:<%= html(i) %>">Ajouter une LTCE</button></div>
                                                     <div class="accordion-body">

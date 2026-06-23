@@ -13,7 +13,10 @@ import fr.openglobexml.model.Summary;
 import java.util.List;
 
 /**
- * Rebuilds UI-only jurisdiction facades from the canonical XML-backed model.
+ * Legacy migration only. Do not expose facade fields in the UI.
+ *
+ * <p>The application import flow now leaves the read-only jurisdiction summary
+ * backed by canonical XML blocks instead of rebuilding editable facades.</p>
  */
 public class JurisdictionSectionFacadeHydrationService {
 

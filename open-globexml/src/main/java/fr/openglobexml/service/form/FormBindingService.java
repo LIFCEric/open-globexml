@@ -577,9 +577,6 @@ public class FormBindingService {
         section.setJurisdictionCode(FormValueParser.cleanCode(getParameter(request, prefix + ".jurisdictionCode")));
         section.setTaxingRights(bindJurisdictionTaxingRights(request, prefix + ".taxingRights"));
         section.setLocalCurrencyCode(FormValueParser.cleanCode(getParameter(request, prefix + ".localCurrencyCode")));
-        section.setSafeHarbourAndExclusion(bindSafeHarbourAndExclusion(request, prefix + ".safeHarbourAndExclusion"));
-        section.setEtrComputation(bindEtrComputation(request, prefix + ".etrComputation"));
-        section.setTopUpTaxComputation(bindTopUpTaxComputation(request, prefix + ".topUpTaxComputation"));
         section.setGlobeTax(bindGlobeTax(request, prefix + ".globeTax"));
         section.setLowTaxJurisdiction(bindLowTaxJurisdiction(request, prefix + ".lowTaxJurisdiction"));
         section.setAdditionalInfo(FormValueParser.clean(getParameter(request, prefix + ".additionalInfo")));

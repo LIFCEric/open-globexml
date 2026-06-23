@@ -36,11 +36,9 @@ import fr.openglobexml.model.QiirException;
 import fr.openglobexml.model.Qutpr;
 import fr.openglobexml.model.ReportingPeriod;
 import fr.openglobexml.model.ReportDifference;
-import fr.openglobexml.model.SafeHarbourAndExclusion;
 import fr.openglobexml.model.Summary;
 import fr.openglobexml.model.SummaryTaxingRight;
 import fr.openglobexml.model.Tin;
-import fr.openglobexml.model.TopUpTaxComputation;
 import fr.openglobexml.model.TransitionalCbcrSafeHarbour;
 import fr.openglobexml.model.UTPRAttribution;
 import fr.openglobexml.model.Upe;
@@ -83,22 +81,21 @@ public class GlobeXmlExportService {
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
-    private final JurisdictionSectionFacadeCanonicalizationService facadeCanonicalizationService;
-
     public GlobeXmlExportService() {
-        this(new JurisdictionSectionFacadeCanonicalizationService());
     }
 
+    /**
+     * Legacy constructor kept for callers that still inject the former migration service.
+     * Export no longer canonicalizes UI facade fields automatically.
+     */
+    @Deprecated
     public GlobeXmlExportService(JurisdictionSectionFacadeCanonicalizationService facadeCanonicalizationService) {
-        this.facadeCanonicalizationService = facadeCanonicalizationService;
     }
 
     public String exportToXml(GlobeReturn draft) {
         if (draft == null) {
             throw new IllegalArgumentException("Le brouillon GloBE est obligatoire pour generer l'export XML.");
         }
-        facadeCanonicalizationService.canonicalize(draft);
-
         try {
             Document document = newDocument();
             Element root = globeElement(document, "GLOBE_OECD");
@@ -629,7 +626,7 @@ public class GlobeXmlExportService {
         appendText(overallComputation, "ETRRate", formatPercentage(computation.getEffectiveTaxRate()));
         appendText(overallComputation, "TopUpTaxPercentage", formatPercentage(computation.getTopUpTaxPercentage()));
         /*
-         * adjustedCoveredTaxes, substanceBasedIncomeExclusion and additionalTopUpTax are facade totals.
+         * adjustedCoveredTaxes, substanceBasedIncomeExclusion and additionalTopUpTax are aggregate totals.
          * The corresponding XSD subtrees require more detailed canonical children, so they are not
          * emitted here until the model captures those details.
          */
@@ -1095,9 +1092,6 @@ public class GlobeXmlExportService {
                         || hasText(section.getLocalCurrencyCode())
                         || section.getGlobeTax() != null && section.getGlobeTax().hasAnyValue()
                         || section.getLowTaxJurisdiction() != null && section.getLowTaxJurisdiction().hasAnyValue()
-                        || hasSafeHarbourFacadeData(section.getSafeHarbourAndExclusion())
-                        || hasEtrComputationData(section.getEtrComputation())
-                        || hasTopUpTaxComputationData(section.getTopUpTaxComputation())
                         || hasText(section.getAdditionalInfo())
                         || hasAdditionalDataPointData(section.getAdditionalDataPoints()));
     }
@@ -1133,44 +1127,6 @@ public class GlobeXmlExportService {
 
     private boolean hasCompleteDocSpec(DocSpec docSpec) {
         return docSpec != null && hasText(docSpec.getDocTypeIndic()) && hasText(docSpec.getDocRefId());
-    }
-
-    private boolean hasSafeHarbourFacadeData(SafeHarbourAndExclusion safeHarbour) {
-        return safeHarbour != null
-                && (hasText(safeHarbour.getSelectedSafeHarbour())
-                        || safeHarbour.getDeMinimisElection() != null
-                        || safeHarbour.getTransitionalCbcrSafeHarbour() != null
-                        || safeHarbour.getTransitionalUtprSafeHarbour() != null
-                        || safeHarbour.getQdmttSafeHarbour() != null
-                        || safeHarbour.getInitialPhaseOfInternationalActivity() != null);
-    }
-
-    private boolean hasEtrComputationData(EtrComputation computation) {
-        return computation != null
-                && (computation.getFinancialAccountingNetIncomeOrLoss() != null
-                        || computation.getAdjustedFinancialAccountingNetIncomeOrLoss() != null
-                        || computation.getGlobeIncomeOrLoss() != null
-                        || computation.getAdjustedCoveredTaxes() != null
-                        || computation.getIncomeTaxExpense() != null
-                        || computation.getEffectiveTaxRate() != null
-                        || computation.getTopUpTaxPercentage() != null
-                        || computation.getSubstanceBasedIncomeExclusion() != null
-                        || computation.getAdditionalTopUpTax() != null
-                        || computation.getExcessProfits() != null
-                        || computation.getTopUpTax() != null
-                        || computation.getExcessNegativeTaxExpensePriorYearBalance() != null
-                        || computation.getExcessNegativeTaxExpenseGeneratedInReportingFiscalYear() != null
-                        || computation.getExcessNegativeTaxExpenseUtilizedInReportingFiscalYear() != null
-                        || computation.getExcessNegativeTaxExpenseRemaining() != null);
-    }
-
-    private boolean hasTopUpTaxComputationData(TopUpTaxComputation computation) {
-        return computation != null
-                && (computation.getQdmttTopUpTax() != null
-                        || computation.getGlobeTopUpTax() != null
-                        || computation.getDomesticTopUpTax() != null
-                        || computation.getAllocatedTopUpTax() != null
-                        || computation.getResidualTopUpTax() != null);
     }
 
     private boolean hasAdditionalDataPointData(List<AdditionalDataPoint> points) {
