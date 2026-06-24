@@ -2,6 +2,16 @@
 
 **Préparer, contrôler et générer des fichiers XML/GZIP GIR / 2259-SD.**
 
+<p align="center">
+  <a href="https://horizons-connectes.com/open-globexml/"><strong>🌐 Page de présentation du projet</strong></a>
+  ·
+  <a href="#fonctionnalités-principales">Fonctionnalités</a>
+  ·
+  <a href="#installation-locale">Installation</a>
+  ·
+  <a href="#contribuer">Contribuer</a>
+</p>
+
 Open GloBeXML est une application web Java open source destinée à faciliter la préparation technique de fichiers XML liés à la **GloBE Information Return** et, le cas échéant, au dépôt français **2259-SD**.
 
 Le projet transforme une structure XML complexe en un parcours de saisie plus lisible, contrôlable et auditable. Il s'adresse principalement aux équipes fiscales, consolidation, comptables, informatiques, éditeurs et contributeurs qui souhaitent comprendre, fiabiliser ou améliorer la préparation technique d'un fichier GIR.
