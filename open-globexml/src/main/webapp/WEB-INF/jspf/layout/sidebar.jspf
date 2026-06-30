@@ -16,4 +16,11 @@
                     </form>
                 <% } %>
             </div>
+            <div class="sidebar-section">
+                <h2>Outils</h2>
+                <a class="tool-link <%= request.getRequestURI().endsWith("/app/crm") ? "current" : "" %>"
+                        href="<%= request.getContextPath() %>/app/crm">
+                    Consulter un CRM
+                </a>
+            </div>
         </aside>

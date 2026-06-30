@@ -53,6 +53,14 @@
         }
         .workflow button.current { border-color: var(--primary); box-shadow: inset 4px 0 0 var(--primary); background: #f3f7ff; }
         .workflow button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .sidebar-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+        .tool-link {
+            display: block; width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 8px;
+            background: #fff; color: var(--ink); text-decoration: none; padding: 10px;
+            font-weight: 800;
+        }
+        .tool-link.current { border-color: var(--primary); box-shadow: inset 4px 0 0 var(--primary); background: #f3f7ff; }
+        .tool-link:hover, .tool-link:focus { border-color: var(--primary); }
         .button {
             min-height: 40px; border: 1px solid transparent; border-radius: 6px; padding: 0 14px;
             font-weight: 700; cursor: pointer; background: #fff;
@@ -178,6 +186,14 @@
         .docspec-suggestion { justify-content: space-between; }
         .docspec-suggestion p { margin: 6px 0 0; }
         code { overflow-wrap: anywhere; }
+        .data-table-wrapper { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+        .data-table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 0.9rem; line-height: 1.42; }
+        .data-table th, .data-table td {
+            padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left;
+        }
+        .data-table th { background: #f6f8fb; color: var(--ink); font-size: 0.78rem; text-transform: uppercase; }
+        .data-table tr:last-child td { border-bottom: 0; }
+        .data-table td:first-child, .data-table td:nth-child(2) { white-space: nowrap; }
         .messages-list { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
         .validation-message { border-left: 4px solid var(--line); padding: 10px 12px; background: #fbfcff; }
         .validation-message.error, .validation-message.blocking { border-left-color: var(--danger); }
