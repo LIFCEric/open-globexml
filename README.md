@@ -47,6 +47,7 @@ Open GloBeXML poursuit trois objectifs simples :
 | Validation XSD | Validation du XML généré contre les schémas XSD embarqués. |
 | Export XML/GZIP | Génération d'un fichier `.xml.gz` après validation du brouillon et contrôle de taille. |
 | Import XML/GZIP | Import d'un fichier `.xml` ou `.gz` existant pour reprise en brouillon modifiable. |
+| Visualisation CRM | Import et lecture locale d'un compte-rendu métier DGFiP au format XML, avec synthèse du statut de dépôt et des anomalies. |
 | Documentation projet | Documentation des choix de mapping, des ressources tierces et des précautions de publication open source. |
 
 ---
